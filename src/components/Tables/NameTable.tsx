@@ -134,7 +134,7 @@ const ManageAvatar = ({
           return;
         }
         const identifier = `qortal_avatar`;
-        const url = `/arbitrary/resources/searchsimple?mode=ALL&service=THUMBNAIL&identifier=${identifier}&limit=1&name=${encodeURIComponent(name)}&includemetadata=false&prefix=true`;
+        const url = `/arbitrary/resources/searchsimple?mode=ALL&service=THUMBNAIL&identifier=${identifier}&limit=1&name=${encodeURIComponent(name)}&includemetadata=false`;
         const response = await getNameQueue.enqueue(() =>
           fetch(url, {
             method: 'GET',
