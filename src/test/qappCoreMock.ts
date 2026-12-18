@@ -38,8 +38,27 @@ export function qappCoreModuleMock() {
     dismissToast: vi.fn(),
     Spacer: ({ height, width }: { height?: string; width?: string }) =>
       createElement('div', { style: { height, width } }),
-    ImagePicker: ({ children }: { children?: ReactNode }) =>
-      createElement('div', { 'data-testid': 'image-picker' }, children),
+    // The real picker opens a file dialog; this one hands back a test image.
+    ImagePicker: ({
+      children,
+      onPick,
+    }: {
+      children?: ReactNode;
+      onPick?: (file: { base64: string; name: string }) => void;
+    }) =>
+      createElement(
+        'div',
+        { 'data-testid': 'image-picker' },
+        children,
+        createElement(
+          'button',
+          {
+            type: 'button',
+            onClick: () => onPick?.({ base64: 'UklGRg==', name: 'me.png' }),
+          },
+          'pick test image'
+        )
+      ),
     RequestQueueWithPromise: RequestQueueWithPromiseMock,
     GlobalProvider: ({ children }: { children?: ReactNode }) =>
       children ?? null,
