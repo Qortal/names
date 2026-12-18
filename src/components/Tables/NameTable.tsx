@@ -456,7 +456,6 @@ export const NameTable = ({
       ) : (
         <RowActions>
           <Button
-            color={row.isPrimary ? 'warning' : 'primary'}
             variant="outlined"
             size="small"
             disabled={!canUpdate(row)}
@@ -466,7 +465,6 @@ export const NameTable = ({
           </Button>
           {!row.isSelling ? (
             <Button
-              color={row.isPrimary ? 'warning' : 'primary'}
               size="small"
               variant="outlined"
               onClick={() => handleSell(row.name)}

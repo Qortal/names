@@ -185,6 +185,10 @@ describe('NameTable guards', () => {
     expect(
       within(row('alice')).getByRole('button', { name: 'Sell' })
     ).toBeEnabled();
+    // Orange text reads below 4.5:1 in the light themes; the chip marks the name.
+    for (const button of within(row('alice')).getAllByRole('button')) {
+      expect(button).not.toHaveClass('MuiButton-colorWarning');
+    }
   });
 
   it('shows the price of a name for sale, and only allows cancelling', () => {
