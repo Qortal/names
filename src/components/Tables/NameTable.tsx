@@ -58,6 +58,7 @@ import { usePendingTxs } from '../../hooks/useHandlePendingTxs';
 import { FetchPrimaryNameType, useFetchNames } from '../../hooks/useFetchNames';
 import { Availability } from '../../interfaces';
 import { useNameAvailability } from '../../hooks/useNameAvailability';
+import { useUnitFee } from '../../hooks/useNamesApi';
 import { NameCheckMessage } from '../NameCheckMessage';
 import { SetStateAction } from 'jotai';
 import { useTranslation } from 'react-i18next';
@@ -832,24 +833,10 @@ const UpdateNameModal = ({
     modalFunctionsUpdateName.data?.name
   );
   const { t } = useTranslation();
-  const [nameFee, setNameFee] = useState<null | number>(null);
+  const nameFee = useUnitFee('UPDATE_NAME');
   const { value: balance } = useQortBalance();
 
   const theme = useTheme();
-
-  useEffect(() => {
-    const nameUpdateFee = async () => {
-      try {
-        const data = await fetch(`/transactions/unitfee?txType=UPDATE_NAME`);
-        const fee = await data.text();
-
-        setNameFee(+(Number(fee) / 1e8).toFixed(8));
-      } catch (error) {
-        console.error(error);
-      }
-    };
-    nameUpdateFee();
-  }, []);
 
   return (
     <Dialog

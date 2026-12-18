@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchCalls,
   fetchCallsFor,
@@ -12,6 +12,8 @@ import {
   fetchNamesForSale,
   FOR_SALE_MAX_PAGES,
   FOR_SALE_PAGE,
+  getUnitFee,
+  resetNamesApiCaches,
 } from './names';
 
 const row = (i: number) => ({ name: `name${i}`, salePrice: i });
@@ -107,5 +109,35 @@ describe('account names', () => {
   it('throws rather than report no names when the answer is not a list', async () => {
     mockQortalRequest('GET_ACCOUNT_NAMES', { error: 'node offline' });
     await expect(fetchAccountNames('Q1')).rejects.toThrow(/unexpected/);
+  });
+});
+
+describe('unit fee', () => {
+  beforeEach(() => resetNamesApiCaches());
+
+  it('converts from QORT satoshis and fetches once per type', async () => {
+    mockFetchRoute('/transactions/unitfee', '125000000');
+    await expect(getUnitFee('REGISTER_NAME')).resolves.toBe(1.25);
+    await expect(getUnitFee('REGISTER_NAME')).resolves.toBe(1.25);
+    await getUnitFee('UPDATE_NAME');
+    expect(fetchCallsFor('/transactions/unitfee')).toEqual([
+      '/transactions/unitfee?txType=REGISTER_NAME',
+      '/transactions/unitfee?txType=UPDATE_NAME',
+    ]);
+  });
+
+  it('forgets a failed lookup so the next call retries', async () => {
+    mockFetchRoute(
+      '/transactions/unitfee',
+      () => new Response('', { status: 503 })
+    );
+    await expect(getUnitFee('BUY_NAME')).rejects.toThrow(/503/);
+    mockFetchRoute('/transactions/unitfee', '1000000');
+    await expect(getUnitFee('BUY_NAME')).resolves.toBe(0.01);
+  });
+
+  it('refuses an answer that is not a number', async () => {
+    mockFetchRoute('/transactions/unitfee', 'oops');
+    await expect(getUnitFee('SELL_NAME')).rejects.toThrow(/not a number/);
   });
 });

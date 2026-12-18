@@ -1,7 +1,8 @@
 /**
- * Reads against the node that load whole lists: they come in pages (never
- * `limit=0`). The write actions (register, update, sell, cancel, buy, publish
- * an avatar) stay in the components that start them.
+ * Reads against the node that load whole lists or rarely change: lists come
+ * in pages (never `limit=0`), and fees are fetched once per session. The
+ * write actions (register, update, sell, cancel, buy, publish an avatar) stay
+ * in the components that start them.
  */
 import type { Names, NamesForSale } from '../state/global/names';
 
@@ -66,4 +67,32 @@ export async function fetchAccountNames(address: string): Promise<Names[]> {
     `GET_ACCOUNT_NAMES: stopped after ${ACCOUNT_NAMES_MAX_PAGES} pages`
   );
   return [...byName.values()];
+}
+
+const feeCache = new Map<string, Promise<number>>();
+
+/** A transaction type's unit fee in QORT, fetched once per type per session. */
+export function getUnitFee(txType: string): Promise<number> {
+  let pending = feeCache.get(txType);
+  if (!pending) {
+    pending = fetch(
+      `/transactions/unitfee?txType=${encodeURIComponent(txType)}`
+    ).then(async (res) => {
+      if (!res.ok) throw new Error(`unitfee ${txType} failed: ${res.status}`);
+      const fee = Number(await res.text());
+      if (!Number.isFinite(fee)) {
+        throw new Error(`unitfee ${txType}: not a number`);
+      }
+      return Number((fee / 1e8).toFixed(8));
+    });
+    // A failed lookup is forgotten, so the next caller asks again.
+    pending.catch(() => feeCache.delete(txType));
+    feeCache.set(txType, pending);
+  }
+  return pending;
+}
+
+/** For tests: forget everything cached this session. */
+export function resetNamesApiCaches(): void {
+  feeCache.clear();
 }
