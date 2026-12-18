@@ -20,8 +20,6 @@ import {
   useQortBalance,
 } from 'qapp-core';
 import { useEffect, useMemo, useState } from 'react';
-import { BarSpinner } from '../common/Spinners/BarSpinner/BarSpinner';
-import CheckIcon from '@mui/icons-material/Check';
 import ErrorIcon from '@mui/icons-material/Error';
 import { useAtom, useSetAtom } from 'jotai';
 import {
@@ -31,6 +29,8 @@ import {
   primaryNameAtom,
 } from '../state/global/names';
 import { Availability } from '../interfaces';
+import { useNameAvailability } from '../hooks/useNameAvailability';
+import { NameCheckMessage } from './NameCheckMessage';
 import { useTranslation } from 'react-i18next';
 
 const Label = styled('label')`
@@ -52,9 +52,7 @@ const RegisterName = () => {
   const [pendingTxs] = useAtom(pendingTxsAtom);
   const address = useGlobal().auth.address;
   const [nameValue, setNameValue] = useState('');
-  const [isNameAvailable, setIsNameAvailable] = useState<Availability>(
-    Availability.NULL
-  );
+  const nameCheck = useNameAvailability(nameValue);
   const setPendingTxs = useSetAtom(pendingTxsAtom);
 
   const [isLoadingRegisterName, setIsLoadingRegisterName] = useState(false);
@@ -135,38 +133,6 @@ const RegisterName = () => {
       dismissToast(loadId);
     }
   };
-
-  const checkIfNameExisits = async (name: string) => {
-    if (!name?.trim()) {
-      setIsNameAvailable(Availability.NULL);
-
-      return;
-    }
-    setIsNameAvailable(Availability.LOADING);
-    try {
-      const res = await fetch(`/names/${encodeURIComponent(name)}`);
-      const data = await res.json();
-      if (data?.message === 'name unknown' || data?.error) {
-        setIsNameAvailable(Availability.AVAILABLE);
-      } else {
-        setIsNameAvailable(Availability.NOT_AVAILABLE);
-      }
-    } catch (error) {
-      setIsNameAvailable(Availability.AVAILABLE);
-      console.error(error);
-    }
-  };
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      checkIfNameExisits(nameValue);
-    }, 500);
-
-    // Cleanup timeout if searchValue changes before the timeout completes
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [nameValue]);
 
   useEffect(() => {
     const nameRegistrationFee = async () => {
@@ -260,58 +226,11 @@ const RegisterName = () => {
               </>
             )}
             <Spacer height="5px" />
-            {isNameAvailable === Availability.AVAILABLE && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: '5px',
-                  alignItems: 'center',
-                }}
-              >
-                <CheckIcon
-                  sx={{
-                    color: theme.palette.text.primary,
-                  }}
-                />
-                <Typography>
-                  {t('core:new_name.name_available', { name: nameValue })}
-                </Typography>
-              </Box>
-            )}
-            {isNameAvailable === Availability.NOT_AVAILABLE && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: '5px',
-                  alignItems: 'center',
-                }}
-              >
-                <ErrorIcon
-                  sx={{
-                    color: theme.palette.text.primary,
-                  }}
-                />
-                <Typography>
-                  {t('core:new_name.name_unavailable', { name: nameValue })}
-                </Typography>
-              </Box>
-            )}
-            {isNameAvailable === Availability.LOADING && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: '5px',
-                  alignItems: 'center',
-                }}
-              >
-                <BarSpinner width="16px" color={theme.palette.text.primary} />
-                <Typography>
-                  {t('core:new_name.checking_name', {
-                    postProcess: 'capitalizeFirstChar',
-                  })}
-                </Typography>
-              </Box>
-            )}
+            <NameCheckMessage
+              name={nameValue}
+              check={nameCheck}
+              scope="new_name"
+            />
           </Box>
         </DialogContent>
         <DialogActions>
@@ -331,7 +250,7 @@ const RegisterName = () => {
             disabled={Boolean(
               !nameValue.trim() ||
                 isLoadingRegisterName ||
-                isNameAvailable !== Availability.AVAILABLE ||
+                nameCheck.status !== Availability.AVAILABLE ||
                 !balance ||
                 (balance && nameFee && +balance < +nameFee)
             )}

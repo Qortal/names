@@ -19,7 +19,8 @@
     "continue": "fortfahren",
     "publish": "veröffentlichen",
     "buy": "kaufen",
-    "choose_image": "Bild auswählen"
+    "choose_image": "Bild auswählen",
+    "retry": "erneut versuchen"
   },
   "new_name": {
     "choose_name": "wähle einen Namen",
@@ -31,7 +32,15 @@
       "success": "Name erfolgreich registriert",
       "error": "Name konnte nicht registriert werden",
       "loading": "Name wird registriert... bitte warten"
-    }
+    },
+    "name_too_short": "zu kurz: ein Name braucht mindestens {{min}} Bytes",
+    "name_too_long": "zu lang: {{bytes}} Bytes, ein Name darf höchstens {{max}} haben",
+    "name_bytes_hint": "Core zählt Bytes: einfache Buchstaben, Ziffern und Leerzeichen zählen je 1, Buchstaben wie é zählen 2, 中 zählt 3 und die meisten Emojis zählen 4.",
+    "name_not_normalized": "Core nimmt diese Schreibweise nicht an (zusätzliche Leerzeichen, unsichtbare oder breite Zeichen). Angenommen würde \"{{suggestion}}\".",
+    "name_is_address": "ein Name darf keine Qortal-Adresse sein",
+    "name_looks_like": "{{name}} sieht {{taken}} zu ähnlich, das bereits registriert ist",
+    "name_unchanged": "so wird der Name jetzt schon geschrieben",
+    "check_failed": "der Name konnte nicht geprüft werden"
   },
   "tables": {
     "name": "Name",
