@@ -8,6 +8,7 @@ const Market = lazy(() =>
   import('./pages/Market').then((m) => ({ default: m.Market }))
 );
 const Settings = lazy(() => import('./pages/Settings'));
+const FindName = lazy(() => import('./pages/FindName'));
 
 // Use a custom type if you need it
 interface CustomWindow extends Window {
@@ -39,6 +40,14 @@ const router = createBrowserRouter(
           element: (
             <Suspense fallback={<PageFallback />}>
               <Market />
+            </Suspense>
+          ),
+        },
+        {
+          path: 'find',
+          element: (
+            <Suspense fallback={<PageFallback />}>
+              <FindName />
             </Suspense>
           ),
         },

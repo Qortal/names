@@ -3,7 +3,8 @@
     "my_names": "mes noms",
     "market": "noms en vente",
     "navigation": "navigation",
-    "settings": "paramètres"
+    "settings": "paramètres",
+    "find": "trouver un nom"
   },
   "inputs": {
     "filter_names": "filtrer les noms"
@@ -173,5 +174,31 @@
     "cost_buy": "acheter un nom",
     "cost_buy_value": "prix + {{fee}}",
     "cost_avatar": "définir un avatar"
+  },
+  "find": {
+    "subtitle": "cherchez et parcourez tous les noms enregistrés",
+    "search": "rechercher des noms",
+    "empty": "aucun nom ne contient « {{query}} »",
+    "error": "impossible de charger les noms",
+    "loading_more": "chargement d’autres noms",
+    "registered_on": "enregistré le {{date}}",
+    "yours": "à vous",
+    "for_sale_price": "en vente · {{price}} QORT",
+    "owner": "propriétaire",
+    "registered": "enregistré",
+    "updated": "mis à jour",
+    "not_for_sale": "pas en vente",
+    "published": "publié sur QDN",
+    "published_loading": "chargement des publications de ce nom",
+    "published_error": "impossible de charger les publications de ce nom",
+    "published_none": "rien de publié pour l’instant",
+    "published_more": "les {{count}} plus récents sont comptés",
+    "services": "services publiés",
+    "newest": "publications les plus récentes",
+    "open_website": "ouvrir le site",
+    "open_app": "ouvrir l’app",
+    "link_copied": "Hub n’a pas pu ouvrir le lien ici, il a donc été copié : collez-le dans la barre d’adresse de Hub.",
+    "link_failed": "impossible d’ouvrir ou de copier le lien",
+    "view_sale": "le voir dans Noms en vente"
   }
 }

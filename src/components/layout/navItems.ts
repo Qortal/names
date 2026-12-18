@@ -1,6 +1,7 @@
 import type { SvgIconComponent } from '@mui/icons-material';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 
 export interface NavItem {
@@ -13,6 +14,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'my_names', path: '/', Icon: BadgeOutlinedIcon },
   { labelKey: 'market', path: '/market', Icon: StorefrontOutlinedIcon },
+  { labelKey: 'find', path: '/find', Icon: TravelExploreOutlinedIcon },
   { labelKey: 'settings', path: '/settings', Icon: SettingsOutlinedIcon },
 ];
 
