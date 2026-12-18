@@ -1,9 +1,10 @@
 // PendingTxsContext.tsx
 import { createContext, useContext } from 'react';
+import { TransactionCategory } from '../state/global/names';
 
 type PendingTxsContextType = {
   clearPendingTxs: (
-    category: string,
+    category: TransactionCategory,
     fieldName: string,
     values: string[]
   ) => void;
