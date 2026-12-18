@@ -10,6 +10,7 @@ import { useGlobal } from 'qapp-core';
 import { fetchAccountNames, fetchNamesForSale } from '../api/names';
 import { usePendingTxs } from './useHandlePendingTxs';
 import { useFetchNames } from './useFetchNames';
+import { useVisiblePolling } from './useVisiblePolling';
 
 export const FOR_SALE_REFRESH_MS = 120_000;
 
@@ -38,8 +39,9 @@ export const useHandleNameData = () => {
       forSaleLoadedRef.current = true;
       setForSaleStatus('ready');
     } catch (error) {
-      console.error(error);
       if (!forSaleLoadedRef.current) setForSaleStatus('error');
+      // The poller logs it and waits longer before the next try.
+      throw error;
     }
   }, [setNamesForSale, setForSaleStatus]);
 
@@ -70,12 +72,9 @@ export const useHandleNameData = () => {
     }
   }, [address, fetchPrimaryName]);
 
-  // Initial fetch + interval
-  useEffect(() => {
-    getNamesForSale();
-    const interval = setInterval(getNamesForSale, FOR_SALE_REFRESH_MS);
-    return () => clearInterval(interval);
-  }, [getNamesForSale]);
+  // The market loads at once, then refreshes every 2 minutes while the tab
+  // is visible.
+  useVisiblePolling(getNamesForSale, FOR_SALE_REFRESH_MS);
 
   useEffect(() => {
     getMyNames();
