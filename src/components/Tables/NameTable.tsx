@@ -14,6 +14,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogActions,
+  InputAdornment,
   TextField,
   useTheme,
   Typography,
@@ -991,7 +992,15 @@ interface SellNameModalProps {
 
 const SellNameModal = ({ modalFunctionsSellName }: SellNameModalProps) => {
   const { t } = useTranslation();
-  const [price, setPrice] = useState<number | string>(0);
+  const [price, setPrice] = useState('');
+  const isOpen = modalFunctionsSellName?.isShow;
+  useEffect(() => {
+    if (isOpen) setPrice('');
+  }, [isOpen]);
+  // Core amounts have 8 decimals, and a sale price must be above 0.
+  const trimmed = price.trim();
+  const isValid =
+    /^\d+(\.\d{1,8})?$|^\.\d{1,8}$/.test(trimmed) && Number(trimmed) > 0;
 
   return (
     <Dialog
@@ -1014,34 +1023,38 @@ const SellNameModal = ({ modalFunctionsSellName }: SellNameModalProps) => {
         <TextField
           autoComplete="off"
           autoFocus
-          onChange={(e) => {
-            const raw = e.target.value;
-
-            // Allow empty input
-            if (raw === '') {
-              setPrice('');
-              return;
-            }
-
-            // Remove leading zeros and convert to number
-            const numericValue = +raw;
-            if (!isNaN(numericValue)) {
-              setPrice(numericValue);
-            }
-          }}
+          fullWidth
           value={price}
-          type="number"
+          onChange={(e) => setPrice(e.target.value.replace(',', '.'))}
+          error={trimmed !== '' && !isValid}
+          helperText={
+            trimmed !== '' && !isValid
+              ? t('core:sell_name.price_invalid', {
+                  postProcess: 'capitalizeFirstChar',
+                })
+              : t('core:sell_name.price_hint', {
+                  postProcess: 'capitalizeFirstChar',
+                })
+          }
           placeholder={t('core:sell_name.choose_price', {
             postProcess: 'capitalizeFirstChar',
           })}
+          slotProps={{
+            htmlInput: { inputMode: 'decimal' },
+            input: {
+              endAdornment: (
+                <InputAdornment position="end">QORT</InputAdornment>
+              ),
+            },
+          }}
         />
       </DialogContent>
       <DialogActions>
         <Button
           color="primary"
           variant="contained"
-          disabled={!price}
-          onClick={() => modalFunctionsSellName.onOk(price)}
+          disabled={!isValid}
+          onClick={() => modalFunctionsSellName.onOk(Number(trimmed))}
           autoFocus
         >
           {t('core:actions.continue', {

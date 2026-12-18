@@ -68,7 +68,9 @@
       "error3": "无效的价格"
     },
     "title": "出售名称",
-    "choose_price": "设定出售价格"
+    "choose_price": "设定出售价格",
+    "price_hint": "买家以 QORT 支付此金额",
+    "price_invalid": "请输入大于 0 的价格，最多 8 位小数"
   },
   "cancel_name": {
     "responses": {

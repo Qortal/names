@@ -68,7 +68,9 @@
       "error3": "ungültiger Preis"
     },
     "title": "Name verkaufen",
-    "choose_price": "Verkaufspreis festlegen"
+    "choose_price": "Verkaufspreis festlegen",
+    "price_hint": "der Käufer zahlt diesen Betrag in QORT",
+    "price_invalid": "gib einen Preis über 0 mit höchstens 8 Nachkommastellen ein"
   },
   "cancel_name": {
     "responses": {
