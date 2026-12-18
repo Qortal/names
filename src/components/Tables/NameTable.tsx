@@ -52,12 +52,12 @@ import {
   useGlobal,
   useQortBalance,
 } from 'qapp-core';
-import CheckIcon from '@mui/icons-material/Check';
 import ErrorIcon from '@mui/icons-material/Error';
-import { BarSpinner } from '../../common/Spinners/BarSpinner/BarSpinner';
 import { usePendingTxs } from '../../hooks/useHandlePendingTxs';
 import { FetchPrimaryNameType, useFetchNames } from '../../hooks/useFetchNames';
 import { Availability } from '../../interfaces';
+import { useNameAvailability } from '../../hooks/useNameAvailability';
+import { NameCheckMessage } from '../NameCheckMessage';
 import { SetStateAction } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { TFunction } from 'i18next';
@@ -196,7 +196,7 @@ function rowContent(
   fetchPrimaryName: FetchPrimaryNameType,
   numberOfNames: number,
   modalFunctions: ModalFunctions,
-  modalFunctionsUpdateName: ReturnType<typeof useModal>,
+  modalFunctionsUpdateName: ReturnType<typeof useModal<{ name: string }>>,
   modalFunctionsAvatar: ModalFunctionsAvatar,
   modalFunctionsSellName: ReturnType<typeof useModal>,
   setPendingTxs: SetPendingTxs,
@@ -217,7 +217,7 @@ function rowContent(
     let loadId = null;
 
     try {
-      const response = await modalFunctionsUpdateName.show(undefined);
+      const response = await modalFunctionsUpdateName.show({ name });
       loadId = showLoading(
         t('core:update_name.responses.loading', {
           postProcess: 'capitalizeFirstChar',
@@ -522,7 +522,7 @@ export const NameTable = ({ names, primaryName }: NameTableProps) => {
   const [forceUpdateState, forceUpdate] = useState(0);
 
   const modalFunctions = useModal<{ name: string }>();
-  const modalFunctionsUpdateName = useModal();
+  const modalFunctionsUpdateName = useModal<{ name: string }>();
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
   const modalFunctionsSellName = useModal();
   const { fetchPrimaryName } = useFetchNames();
@@ -805,7 +805,7 @@ const AvatarModal = ({
 };
 
 interface UpdateNameModalProps {
-  modalFunctionsUpdateName: ReturnType<typeof useModal>;
+  modalFunctionsUpdateName: ReturnType<typeof useModal<{ name: string }>>;
 }
 
 const UpdateNameModal = ({
@@ -813,46 +813,15 @@ const UpdateNameModal = ({
 }: UpdateNameModalProps) => {
   const [step, setStep] = useState(1);
   const [newName, setNewName] = useState('');
-  const [isNameAvailable, setIsNameAvailable] = useState<Availability>(
-    Availability.NULL
+  const nameCheck = useNameAvailability(
+    newName,
+    modalFunctionsUpdateName.data?.name
   );
   const { t } = useTranslation();
   const [nameFee, setNameFee] = useState<null | number>(null);
   const { value: balance } = useQortBalance();
 
   const theme = useTheme();
-
-  const checkIfNameExisits = async (name: string) => {
-    if (!name?.trim()) {
-      setIsNameAvailable(Availability.NULL);
-
-      return;
-    }
-    setIsNameAvailable(Availability.LOADING);
-    try {
-      const res = await fetch(`/names/${encodeURIComponent(name)}`);
-      const data = await res.json();
-      if (data?.message === 'name unknown' || data?.error) {
-        setIsNameAvailable(Availability.AVAILABLE);
-      } else {
-        setIsNameAvailable(Availability.NOT_AVAILABLE);
-      }
-    } catch (error) {
-      setIsNameAvailable(Availability.AVAILABLE);
-      console.error(error);
-    }
-  };
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      checkIfNameExisits(newName);
-    }, 500);
-
-    // Cleanup timeout if searchValue changes before the timeout completes
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [newName]);
 
   useEffect(() => {
     const nameRegistrationFee = async () => {
@@ -966,63 +935,11 @@ const UpdateNameModal = ({
               </>
             )}
             <Spacer height="5px" />
-            {isNameAvailable === Availability.AVAILABLE && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: '5px',
-                  alignItems: 'center',
-                }}
-              >
-                <CheckIcon
-                  sx={{
-                    color: theme.palette.text.primary,
-                  }}
-                />
-                <Typography>
-                  {' '}
-                  {t('core:update_name.name_available', {
-                    name: newName,
-                  })}
-                </Typography>
-              </Box>
-            )}
-            {isNameAvailable === Availability.NOT_AVAILABLE && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: '5px',
-                  alignItems: 'center',
-                }}
-              >
-                <ErrorIcon
-                  sx={{
-                    color: theme.palette.text.primary,
-                  }}
-                />
-                <Typography>
-                  {t('core:update_name.name_unavailable', {
-                    name: newName,
-                  })}
-                </Typography>
-              </Box>
-            )}
-            {isNameAvailable === Availability.LOADING && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: '5px',
-                  alignItems: 'center',
-                }}
-              >
-                <BarSpinner width="16px" color={theme.palette.text.primary} />
-                <Typography>
-                  {t('core:new_name.checking_name', {
-                    postProcess: 'capitalizeFirstChar',
-                  })}
-                </Typography>
-              </Box>
-            )}
+            <NameCheckMessage
+              name={newName}
+              check={nameCheck}
+              scope="update_name"
+            />
           </DialogContent>
           <DialogActions>
             <Button
@@ -1030,7 +947,7 @@ const UpdateNameModal = ({
               variant="contained"
               disabled={Boolean(
                 !newName?.trim() ||
-                  isNameAvailable !== Availability.AVAILABLE ||
+                  nameCheck.status !== Availability.AVAILABLE ||
                   !balance ||
                   (balance && nameFee && +balance < +nameFee)
               )}

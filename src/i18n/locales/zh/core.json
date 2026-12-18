@@ -19,7 +19,8 @@
     "continue": "继续",
     "publish": "发布",
     "buy": "购买",
-    "choose_image": "选择图片"
+    "choose_image": "选择图片",
+    "retry": "重试"
   },
   "new_name": {
     "choose_name": "选择一个名称",
@@ -31,7 +32,15 @@
       "success": "名称注册成功",
       "error": "无法注册名称",
       "loading": "正在注册名称...请稍候"
-    }
+    },
+    "name_too_short": "太短：名称至少需要 {{min}} 个字节",
+    "name_too_long": "太长：{{bytes}} 个字节，名称最多只能有 {{max}} 个",
+    "name_bytes_hint": "Core 按字节计算：普通字母、数字和空格各算 1 个，é 这样的字母算 2 个，中文字符算 3 个，大多数表情符号算 4 个。",
+    "name_not_normalized": "Core 不接受这种写法（多余的空格、不可见字符或全角字符）。它会接受“{{suggestion}}”。",
+    "name_is_address": "名称不能是 Qortal 地址",
+    "name_looks_like": "{{name}} 与已注册的 {{taken}} 太相似",
+    "name_unchanged": "名称现在就是这样写的",
+    "check_failed": "无法检查此名称"
   },
   "tables": {
     "name": "名称",
