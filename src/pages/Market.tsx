@@ -9,6 +9,7 @@ import {
 import { useAtom } from 'jotai';
 import { SortBy, SortDirection } from '../interfaces';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PendingTxsList } from '../components/PendingTxsList';
 
@@ -21,8 +22,12 @@ export const Market = () => {
 
   const [sortBy, setSortBy] = useState<SortBy>('name');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const [filterValue, setFilterValue] = useState('');
-  const [value, setValue] = useState('');
+  // A link such as /market?name=Alice (from a name's preview) opens the
+  // market filtered to that name.
+  const [searchParams] = useSearchParams();
+  const linkedName = searchParams.get('name') ?? '';
+  const [filterValue, setFilterValue] = useState(linkedName);
+  const [value, setValue] = useState(linkedName);
   const namesForSaleFiltered = useMemo(() => {
     const lowerFilter = filterValue.trim().toLowerCase();
 
