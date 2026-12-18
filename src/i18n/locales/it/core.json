@@ -26,7 +26,6 @@
   },
   "new_name": {
     "choose_name": "scegli un nome",
-    "balance_message": "Il tuo saldo è {{balance}} QORT. La registrazione di un nome richiede una commissione di {{nameFee}} QORT.",
     "name_available": "{{name}} è disponibile",
     "name_unavailable": "{{name}} non è disponibile",
     "checking_name": "verifica se il nome esiste già",
@@ -42,7 +41,10 @@
     "name_is_address": "un nome non può essere un indirizzo Qortal",
     "name_looks_like": "{{name}} somiglia troppo a {{taken}}, che è già registrato",
     "name_unchanged": "il nome è già scritto così",
-    "check_failed": "impossibile verificare questo nome"
+    "check_failed": "impossibile verificare questo nome",
+    "rules_hint": "da {{min}} a {{max}} caratteri. I nomi che si somigliano contano come lo stesso nome.",
+    "use_suggestion": "usa «{{suggestion}}»",
+    "primary_for_sale": "il tuo nome principale è in vendita. Annulla la vendita per registrare un nuovo nome."
   },
   "tables": {
     "name": "nome",
@@ -57,9 +59,9 @@
     },
     "title": "attenzione durante l'aggiornamento del nome",
     "choose_name": "scegli un nuovo nome",
-    "balance_info": "Il tuo saldo è {{balance}} QORT. Rinominare un nome richiede una commissione di {{nameFee}} QORT.",
     "name_available": "{{name}} è disponibile",
-    "name_unavailable": "{{name}} non è disponibile"
+    "name_unavailable": "{{name}} non è disponibile",
+    "new_title": "nuovo nome per {{name}}"
   },
   "sell_name": {
     "responses": {
@@ -147,5 +149,10 @@
     "error": "impossibile caricare i tuoi nomi",
     "more_actions": "altre azioni",
     "sign_in": "accedi a Qortal per vedere i tuoi nomi"
+  },
+  "costs": {
+    "fee": "commissione di transazione",
+    "balance": "il tuo saldo",
+    "not_enough": "il tuo saldo non copre la commissione"
   }
 }

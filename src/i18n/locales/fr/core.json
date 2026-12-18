@@ -26,7 +26,6 @@
   },
   "new_name": {
     "choose_name": "choisissez un nom",
-    "balance_message": "Votre solde est de {{balance}} QORT. L’enregistrement d’un nom nécessite des frais de {{nameFee}} QORT.",
     "name_available": "{{name}} est disponible",
     "name_unavailable": "{{name}} n’est pas disponible",
     "checking_name": "vérification de l’existence du nom",
@@ -42,7 +41,10 @@
     "name_is_address": "un nom ne peut pas être une adresse Qortal",
     "name_looks_like": "{{name}} ressemble trop à {{taken}}, qui est déjà enregistré",
     "name_unchanged": "c'est déjà l'écriture actuelle du nom",
-    "check_failed": "impossible de vérifier ce nom"
+    "check_failed": "impossible de vérifier ce nom",
+    "rules_hint": "de {{min}} à {{max}} caractères. Les noms qui se ressemblent comptent comme un même nom.",
+    "use_suggestion": "utiliser « {{suggestion}} »",
+    "primary_for_sale": "votre nom principal est en vente. Annulez la vente pour enregistrer un nouveau nom."
   },
   "tables": {
     "name": "nom",
@@ -57,9 +59,9 @@
     },
     "title": "attention lors de la mise à jour de votre nom",
     "choose_name": "choisir un nouveau nom",
-    "balance_info": "Votre solde est de {{balance}} QORT. Renommer un nom nécessite des frais de {{nameFee}} QORT.",
     "name_available": "{{name}} est disponible",
-    "name_unavailable": "{{name}} n’est pas disponible"
+    "name_unavailable": "{{name}} n’est pas disponible",
+    "new_title": "nouveau nom pour {{name}}"
   },
   "sell_name": {
     "responses": {
@@ -147,5 +149,10 @@
     "error": "impossible de charger vos noms",
     "more_actions": "plus d’actions",
     "sign_in": "connectez-vous à Qortal pour voir vos noms"
+  },
+  "costs": {
+    "fee": "frais de transaction",
+    "balance": "votre solde",
+    "not_enough": "votre solde ne couvre pas les frais"
   }
 }

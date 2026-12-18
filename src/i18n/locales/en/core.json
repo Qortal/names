@@ -26,7 +26,6 @@
   },
   "new_name": {
     "choose_name": "choose a name",
-    "balance_message": "Your balance is {{balance}} QORT. A name registration requires a {{nameFee}} QORT fee.",
     "name_available": "{{name}} is available",
     "name_unavailable": "{{name}} is unavailable",
     "checking_name": "checking if name already exists",
@@ -42,7 +41,10 @@
     "name_is_address": "a name can't be a Qortal address",
     "name_looks_like": "{{name}} looks too much like {{taken}}, which is already registered",
     "name_unchanged": "this is how the name is spelt now",
-    "check_failed": "couldn't check this name"
+    "check_failed": "couldn't check this name",
+    "rules_hint": "{{min}} to {{max}} characters. Names that look alike count as the same name.",
+    "use_suggestion": "use “{{suggestion}}”",
+    "primary_for_sale": "your primary name is for sale. Cancel the sale to register a new name."
   },
   "tables": {
     "name": "name",
@@ -57,9 +59,9 @@
     },
     "title": "caution when updating your name",
     "choose_name": "choose new name",
-    "balance_info": "Your balance is {{balance}} QORT. Renaming a name requires a {{nameFee}} QORT fee.",
     "name_available": "{{name}} is available",
-    "name_unavailable": "{{name}} is unavailable"
+    "name_unavailable": "{{name}} is unavailable",
+    "new_title": "new name for {{name}}"
   },
   "sell_name": {
     "responses": {
@@ -147,5 +149,10 @@
     "error": "could not load your names",
     "more_actions": "more actions",
     "sign_in": "sign in to Qortal to see your names"
+  },
+  "costs": {
+    "fee": "transaction fee",
+    "balance": "your balance",
+    "not_enough": "your balance doesn't cover the fee"
   }
 }

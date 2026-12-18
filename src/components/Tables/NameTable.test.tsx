@@ -14,7 +14,11 @@ import {
   pendingTxsAtom,
   PendingTxsState,
 } from '../../state/global/names';
-import { mockFetchRoute } from '../../test/setup';
+import {
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCallsFor,
+} from '../../test/setup';
 import { PendingTxsList } from '../PendingTxsList';
 import { NameTable } from './NameTable';
 
@@ -263,6 +267,41 @@ describe('Sell dialog', () => {
       await screen.findByText(`Listing fee: ${(0.01).toLocaleString()} QORT`)
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+});
+
+describe('Update dialog', () => {
+  it('renames a name through both steps', async () => {
+    mockFetchRoute('/transactions/unitfee', '1000000');
+    mockFetchRoute('/names/', { error: 401, message: 'name unknown' });
+    mockQortalRequest('UPDATE_NAME', (request) => ({
+      signature: 'sig-update',
+      name: request.oldName,
+      newName: request.newName,
+      creatorAddress: 'QTestAddress',
+    }));
+    renderTable({ names: owned('bob') });
+    await userEvent.click(
+      within(row('bob')).getByRole('button', { name: 'Update' })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('New name for bob')).toBeInTheDocument();
+    await userEvent.type(
+      within(dialog).getByLabelText('Choose new name'),
+      'bobby'
+    );
+    expect(
+      await within(dialog).findByText('bobby is available')
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Continue' })
+    );
+    await waitFor(() =>
+      expect(qortalCallsFor('UPDATE_NAME')).toEqual([
+        { action: 'UPDATE_NAME', newName: 'bobby', oldName: 'bob' },
+      ])
+    );
   });
 });
 

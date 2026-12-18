@@ -26,7 +26,6 @@
   },
   "new_name": {
     "choose_name": "选择一个名称",
-    "balance_message": "你的余额为 {{balance}} QORT。注册名称需要支付 {{nameFee}} QORT。",
     "name_available": "{{name}} 可用",
     "name_unavailable": "{{name}} 不可用",
     "checking_name": "正在检查名称是否已存在",
@@ -42,7 +41,10 @@
     "name_is_address": "名称不能是 Qortal 地址",
     "name_looks_like": "{{name}} 与已注册的 {{taken}} 太相似",
     "name_unchanged": "名称现在就是这样写的",
-    "check_failed": "无法检查此名称"
+    "check_failed": "无法检查此名称",
+    "rules_hint": "{{min}} 到 {{max}} 个字符。看起来相同的名称视为同一个名称。",
+    "use_suggestion": "使用“{{suggestion}}”",
+    "primary_for_sale": "你的主名称正在出售。取消出售后才能注册新名称。"
   },
   "tables": {
     "name": "名称",
@@ -57,9 +59,9 @@
     },
     "title": "更新名称时请注意",
     "choose_name": "选择新名称",
-    "balance_info": "你的余额为 {{balance}} QORT。重命名名称需要支付 {{nameFee}} QORT。",
     "name_available": "{{name}} 可用",
-    "name_unavailable": "{{name}} 不可用"
+    "name_unavailable": "{{name}} 不可用",
+    "new_title": "{{name}} 的新名称"
   },
   "sell_name": {
     "responses": {
@@ -147,5 +149,10 @@
     "error": "无法加载您的名称",
     "more_actions": "更多操作",
     "sign_in": "登录 Qortal 以查看您的名称"
+  },
+  "costs": {
+    "fee": "交易手续费",
+    "balance": "你的余额",
+    "not_enough": "你的余额不足以支付手续费"
   }
 }
