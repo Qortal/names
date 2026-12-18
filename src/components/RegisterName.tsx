@@ -5,22 +5,16 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  styled,
-  TextField,
-  Typography,
-  useTheme,
 } from '@mui/material';
 import {
   dismissToast,
   showError,
   showLoading,
   showSuccess,
-  Spacer,
   useGlobal,
   useQortBalance,
 } from 'qapp-core';
 import { useMemo, useState } from 'react';
-import ErrorIcon from '@mui/icons-material/Error';
 import { useAtom, useSetAtom } from 'jotai';
 import {
   forSaleAtom,
@@ -31,16 +25,9 @@ import {
 import { Availability } from '../interfaces';
 import { useNameAvailability } from '../hooks/useNameAvailability';
 import { useUnitFee } from '../hooks/useNamesApi';
-import { NameCheckMessage } from './NameCheckMessage';
+import { NameField } from './names/NameField';
+import { CostSummary } from './names/CostSummary';
 import { useTranslation } from 'react-i18next';
-
-const Label = styled('label')`
-  display: block;
-  font-family: 'IBM Plex Sans', sans-serif;
-  font-size: 14px;
-  font-weight: 400;
-  margin-bottom: 4px;
-`;
 
 const RegisterName = () => {
   const { t } = useTranslation(['core']);
@@ -57,7 +44,6 @@ const RegisterName = () => {
   const setPendingTxs = useSetAtom(pendingTxsAtom);
 
   const [isLoadingRegisterName, setIsLoadingRegisterName] = useState(false);
-  const theme = useTheme();
   const nameFee = useUnitFee('REGISTER_NAME');
   const isPrimaryNameForSale = useMemo(() => {
     if (!primaryName) return false;
@@ -80,6 +66,8 @@ const RegisterName = () => {
   }, [namesForSale, primaryName, pendingTxs]);
   const registerNameFunc = async () => {
     if (!address) return;
+    // Enter submits without leaving the field, so trim here as blur does.
+    const name = nameValue.trim();
     const loadId = showLoading(
       t('core:new_name.responses.loading', {
         postProcess: 'capitalizeFirstChar',
@@ -89,7 +77,7 @@ const RegisterName = () => {
       setIsLoadingRegisterName(true);
       const res = await qortalRequest({
         action: 'REGISTER_NAME',
-        name: nameValue,
+        name,
       });
       setPendingTxs((prev) => {
         return {
@@ -135,121 +123,79 @@ const RegisterName = () => {
     }
   };
 
+  const cap = { postProcess: 'capitalizeFirstChar' };
+  const cannotRegister = Boolean(
+    !nameValue.trim() ||
+      isLoadingRegisterName ||
+      nameCheck.status !== Availability.AVAILABLE ||
+      !balance ||
+      (balance && nameFee && +balance < +nameFee)
+  );
+  const close = () => {
+    setIsOpen(false);
+    setNameValue('');
+  };
+
+  const newNameButton = (
+    <Button
+      disabled={isPrimaryNameForSale}
+      onClick={() => setIsOpen(true)}
+      variant="outlined"
+      sx={{
+        flexShrink: 0,
+      }}
+    >
+      {t('core:actions.new_name', cap)}
+    </Button>
+  );
+
   return (
     <>
-      <Button
-        disabled={isPrimaryNameForSale}
-        onClick={() => setIsOpen(true)}
-        variant="outlined"
-        sx={{
-          flexShrink: 0,
-        }}
-      >
-        {t('core:actions.new_name', {
-          postProcess: 'capitalizeFirstChar',
-        })}
-      </Button>
+      {newNameButton}
       <Dialog
         open={isOpen}
-        aria-labelledby="alert-dialog-title"
-        aria-describedby="alert-dialog-description"
+        onClose={isLoadingRegisterName ? undefined : close}
+        fullWidth
+        maxWidth="xs"
+        aria-labelledby="register-name-title"
       >
-        <DialogTitle id="alert-dialog-title">
-          {t('core:actions.register_name', {
-            postProcess: 'capitalizeFirstChar',
-          })}
-        </DialogTitle>
-        <DialogContent>
-          <Box
-            sx={{
-              width: '400px',
-              maxWidth: '90vw',
-              height: '250px',
-              maxHeight: '90vh',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '10px',
-            }}
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!cannotRegister) registerNameFunc();
+          }}
+        >
+          <DialogTitle id="register-name-title">
+            {t('core:actions.register_name', cap)}
+          </DialogTitle>
+          <DialogContent
+            sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
           >
-            <Label></Label>
-            <TextField
-              autoComplete="off"
-              autoFocus
-              // Keeps from starting with white space
-              onChange={(e) => setNameValue(e.target.value.trimStart())}
-              // Trims trailing white space when focus changes away from the field, leading is already handled
-              onBlur={(e) => setNameValue(e.target.value.trim())}
-              value={nameValue}
-              placeholder={t('core:new_name.choose_name', {
-                postProcess: 'capitalizeFirstChar',
-              })}
-            />
-            {(!balance || (nameFee && balance && balance < nameFee)) && (
-              <>
-                <Spacer height="10px" />
-                <Box
-                  sx={{
-                    display: 'flex',
-                    gap: '5px',
-                    alignItems: 'center',
-                  }}
-                >
-                  <ErrorIcon
-                    sx={{
-                      color: theme.palette.text.primary,
-                    }}
-                  />
-                  <Typography>
-                    {t('core:new_name.balance_message', {
-                      balance: balance ?? 0,
-                      nameFee,
-                      postProcess: 'capitalizeFirstChar',
-                    })}
-                  </Typography>
-                </Box>
-                <Spacer height="10px" />
-              </>
-            )}
-            <Spacer height="5px" />
-            <NameCheckMessage
-              name={nameValue}
-              check={nameCheck}
-              scope="new_name"
-            />
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            disabled={isLoadingRegisterName}
-            variant="contained"
-            onClick={() => {
-              setIsOpen(false);
-              setNameValue('');
-            }}
-          >
-            {t('core:actions.close', {
-              postProcess: 'capitalizeFirstChar',
-            })}
-          </Button>
-          <Button
-            disabled={Boolean(
-              !nameValue.trim() ||
-                isLoadingRegisterName ||
-                nameCheck.status !== Availability.AVAILABLE ||
-                !balance ||
-                (balance && nameFee && +balance < +nameFee)
-            )}
-            variant="contained"
-            onClick={registerNameFunc}
-            autoFocus
-          >
-            {t('core:actions.register_name', {
-              postProcess: 'capitalizeFirstChar',
-            })}
-          </Button>
-        </DialogActions>
+            <Box sx={{ pt: 1 }}>
+              <NameField
+                value={nameValue}
+                // Keeps from starting with white space
+                onChange={(value) => setNameValue(value.trimStart())}
+                // Trims trailing white space when focus leaves the field
+                onBlur={(value) => setNameValue(value.trim())}
+                check={nameCheck}
+                scope="new_name"
+                label={t('core:new_name.choose_name', cap)}
+                autoFocus
+              />
+            </Box>
+            <CostSummary fee={nameFee} balance={balance} />
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={isLoadingRegisterName} onClick={close}>
+              {t('core:actions.close', cap)}
+            </Button>
+            <Button type="submit" variant="contained" disabled={cannotRegister}>
+              {t('core:actions.register_name', cap)}
+            </Button>
+          </DialogActions>
+        </form>
       </Dialog>
     </>
   );

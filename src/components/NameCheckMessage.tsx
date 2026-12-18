@@ -16,6 +16,8 @@ interface NameCheckMessageProps {
   check: NameCheck & { retry: () => void };
   /** Locale group for the available and unavailable lines. */
   scope: 'new_name' | 'update_name';
+  /** Offered when Core would only take another spelling of the name. */
+  onUseSuggestion?: (suggestion: string) => void;
 }
 
 /** The line under a name field saying whether Core would take the name. */
@@ -23,6 +25,7 @@ export const NameCheckMessage = ({
   name,
   check,
   scope,
+  onUseSuggestion,
 }: NameCheckMessageProps) => {
   const { t } = useTranslation(['core']);
   const theme = useTheme();
@@ -77,6 +80,24 @@ export const NameCheckMessage = ({
             <Typography variant="body2" sx={{ mt: 0.5, opacity: 0.8 }}>
               {t('core:new_name.name_bytes_hint', opts)}
             </Typography>
+          </Box>
+        );
+      }
+      const suggestion = check.suggestion;
+      if (check.problem === 'form' && suggestion && onUseSuggestion) {
+        return (
+          <Box>
+            {line(
+              <ErrorIcon sx={iconSx} />,
+              t('core:new_name.name_not_normalized', { suggestion, ...opts })
+            )}
+            <Button
+              size="small"
+              sx={{ mt: 0.5 }}
+              onClick={() => onUseSuggestion(suggestion)}
+            >
+              {t('core:new_name.use_suggestion', { suggestion, ...opts })}
+            </Button>
           </Box>
         );
       }

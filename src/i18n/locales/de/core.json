@@ -26,7 +26,6 @@
   },
   "new_name": {
     "choose_name": "wähle einen Namen",
-    "balance_message": "Dein Guthaben beträgt {{balance}} QORT. Die Registrierung eines Namens kostet eine Gebühr von {{nameFee}} QORT.",
     "name_available": "{{name}} ist verfügbar",
     "name_unavailable": "{{name}} ist nicht verfügbar",
     "checking_name": "überprüfe, ob der Name bereits existiert",
@@ -42,7 +41,9 @@
     "name_is_address": "ein Name darf keine Qortal-Adresse sein",
     "name_looks_like": "{{name}} sieht {{taken}} zu ähnlich, das bereits registriert ist",
     "name_unchanged": "so wird der Name jetzt schon geschrieben",
-    "check_failed": "der Name konnte nicht geprüft werden"
+    "check_failed": "der Name konnte nicht geprüft werden",
+    "rules_hint": "{{min}} bis {{max}} Zeichen. Namen, die gleich aussehen, gelten als derselbe Name.",
+    "use_suggestion": "„{{suggestion}}“ verwenden"
   },
   "tables": {
     "name": "Name",
@@ -57,9 +58,9 @@
     },
     "title": "Vorsicht beim Aktualisieren deines Namens",
     "choose_name": "neuen Namen wählen",
-    "balance_info": "Dein Guthaben beträgt {{balance}} QORT. Das Umbenennen eines Namens kostet eine Gebühr von {{nameFee}} QORT.",
     "name_available": "{{name}} ist verfügbar",
-    "name_unavailable": "{{name}} ist nicht verfügbar"
+    "name_unavailable": "{{name}} ist nicht verfügbar",
+    "new_title": "neuer Name für {{name}}"
   },
   "sell_name": {
     "responses": {
@@ -147,5 +148,10 @@
     "error": "deine Namen konnten nicht geladen werden",
     "more_actions": "weitere Aktionen",
     "sign_in": "melde dich bei Qortal an, um deine Namen zu sehen"
+  },
+  "costs": {
+    "fee": "Transaktionsgebühr",
+    "balance": "dein Guthaben",
+    "not_enough": "dein Guthaben deckt die Gebühr nicht"
   }
 }

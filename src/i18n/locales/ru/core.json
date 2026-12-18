@@ -26,7 +26,6 @@
   },
   "new_name": {
     "choose_name": "выберите имя",
-    "balance_message": "Ваш баланс: {{balance}} QORT. Регистрация имени требует комиссии в размере {{nameFee}} QORT.",
     "name_available": "{{name}} доступно",
     "name_unavailable": "{{name}} недоступно",
     "checking_name": "проверка существования имени",
@@ -42,7 +41,9 @@
     "name_is_address": "имя не может быть адресом Qortal",
     "name_looks_like": "{{name}} слишком похоже на {{taken}}, которое уже зарегистрировано",
     "name_unchanged": "имя уже так и пишется",
-    "check_failed": "не удалось проверить это имя"
+    "check_failed": "не удалось проверить это имя",
+    "rules_hint": "от {{min}} до {{max}} символов. Похожие имена считаются одним и тем же именем.",
+    "use_suggestion": "использовать «{{suggestion}}»"
   },
   "tables": {
     "name": "имя",
@@ -57,9 +58,9 @@
     },
     "title": "внимание при обновлении имени",
     "choose_name": "выберите новое имя",
-    "balance_info": "Ваш баланс: {{balance}} QORT. Переименование имени требует комиссии в размере {{nameFee}} QORT.",
     "name_available": "{{name}} доступно",
-    "name_unavailable": "{{name}} недоступно"
+    "name_unavailable": "{{name}} недоступно",
+    "new_title": "новое имя для {{name}}"
   },
   "sell_name": {
     "responses": {
@@ -147,5 +148,10 @@
     "error": "не удалось загрузить ваши имена",
     "more_actions": "другие действия",
     "sign_in": "войдите в Qortal, чтобы увидеть свои имена"
+  },
+  "costs": {
+    "fee": "комиссия за транзакцию",
+    "balance": "ваш баланс",
+    "not_enough": "вашего баланса не хватает на комиссию"
   }
 }

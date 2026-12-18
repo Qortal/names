@@ -18,7 +18,6 @@ import {
   TextField,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
 import { useAtom, useSetAtom } from 'jotai';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -46,13 +45,13 @@ import {
   useGlobal,
   useQortBalance,
 } from 'qapp-core';
-import ErrorIcon from '@mui/icons-material/Error';
 import { usePendingTxs } from '../../hooks/useHandlePendingTxs';
 import { useFetchNames } from '../../hooks/useFetchNames';
 import { Availability } from '../../interfaces';
 import { useNameAvailability } from '../../hooks/useNameAvailability';
 import { useAvatarStatuses, useUnitFee } from '../../hooks/useNamesApi';
-import { NameCheckMessage } from '../NameCheckMessage';
+import { NameField } from '../names/NameField';
+import { CostSummary } from '../names/CostSummary';
 import { useTranslation } from 'react-i18next';
 import { Virtuoso } from 'react-virtuoso';
 import type { MouseEvent, ReactNode } from 'react';
@@ -844,8 +843,12 @@ const UpdateNameModal = ({
   const { t } = useTranslation();
   const nameFee = useUnitFee('UPDATE_NAME');
   const { value: balance } = useQortBalance();
-
-  const theme = useTheme();
+  const cannotUpdate = Boolean(
+    !newName?.trim() ||
+      nameCheck.status !== Availability.AVAILABLE ||
+      !balance ||
+      (balance && nameFee && +balance < +nameFee)
+  );
 
   return (
     <Dialog
@@ -896,73 +899,42 @@ const UpdateNameModal = ({
         </>
       )}
       {step === 2 && (
-        <>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!cannotUpdate) modalFunctionsUpdateName.onOk(newName.trim());
+          }}
+        >
           <DialogTitle id="alert-dialog-title">
-            {t('core:warnings.warning', {
+            {t('core:update_name.new_title', {
+              name: modalFunctionsUpdateName.data?.name,
               postProcess: 'capitalizeFirstChar',
             })}
           </DialogTitle>
-          <DialogContent>
-            <DialogContentText id="alert-dialog-description">
-              {t('core:update_name.choose_name', {
-                postProcess: 'capitalizeFirstChar',
-              })}
-            </DialogContentText>
-            <Spacer height="20px" />
-            <TextField
-              autoComplete="off"
-              autoFocus
-              onChange={(e) => setNewName(e.target.value)}
-              value={newName}
-              placeholder={t('core:new_name.choose_name', {
-                postProcess: 'capitalizeFirstChar',
-              })}
-            />
-            {(!balance || (nameFee && balance && balance < nameFee)) && (
-              <>
-                <Spacer height="10px" />
-                <Box
-                  sx={{
-                    display: 'flex',
-                    gap: '5px',
-                    alignItems: 'center',
-                  }}
-                >
-                  <ErrorIcon
-                    sx={{
-                      color: theme.palette.text.primary,
-                    }}
-                  />
-                  <Typography>
-                    {t('core:update_name.balance_info', {
-                      postProcess: 'capitalizeFirstChar',
-                      nameFee: nameFee,
-                      balance: balance ?? 0,
-                    })}
-                  </Typography>
-                </Box>
-                <Spacer height="10px" />
-              </>
-            )}
-            <Spacer height="5px" />
-            <NameCheckMessage
-              name={newName}
-              check={nameCheck}
-              scope="update_name"
-            />
+          <DialogContent
+            sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+          >
+            <Box sx={{ pt: 1 }}>
+              <NameField
+                value={newName}
+                onChange={setNewName}
+                check={nameCheck}
+                scope="update_name"
+                label={t('core:update_name.choose_name', {
+                  postProcess: 'capitalizeFirstChar',
+                })}
+                autoFocus
+              />
+            </Box>
+            <CostSummary fee={nameFee} balance={balance} />
           </DialogContent>
           <DialogActions>
             <Button
               color="primary"
               variant="contained"
-              disabled={Boolean(
-                !newName?.trim() ||
-                  nameCheck.status !== Availability.AVAILABLE ||
-                  !balance ||
-                  (balance && nameFee && +balance < +nameFee)
-              )}
-              onClick={() => modalFunctionsUpdateName.onOk(newName.trim())}
-              autoFocus
+              type="submit"
+              disabled={cannotUpdate}
             >
               {t('core:actions.continue', {
                 postProcess: 'capitalizeFirstChar',
@@ -978,7 +950,7 @@ const UpdateNameModal = ({
               })}
             </Button>
           </DialogActions>
-        </>
+        </form>
       )}
     </Dialog>
   );
