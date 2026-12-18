@@ -208,7 +208,7 @@ function rowContent(
   const handleUpdate = async (name: string) => {
     if (name === primaryName && numberOfNames > 1) {
       showError(
-        t('core:actions.set_avatar', {
+        t('core:update_name.responses.error_primary', {
           postProcess: 'capitalizeFirstChar',
         })
       );
@@ -231,7 +231,7 @@ function rowContent(
         oldName: name,
       });
       showSuccess(
-        t('core:update_name.responses.loading', {
+        t('core:update_name.responses.success', {
           postProcess: 'capitalizeFirstChar',
         })
       );
@@ -698,7 +698,7 @@ const AvatarModal = ({
         return;
       }
       showError(
-        t('core:avatar.responses.loading', {
+        t('core:avatar.responses.error2', {
           postProcess: 'capitalizeFirstChar',
         })
       );
@@ -772,7 +772,7 @@ const AvatarModal = ({
               fontSize: '12px',
             }}
           >
-            (500 KB max. for GIFS){' '}
+            {t('core:avatar.gif_limit')}
           </Typography>
           <ImagePicker onPick={(file) => setPickedAvatar(file)} mode="single">
             <Button variant="contained">
@@ -955,7 +955,7 @@ const UpdateNameModal = ({
                     }}
                   />
                   <Typography>
-                    {t('core:update_name.balanceInfo', {
+                    {t('core:update_name.balance_info', {
                       postProcess: 'capitalizeFirstChar',
                       nameFee: nameFee,
                       balance: balance ?? 0,
@@ -1017,7 +1017,7 @@ const UpdateNameModal = ({
               >
                 <BarSpinner width="16px" color={theme.palette.text.primary} />
                 <Typography>
-                  {t('core:new_name.checking', {
+                  {t('core:new_name.checking_name', {
                     postProcess: 'capitalizeFirstChar',
                   })}
                 </Typography>

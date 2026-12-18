@@ -41,7 +41,8 @@
     "responses": {
       "loading": "Name wird aktualisiert... bitte warten",
       "success": "Name erfolgreich aktualisiert",
-      "error": "Name konnte nicht aktualisiert werden"
+      "error": "Name konnte nicht aktualisiert werden",
+      "error_primary": "Primärname kann nicht aktualisiert werden, solange andere Namen vorhanden sind"
     },
     "title": "Vorsicht beim Aktualisieren deines Namens",
     "choose_name": "neuen Namen wählen",
@@ -83,7 +84,8 @@
       "error1": "fehlende Daten",
       "error2": "Avatar konnte nicht veröffentlicht werden"
     },
-    "title": "Avatar veröffentlichen"
+    "title": "Avatar veröffentlichen",
+    "gif_limit": "(max. 500 KB für GIFs)"
   },
   "market": {
     "sale_price": "Verkaufspreis",
@@ -92,5 +94,12 @@
       "success": "Name erfolgreich gekauft",
       "error": "Name konnte nicht gekauft werden"
     }
+  },
+  "pending": {
+    "title": "ausstehende Transaktionen",
+    "type": "Typ",
+    "info": "Details",
+    "name": "Name: {{name}}",
+    "new_name": "neuer Name: {{name}}"
   }
 }

@@ -249,7 +249,7 @@ const RegisterName = () => {
                     }}
                   />
                   <Typography>
-                    {t('balance_message', {
+                    {t('core:new_name.balance_message', {
                       balance: balance ?? 0,
                       nameFee,
                       postProcess: 'capitalizeFirstChar',
