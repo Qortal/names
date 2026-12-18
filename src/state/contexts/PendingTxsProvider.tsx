@@ -57,7 +57,7 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
   }, [pendingTxs, setPendingTxs]);
 
   const clearPendingTxs = useCallback(
-    (category: string, fieldName: string, values: string[]) => {
+    (category: TransactionCategory, fieldName: string, values: string[]) => {
       setPendingTxs((prev) => {
         const categoryTxs = prev[category as TransactionCategory];
         if (!categoryTxs) return prev;
