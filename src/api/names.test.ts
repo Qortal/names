@@ -12,7 +12,12 @@ import {
   fetchNamesForSale,
   FOR_SALE_MAX_PAGES,
   FOR_SALE_PAGE,
+  AVATAR_BATCH,
+  checkAvatars,
+  forgetAvatar,
   getUnitFee,
+  knownAvatar,
+  rememberAvatar,
   resetNamesApiCaches,
 } from './names';
 
@@ -139,5 +144,107 @@ describe('unit fee', () => {
   it('refuses an answer that is not a number', async () => {
     mockFetchRoute('/transactions/unitfee', 'oops');
     await expect(getUnitFee('SELL_NAME')).rejects.toThrow(/not a number/);
+  });
+});
+
+describe('avatar check', () => {
+  beforeEach(() => resetNamesApiCaches());
+
+  it('asks for every name in one exact-match search and caches both answers', async () => {
+    const search = vi.fn((url: URL) => {
+      expect(url.searchParams.get('service')).toBe('THUMBNAIL');
+      expect(url.searchParams.get('identifier')).toBe('qortal_avatar');
+      expect(url.searchParams.get('prefix')).toBeNull();
+      expect(url.searchParams.getAll('name')).toEqual([
+        'alice',
+        'bob smith',
+        'carol',
+      ]);
+      expect(url.searchParams.get('limit')).toBe('3');
+      return [
+        { name: 'alice', service: 'THUMBNAIL', identifier: 'qortal_avatar' },
+      ];
+    });
+    mockFetchRoute('/arbitrary/resources/searchsimple', search);
+
+    const first = await checkAvatars(['alice', 'bob smith', 'carol', 'alice']);
+    expect([...first.entries()]).toEqual([
+      ['alice', true],
+      ['bob smith', false],
+      ['carol', false],
+    ]);
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(fetchCalls[0]).toContain('name=bob%20smith');
+
+    // Cached: no second request, not even for the names without an avatar.
+    await checkAvatars(['carol', 'alice']);
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(knownAvatar('carol')).toBe(false);
+
+    // Forgetting one name asks again for that name only.
+    forgetAvatar('carol');
+    mockFetchRoute('/arbitrary/resources/searchsimple', (url: URL) => {
+      expect(url.searchParams.getAll('name')).toEqual(['carol']);
+      return [{ name: 'carol' }];
+    });
+    await expect(checkAvatars(['alice', 'carol'])).resolves.toEqual(
+      new Map([
+        ['alice', true],
+        ['carol', true],
+      ])
+    );
+  });
+
+  it('splits long lists into batches of 50', async () => {
+    const names = Array.from(
+      { length: AVATAR_BATCH * 2 + 1 },
+      (_, i) => `n${i}`
+    );
+    const sizes: number[] = [];
+    mockFetchRoute('/arbitrary/resources/searchsimple', (url: URL) => {
+      sizes.push(url.searchParams.getAll('name').length);
+      return [{ name: 'n100' }];
+    });
+    const result = await checkAvatars(names);
+    expect(sizes).toEqual([AVATAR_BATCH, AVATAR_BATCH, 1]);
+    expect(result.get('n100')).toBe(true);
+    expect(result.get('n0')).toBe(false);
+  });
+
+  it('merges concurrent callers into one request', async () => {
+    const search = vi.fn(() => [{ name: 'alice' }]);
+    mockFetchRoute('/arbitrary/resources/searchsimple', search);
+    const [a, b] = await Promise.all([
+      checkAvatars(['alice', 'bob']),
+      checkAvatars(['bob']),
+    ]);
+    expect(a.get('alice')).toBe(true);
+    expect(b.get('bob')).toBe(false);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches nothing when the search fails, so the next check asks again', async () => {
+    mockFetchRoute(
+      '/arbitrary/resources/searchsimple',
+      () => new Response('', { status: 500 })
+    );
+    await expect(checkAvatars(['alice'])).rejects.toThrow(/500/);
+    expect(knownAvatar('alice')).toBeNull();
+    mockFetchRoute('/arbitrary/resources/searchsimple', [{ name: 'alice' }]);
+    await expect(checkAvatars(['alice'])).resolves.toEqual(
+      new Map([['alice', true]])
+    );
+  });
+
+  it('forgets an answer after 5 minutes', async () => {
+    vi.useFakeTimers();
+    try {
+      rememberAvatar('alice', false);
+      expect(knownAvatar('alice')).toBe(false);
+      vi.advanceTimersByTime(5 * 60_000 + 1);
+      expect(knownAvatar('alice')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

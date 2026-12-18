@@ -33,7 +33,6 @@ import {
   NamesForSale,
   pendingTxsAtom,
   PendingTxsState,
-  refreshAtom,
 } from '../../state/global/names';
 import PersonIcon from '@mui/icons-material/Person';
 import {
@@ -45,7 +44,6 @@ import {
 import {
   dismissToast,
   ImagePicker,
-  RequestQueueWithPromise,
   showError,
   showLoading,
   showSuccess,
@@ -58,7 +56,7 @@ import { usePendingTxs } from '../../hooks/useHandlePendingTxs';
 import { FetchPrimaryNameType, useFetchNames } from '../../hooks/useFetchNames';
 import { Availability } from '../../interfaces';
 import { useNameAvailability } from '../../hooks/useNameAvailability';
-import { useUnitFee } from '../../hooks/useNamesApi';
+import { useAvatarStatuses, useUnitFee } from '../../hooks/useNamesApi';
 import { NameCheckMessage } from '../NameCheckMessage';
 import { SetStateAction } from 'jotai';
 import { useTranslation } from 'react-i18next';
@@ -68,8 +66,6 @@ interface NameData {
   isSelling?: boolean;
   forceUpdateState?: number;
 }
-
-const getNameQueue = new RequestQueueWithPromise(2);
 
 const VirtuosoTableComponents: TableComponents<NameData> = {
   Scroller: forwardRef<HTMLDivElement>((props, ref) => (
@@ -115,65 +111,29 @@ interface ManageAvatarProps {
   name: string;
   modalFunctionsAvatar: ModalFunctionsAvatar;
   isNameCurrentlyDoingATx?: boolean;
+  /** undefined while the batched avatar check is still running. */
+  hasAvatar: boolean | undefined;
 }
 
 const ManageAvatar = ({
   name,
   modalFunctionsAvatar,
   isNameCurrentlyDoingATx,
+  hasAvatar,
 }: ManageAvatarProps) => {
-  const { setHasAvatar, getHasAvatar } = usePendingTxs();
-  const [refresh] = useAtom(refreshAtom); // just to subscribe
-  const [hasAvatarState, setHasAvatarState] = useState<boolean | null>(null);
   const { t } = useTranslation();
-  const checkIfAvatarExists = useCallback(
-    async (name: string) => {
-      try {
-        const res = getHasAvatar(name);
-        if (res !== null) {
-          setHasAvatarState(res);
-          return;
-        }
-        const identifier = `qortal_avatar`;
-        const url = `/arbitrary/resources/searchsimple?mode=ALL&service=THUMBNAIL&identifier=${identifier}&limit=1&name=${encodeURIComponent(name)}&includemetadata=false`;
-        const response = await getNameQueue.enqueue(() =>
-          fetch(url, {
-            method: 'GET',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-          })
-        );
-
-        const responseData = await response.json();
-        if (responseData?.length > 0) {
-          setHasAvatarState(true);
-          setHasAvatar(name, true);
-        } else {
-          setHasAvatarState(false);
-        }
-      } catch (error) {
-        console.log(error);
-      }
-    },
-    [getHasAvatar, setHasAvatar]
-  );
-  useEffect(() => {
-    if (!name) return;
-    checkIfAvatarExists(name);
-  }, [name, checkIfAvatarExists, refresh]);
   return (
     <Button
       variant="outlined"
       size="small"
-      disabled={hasAvatarState === null || isNameCurrentlyDoingATx}
+      disabled={hasAvatar === undefined || isNameCurrentlyDoingATx}
       onClick={() =>
-        modalFunctionsAvatar.show({ name, hasAvatar: Boolean(hasAvatarState) })
+        modalFunctionsAvatar.show({ name, hasAvatar: Boolean(hasAvatar) })
       }
     >
-      {hasAvatarState === null ? (
+      {hasAvatar === undefined ? (
         <CircularProgress size={10} />
-      ) : hasAvatarState ? (
+      ) : hasAvatar ? (
         t('core:actions.update_avatar', {
           postProcess: 'capitalizeFirstChar',
         })
@@ -205,6 +165,7 @@ function rowContent(
   setNames: SetNames,
   setNamesForSale: SetNamesForSale,
   isNameCurrentlyDoingATx: boolean,
+  hasAvatar: boolean | undefined,
   t: TFunction
 ) {
   const handleUpdate = async (name: string) => {
@@ -510,6 +471,7 @@ function rowContent(
             name={row.name}
             modalFunctionsAvatar={modalFunctionsAvatar}
             isNameCurrentlyDoingATx={isNameCurrentlyDoingATx}
+            hasAvatar={hasAvatar}
           />
         </Box>
       </TableCell>
@@ -547,6 +509,9 @@ export const NameTable = ({
   const triggerRerender = useCallback(() => {
     forceUpdate((n) => n + 1);
   }, []);
+
+  const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
+  const avatarStatuses = useAvatarStatuses(nameStrings);
 
   const namesToDisplay = useMemo(() => {
     const namesForSaleString = namesForSale.map((item) => item.name);
@@ -590,6 +555,7 @@ export const NameTable = ({
             setNames,
             setNamesForSale,
             isNameCurrentlyDoingATx,
+            avatarStatuses[row.name],
             t
           );
         }}
