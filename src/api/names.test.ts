@@ -223,6 +223,20 @@ describe('avatar check', () => {
     expect(search).toHaveBeenCalledTimes(1);
   });
 
+  it('gathers names asked for separately within a moment into one search', async () => {
+    const search = vi.fn(() => [{ name: 'carol' }]);
+    mockFetchRoute('/arbitrary/resources/searchsimple', search);
+    const first = checkAvatars(['alice']);
+    await Promise.resolve();
+    const second = checkAvatars(['carol']);
+    await expect(first).resolves.toEqual(new Map([['alice', false]]));
+    await expect(second).resolves.toEqual(new Map([['carol', true]]));
+    expect(search).toHaveBeenCalledTimes(1);
+    const query = fetchCallsFor('/arbitrary/resources/searchsimple')[0];
+    expect(query).toContain('name=alice');
+    expect(query).toContain('name=carol');
+  });
+
   it('caches nothing when the search fails, so the next check asks again', async () => {
     mockFetchRoute(
       '/arbitrary/resources/searchsimple',

@@ -133,44 +133,72 @@ async function fetchAvatarBatch(names: string[]): Promise<Set<string>> {
   );
 }
 
+/** Names asked for within this window go out together, even from separate callers. */
+export const AVATAR_GATHER_MS = 25;
+
+type Waiter = {
+  resolve: (has: boolean) => void;
+  reject: (error: unknown) => void;
+};
+let gathering: Map<string, Waiter> | null = null;
+
+function sendGathered(queue: Map<string, Waiter>): void {
+  const names = [...queue.keys()];
+  for (let i = 0; i < names.length; i += AVATAR_BATCH) {
+    const batch = names.slice(i, i + AVATAR_BATCH);
+    fetchAvatarBatch(batch).then(
+      (found) => {
+        for (const name of batch) {
+          const has = found.has(name);
+          rememberAvatar(name, has);
+          queue.get(name)?.resolve(has);
+        }
+      },
+      (error) => {
+        for (const name of batch) queue.get(name)?.reject(error);
+      }
+    );
+  }
+}
+
+/** One name's answer, from a search shared with every name asked for meanwhile. */
+function requestAvatar(name: string): Promise<boolean> {
+  const inflight = avatarInflight.get(name);
+  if (inflight) return inflight;
+  if (!gathering) {
+    const queue = new Map<string, Waiter>();
+    gathering = queue;
+    setTimeout(() => {
+      if (gathering === queue) gathering = null;
+      sendGathered(queue);
+    }, AVATAR_GATHER_MS);
+  }
+  const queue = gathering;
+  const answer = new Promise<boolean>((resolve, reject) => {
+    queue.set(name, { resolve, reject });
+  }).finally(() => avatarInflight.delete(name));
+  avatarInflight.set(name, answer);
+  return answer;
+}
+
 /**
  * Which of these names have an avatar published (THUMBNAIL `qortal_avatar`),
  * with one search per 50 names instead of one per name. Both answers are kept
- * for 5 minutes, and callers asking at the same time share one request.
+ * for 5 minutes. Names asked for at about the same time, by any caller, share
+ * one search, so each avatar on screen can ask for itself.
  */
 export async function checkAvatars(
   names: string[]
 ): Promise<Map<string, boolean>> {
   const result = new Map<string, boolean>();
   const waits: Promise<unknown>[] = [];
-  const missing: string[] = [];
   for (const name of new Set(names)) {
     const known = knownAvatar(name);
     if (known !== null) {
       result.set(name, known);
       continue;
     }
-    const inflight = avatarInflight.get(name);
-    if (inflight) {
-      waits.push(inflight.then((has) => result.set(name, has)));
-      continue;
-    }
-    missing.push(name);
-  }
-  for (let i = 0; i < missing.length; i += AVATAR_BATCH) {
-    const batch = missing.slice(i, i + AVATAR_BATCH);
-    const request = fetchAvatarBatch(batch);
-    for (const name of batch) {
-      const one = request
-        .then((found) => {
-          const has = found.has(name);
-          rememberAvatar(name, has);
-          return has;
-        })
-        .finally(() => avatarInflight.delete(name));
-      avatarInflight.set(name, one);
-      waits.push(one.then((has) => result.set(name, has)));
-    }
+    waits.push(requestAvatar(name).then((has) => result.set(name, has)));
   }
   await Promise.all(waits);
   return result;
@@ -181,4 +209,5 @@ export function resetNamesApiCaches(): void {
   feeCache.clear();
   avatarCache.clear();
   avatarInflight.clear();
+  gathering = null;
 }
