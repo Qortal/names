@@ -3,7 +3,8 @@
     "my_names": "我的名称",
     "market": "待售名称",
     "navigation": "导航",
-    "settings": "设置"
+    "settings": "设置",
+    "find": "查找名称"
   },
   "inputs": {
     "filter_names": "筛选名称"
@@ -173,5 +174,31 @@
     "cost_buy": "购买名称",
     "cost_buy_value": "价格 + {{fee}}",
     "cost_avatar": "设置头像"
+  },
+  "find": {
+    "subtitle": "搜索并浏览所有已注册的名称",
+    "search": "搜索名称",
+    "empty": "没有包含“{{query}}”的名称",
+    "error": "无法加载名称",
+    "loading_more": "正在加载更多名称",
+    "registered_on": "注册于 {{date}}",
+    "yours": "你的",
+    "for_sale_price": "出售中 · {{price}} QORT",
+    "owner": "所有者",
+    "registered": "注册时间",
+    "updated": "更新时间",
+    "not_for_sale": "未出售",
+    "published": "在 QDN 上发布的内容",
+    "published_loading": "正在加载此名称发布的内容",
+    "published_error": "无法加载此名称发布的内容",
+    "published_none": "尚未发布任何内容",
+    "published_more": "仅统计最新的 {{count}} 项",
+    "services": "已发布的服务",
+    "newest": "最新发布",
+    "open_website": "打开网站",
+    "open_app": "打开应用",
+    "link_copied": "Hub 无法在此打开链接，已复制：请粘贴到 Hub 的地址栏。",
+    "link_failed": "无法打开或复制链接",
+    "view_sale": "在“待售名称”中查看"
   }
 }

@@ -3,7 +3,8 @@
     "my_names": "my names",
     "market": "names for sale",
     "navigation": "navigation",
-    "settings": "settings"
+    "settings": "settings",
+    "find": "find a name"
   },
   "inputs": {
     "filter_names": "filter names"
@@ -173,5 +174,31 @@
     "cost_buy": "buy a name",
     "cost_buy_value": "price + {{fee}}",
     "cost_avatar": "set an avatar"
+  },
+  "find": {
+    "subtitle": "search and browse every registered name",
+    "search": "search names",
+    "empty": "no names contain “{{query}}”",
+    "error": "could not load the names",
+    "loading_more": "loading more names",
+    "registered_on": "registered {{date}}",
+    "yours": "yours",
+    "for_sale_price": "for sale · {{price}} QORT",
+    "owner": "owner",
+    "registered": "registered",
+    "updated": "updated",
+    "not_for_sale": "not for sale",
+    "published": "published on QDN",
+    "published_loading": "loading what this name published",
+    "published_error": "could not load what this name published",
+    "published_none": "nothing published yet",
+    "published_more": "counting the newest {{count}}",
+    "services": "services published",
+    "newest": "newest publishes",
+    "open_website": "open website",
+    "open_app": "open app",
+    "link_copied": "Hub couldn't open the link here, so it's copied: paste it in Hub's address bar.",
+    "link_failed": "the link couldn't be opened or copied",
+    "view_sale": "see it in Names for sale"
   }
 }

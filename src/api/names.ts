@@ -204,6 +204,72 @@ export async function checkAvatars(
   return result;
 }
 
+/** One registered name, as Core's /names endpoints return it. */
+export interface NameInfo {
+  name: string;
+  owner: string;
+  registered?: number;
+  updated?: number;
+  isForSale?: boolean;
+  salePrice?: number;
+}
+
+function isNameInfo(row: unknown): row is NameInfo {
+  const r = row as Partial<NameInfo> | null;
+  return typeof r?.name === 'string' && typeof r?.owner === 'string';
+}
+
+export const NAMES_PAGE = 50;
+
+/**
+ * One page of every registered name, or of the names containing `query`.
+ * Core sorts both by name and matches the query without regard to case.
+ */
+export async function fetchNamesPage(
+  query: string,
+  offset: number,
+  limit = NAMES_PAGE
+): Promise<NameInfo[]> {
+  const q = query.trim();
+  const path = q
+    ? `/names/search?query=${encodeURIComponent(q)}&prefix=false&limit=${limit}&offset=${offset}`
+    : `/names?limit=${limit}&offset=${offset}&reverse=false`;
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`names failed: ${res.status}`);
+  const rows: unknown = await res.json();
+  if (!Array.isArray(rows)) throw new Error('names: unexpected response');
+  return rows.filter(isNameInfo);
+}
+
+/** A QDN resource published under a name. */
+export interface PublishedResource {
+  service: string;
+  identifier?: string;
+  size?: number;
+  created?: number;
+  updated?: number;
+}
+
+export const PUBLISHED_LIMIT = 100;
+
+/** The newest resources published under exactly this name, newest first. */
+export async function fetchPublished(
+  name: string,
+  limit = PUBLISHED_LIMIT
+): Promise<PublishedResource[]> {
+  // Without `prefix`, Core matches the name exactly, case included.
+  const res = await fetch(
+    `/arbitrary/resources/searchsimple?name=${encodeURIComponent(name)}&limit=${limit}&reverse=true`
+  );
+  if (!res.ok) throw new Error(`published search failed: ${res.status}`);
+  const rows: unknown = await res.json();
+  if (!Array.isArray(rows))
+    throw new Error('published search: unexpected response');
+  return (rows as PublishedResource[]).filter(
+    (row) => typeof row?.service === 'string'
+  );
+}
+
 /** For tests: forget everything cached this session. */
 export function resetNamesApiCaches(): void {
   feeCache.clear();

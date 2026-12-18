@@ -3,7 +3,8 @@
     "my_names": "meine Namen",
     "market": "Namen zum Verkauf",
     "navigation": "Navigation",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "find": "Namen finden"
   },
   "inputs": {
     "filter_names": "Namen filtern"
@@ -173,5 +174,31 @@
     "cost_buy": "Namen kaufen",
     "cost_buy_value": "Preis + {{fee}}",
     "cost_avatar": "Avatar festlegen"
+  },
+  "find": {
+    "subtitle": "alle registrierten Namen durchsuchen und ansehen",
+    "search": "Namen suchen",
+    "empty": "keine Namen enthalten „{{query}}“",
+    "error": "die Namen konnten nicht geladen werden",
+    "loading_more": "weitere Namen werden geladen",
+    "registered_on": "registriert am {{date}}",
+    "yours": "deiner",
+    "for_sale_price": "zu verkaufen · {{price}} QORT",
+    "owner": "Inhaber",
+    "registered": "registriert",
+    "updated": "aktualisiert",
+    "not_for_sale": "nicht zu verkaufen",
+    "published": "auf QDN veröffentlicht",
+    "published_loading": "Veröffentlichungen werden geladen",
+    "published_error": "die Veröffentlichungen konnten nicht geladen werden",
+    "published_none": "noch nichts veröffentlicht",
+    "published_more": "es werden die neuesten {{count}} gezählt",
+    "services": "veröffentlichte Dienste",
+    "newest": "neueste Veröffentlichungen",
+    "open_website": "Website öffnen",
+    "open_app": "App öffnen",
+    "link_copied": "Hub konnte den Link hier nicht öffnen, daher wurde er kopiert: füge ihn in die Adressleiste von Hub ein.",
+    "link_failed": "der Link konnte weder geöffnet noch kopiert werden",
+    "view_sale": "unter „Namen zum Verkauf“ ansehen"
   }
 }

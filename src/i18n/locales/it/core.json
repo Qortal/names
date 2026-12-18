@@ -3,7 +3,8 @@
     "my_names": "i miei nomi",
     "market": "nomi in vendita",
     "navigation": "navigazione",
-    "settings": "impostazioni"
+    "settings": "impostazioni",
+    "find": "trova un nome"
   },
   "inputs": {
     "filter_names": "filtra nomi"
@@ -173,5 +174,31 @@
     "cost_buy": "comprare un nome",
     "cost_buy_value": "prezzo + {{fee}}",
     "cost_avatar": "impostare un avatar"
+  },
+  "find": {
+    "subtitle": "cerca e sfoglia tutti i nomi registrati",
+    "search": "cerca nomi",
+    "empty": "nessun nome contiene «{{query}}»",
+    "error": "impossibile caricare i nomi",
+    "loading_more": "caricamento di altri nomi",
+    "registered_on": "registrato il {{date}}",
+    "yours": "tuo",
+    "for_sale_price": "in vendita · {{price}} QORT",
+    "owner": "proprietario",
+    "registered": "registrato",
+    "updated": "aggiornato",
+    "not_for_sale": "non in vendita",
+    "published": "pubblicato su QDN",
+    "published_loading": "caricamento delle pubblicazioni di questo nome",
+    "published_error": "impossibile caricare le pubblicazioni di questo nome",
+    "published_none": "ancora nulla di pubblicato",
+    "published_more": "vengono contati i {{count}} più recenti",
+    "services": "servizi pubblicati",
+    "newest": "pubblicazioni più recenti",
+    "open_website": "apri sito web",
+    "open_app": "apri app",
+    "link_copied": "Hub non ha potuto aprire il link qui, quindi è stato copiato: incollalo nella barra degli indirizzi di Hub.",
+    "link_failed": "impossibile aprire o copiare il link",
+    "view_sale": "vedilo in Nomi in vendita"
   }
 }
