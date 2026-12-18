@@ -55,7 +55,7 @@
     },
     "title": "attention lors de la mise à jour de votre nom",
     "choose_name": "choisir un nouveau nom",
-    "balance_info": "Votre solde est de {{balance}} QORT. L’enregistrement d’un nom nécessite des frais de {{nameFee}} QORT.",
+    "balance_info": "Votre solde est de {{balance}} QORT. Renommer un nom nécessite des frais de {{nameFee}} QORT.",
     "name_available": "{{name}} est disponible",
     "name_unavailable": "{{name}} n’est pas disponible"
   },

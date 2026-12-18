@@ -55,7 +55,7 @@
     },
     "title": "внимание при обновлении имени",
     "choose_name": "выберите новое имя",
-    "balance_info": "Ваш баланс: {{balance}} QORT. Регистрация имени требует комиссии в размере {{nameFee}} QORT.",
+    "balance_info": "Ваш баланс: {{balance}} QORT. Переименование имени требует комиссии в размере {{nameFee}} QORT.",
     "name_available": "{{name}} доступно",
     "name_unavailable": "{{name}} недоступно"
   },

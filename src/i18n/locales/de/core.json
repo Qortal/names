@@ -55,7 +55,7 @@
     },
     "title": "Vorsicht beim Aktualisieren deines Namens",
     "choose_name": "neuen Namen wählen",
-    "balance_info": "Dein Guthaben beträgt {{balance}} QORT. Die Registrierung eines Namens kostet eine Gebühr von {{nameFee}} QORT.",
+    "balance_info": "Dein Guthaben beträgt {{balance}} QORT. Das Umbenennen eines Namens kostet eine Gebühr von {{nameFee}} QORT.",
     "name_available": "{{name}} ist verfügbar",
     "name_unavailable": "{{name}} ist nicht verfügbar"
   },
