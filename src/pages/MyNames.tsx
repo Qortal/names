@@ -62,7 +62,11 @@ export const MyNames = () => {
         />
         <RegisterName />
       </Box>
-      <NameTable names={filteredNames} primaryName={primaryName} />
+      <NameTable
+        names={filteredNames}
+        primaryName={primaryName}
+        totalNames={names.length}
+      />
     </div>
   );
 };
