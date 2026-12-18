@@ -55,7 +55,7 @@
     },
     "title": "caution when updating your name",
     "choose_name": "choose new name",
-    "balance_info": "Your balance is {{balance}} QORT. A name registration requires a {{nameFee}} QORT fee.",
+    "balance_info": "Your balance is {{balance}} QORT. Renaming a name requires a {{nameFee}} QORT fee.",
     "name_available": "{{name}} is available",
     "name_unavailable": "{{name}} is unavailable"
   },

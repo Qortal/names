@@ -831,9 +831,9 @@ const UpdateNameModal = ({
   const theme = useTheme();
 
   useEffect(() => {
-    const nameRegistrationFee = async () => {
+    const nameUpdateFee = async () => {
       try {
-        const data = await fetch(`/transactions/unitfee?txType=REGISTER_NAME`);
+        const data = await fetch(`/transactions/unitfee?txType=UPDATE_NAME`);
         const fee = await data.text();
 
         setNameFee(+(Number(fee) / 1e8).toFixed(8));
@@ -841,7 +841,7 @@ const UpdateNameModal = ({
         console.error(error);
       }
     };
-    nameRegistrationFee();
+    nameUpdateFee();
   }, []);
 
   return (

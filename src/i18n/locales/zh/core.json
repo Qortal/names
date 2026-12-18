@@ -55,7 +55,7 @@
     },
     "title": "更新名称时请注意",
     "choose_name": "选择新名称",
-    "balance_info": "你的余额为 {{balance}} QORT。注册名称需要支付 {{nameFee}} QORT。",
+    "balance_info": "你的余额为 {{balance}} QORT。重命名名称需要支付 {{nameFee}} QORT。",
     "name_available": "{{name}} 可用",
     "name_unavailable": "{{name}} 不可用"
   },

@@ -55,7 +55,7 @@
     },
     "title": "precaución al actualizar tu nombre",
     "choose_name": "elige un nuevo nombre",
-    "balance_info": "Tu saldo es {{balance}} QORT. Registrar un nombre requiere una tarifa de {{nameFee}} QORT.",
+    "balance_info": "Tu saldo es {{balance}} QORT. Cambiar el nombre requiere una tarifa de {{nameFee}} QORT.",
     "name_available": "{{name}} está disponible",
     "name_unavailable": "{{name}} no está disponible"
   },
