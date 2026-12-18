@@ -263,6 +263,8 @@ function rowContent(
         };
       });
     } catch (error) {
+      // A cancelled dialog rejects with no value: nothing went wrong.
+      if (error === undefined) return;
       if (error instanceof Error) {
         showError(error?.message);
         return;
@@ -342,6 +344,8 @@ function rowContent(
         };
       });
     } catch (error) {
+      // A cancelled dialog rejects with no value: nothing went wrong.
+      if (error === undefined) return;
       if (error instanceof Error) {
         showError(error?.message);
 
