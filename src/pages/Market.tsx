@@ -10,7 +10,7 @@ import { useAtom } from 'jotai';
 import { SortBy, SortDirection } from '../interfaces';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/layout/PageHeader';
-import { PendingTxsTable } from '../components/Tables/PendingTxsTable';
+import { PendingTxsList } from '../components/PendingTxsList';
 
 export const Market = () => {
   const { t } = useTranslation(['core']);
@@ -113,7 +113,7 @@ export const Market = () => {
           sx={{ ml: 'auto', minWidth: 0, maxWidth: 260 }}
         />
       </PageHeader>
-      <PendingTxsTable />
+      <PendingTxsList />
       <ForSaleTable
         namesForSale={namesForSaleFiltered}
         sortBy={sortBy}

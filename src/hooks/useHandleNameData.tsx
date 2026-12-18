@@ -5,7 +5,7 @@ import {
   namesAtom,
   namesStatusAtom,
 } from '../state/global/names';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useGlobal } from 'qapp-core';
 import { fetchAccountNames, fetchNamesForSale } from '../api/names';
 import { usePendingTxs } from './useHandlePendingTxs';
@@ -81,5 +81,12 @@ export const useHandleNameData = () => {
     getPrimaryName();
   }, [getMyNames, getPrimaryName]);
 
-  return null;
+  return useMemo(
+    () => ({
+      // A failed reload shows through the list's status; nothing to throw.
+      reloadNamesForSale: () => getNamesForSale().catch(() => {}),
+      reloadMyNames: getMyNames,
+    }),
+    [getNamesForSale, getMyNames]
+  );
 };

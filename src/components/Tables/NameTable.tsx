@@ -1,42 +1,37 @@
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Button,
+  Avatar,
   Box,
-  Tooltip,
+  Button,
+  Chip,
+  CircularProgress,
   Dialog,
-  DialogTitle,
+  DialogActions,
   DialogContent,
   DialogContentText,
-  DialogActions,
+  DialogTitle,
+  IconButton,
   InputAdornment,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
   TextField,
-  useTheme,
+  Tooltip,
   Typography,
-  CircularProgress,
-  Avatar,
+  useTheme,
 } from '@mui/material';
 import { useAtom, useSetAtom } from 'jotai';
-import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
-import { TableVirtuoso, TableComponents } from 'react-virtuoso';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   forceRefreshAtom,
   forSaleAtom,
   isNamePendingTx,
   Names,
   namesAtom,
-  NamesForSale,
   pendingTxsAtom,
-  PendingTxsState,
 } from '../../state/global/names';
 import PersonIcon from '@mui/icons-material/Person';
 import {
-  ModalFunctions,
   ModalFunctionsAvatar,
   ModalFunctionsSellName,
   useModal,
@@ -53,123 +48,114 @@ import {
 } from 'qapp-core';
 import ErrorIcon from '@mui/icons-material/Error';
 import { usePendingTxs } from '../../hooks/useHandlePendingTxs';
-import { FetchPrimaryNameType, useFetchNames } from '../../hooks/useFetchNames';
+import { useFetchNames } from '../../hooks/useFetchNames';
 import { Availability } from '../../interfaces';
 import { useNameAvailability } from '../../hooks/useNameAvailability';
 import { useAvatarStatuses, useUnitFee } from '../../hooks/useNamesApi';
 import { NameCheckMessage } from '../NameCheckMessage';
-import { SetStateAction } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { TFunction } from 'i18next';
-interface NameData {
+import { Virtuoso } from 'react-virtuoso';
+import type { MouseEvent, ReactNode } from 'react';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import SellOutlinedIcon from '@mui/icons-material/SellOutlined';
+import RemoveShoppingCartOutlinedIcon from '@mui/icons-material/RemoveShoppingCartOutlined';
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
+import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
+import type { ListStatus } from '../../state/global/names';
+import { usePhoneLayout } from '../../hooks/usePhoneLayout';
+import { formatQort } from '../../utils/format';
+import {
+  EmptyState,
+  ErrorState,
+  ListCard,
+  Row,
+  RowActions,
+  RowMain,
+  RowMeta,
+  RowSkeletons,
+  RowTitle,
+} from '../names/ListStates';
+
+interface NameRow {
   name: string;
-  isSelling?: boolean;
-  forceUpdateState?: number;
-}
-
-const VirtuosoTableComponents: TableComponents<NameData> = {
-  Scroller: forwardRef<HTMLDivElement>((props, ref) => (
-    <TableContainer component={Paper} {...props} ref={ref} />
-  )),
-  Table: (props) => (
-    <Table
-      {...props}
-      sx={{ borderCollapse: 'separate', tableLayout: 'fixed' }}
-    />
-  ),
-  TableHead: forwardRef<HTMLTableSectionElement>((props, ref) => (
-    <TableHead {...props} ref={ref} />
-  )),
-  TableRow,
-  TableBody: forwardRef<HTMLTableSectionElement>((props, ref) => (
-    <TableBody {...props} ref={ref} />
-  )),
-};
-
-function fixedHeaderContent(t: TFunction) {
-  return (
-    <TableRow
-      sx={{
-        backgroundColor: 'background.paper',
-      }}
-    >
-      <TableCell>
-        {t('core:tables.name', {
-          postProcess: 'capitalizeFirstChar',
-        })}
-      </TableCell>
-      <TableCell>
-        {t('core:tables.actions', {
-          postProcess: 'capitalizeFirstChar',
-        })}
-      </TableCell>
-    </TableRow>
-  );
-}
-
-interface ManageAvatarProps {
-  name: string;
-  modalFunctionsAvatar: ModalFunctionsAvatar;
-  isNameCurrentlyDoingATx?: boolean;
+  isPrimary: boolean;
+  isSelling: boolean;
+  salePrice?: number;
+  /** A transaction from this session for this name is waiting for a block. */
+  pending: boolean;
   /** undefined while the batched avatar check is still running. */
   hasAvatar: boolean | undefined;
 }
 
-const ManageAvatar = ({
-  name,
-  modalFunctionsAvatar,
-  isNameCurrentlyDoingATx,
-  hasAvatar,
-}: ManageAvatarProps) => {
-  const { t } = useTranslation();
-  return (
-    <Button
-      variant="outlined"
-      size="small"
-      disabled={hasAvatar === undefined || isNameCurrentlyDoingATx}
-      onClick={() =>
-        modalFunctionsAvatar.show({ name, hasAvatar: Boolean(hasAvatar) })
-      }
-    >
-      {hasAvatar === undefined ? (
-        <CircularProgress size={10} />
-      ) : hasAvatar ? (
-        t('core:actions.update_avatar', {
-          postProcess: 'capitalizeFirstChar',
-        })
-      ) : (
-        t('core:actions.set_avatar', {
-          postProcess: 'capitalizeFirstChar',
-        })
-      )}
-    </Button>
-  );
-};
+interface NameTableProps {
+  names: Names[];
+  primaryName: string;
+  // Every name the account owns. `names` may be filtered, and the guards on
+  // the primary name depend on how many names the account really has.
+  totalNames: number;
+  status: ListStatus;
+  filter: string;
+  signedIn: boolean;
+  onRetry: () => void;
+  registerAction?: ReactNode;
+}
 
-type SetPendingTxs = (update: SetStateAction<PendingTxsState>) => void;
-type SetNames = (update: SetStateAction<Names[]>) => void;
+export const NameTable = ({
+  names,
+  primaryName,
+  totalNames,
+  status,
+  filter,
+  signedIn,
+  onRetry,
+  registerAction,
+}: NameTableProps) => {
+  const setNames = useSetAtom(namesAtom);
+  const { auth } = useGlobal();
+  const address = auth?.address || '';
+  const [namesForSale, setNamesForSale] = useAtom(forSaleAtom);
+  const [pendingTxs] = useAtom(pendingTxsAtom);
+  const setPendingTxs = useSetAtom(pendingTxsAtom);
+  const { t } = useTranslation(['core']);
+  const cap = { postProcess: 'capitalizeFirstChar' };
+  const phone = usePhoneLayout();
+  const [forceUpdateState, forceUpdate] = useState(0);
+  const [menu, setMenu] = useState<{
+    anchor: HTMLElement;
+    row: NameRow;
+  } | null>(null);
 
-type SetNamesForSale = (update: SetStateAction<NamesForSale[]>) => void;
-function rowContent(
-  _index: number,
-  row: NameData,
-  primaryName: string,
-  address: string,
-  fetchPrimaryName: FetchPrimaryNameType,
-  numberOfNames: number,
-  modalFunctions: ModalFunctions,
-  modalFunctionsUpdateName: ReturnType<typeof useModal<{ name: string }>>,
-  modalFunctionsAvatar: ModalFunctionsAvatar,
-  modalFunctionsSellName: ReturnType<typeof useModal>,
-  setPendingTxs: SetPendingTxs,
-  setNames: SetNames,
-  setNamesForSale: SetNamesForSale,
-  isNameCurrentlyDoingATx: boolean,
-  hasAvatar: boolean | undefined,
-  t: TFunction
-) {
+  const modalFunctions = useModal<{ name: string }>();
+  const modalFunctionsUpdateName = useModal<{ name: string }>();
+  const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
+  const modalFunctionsSellName = useModal();
+  const { fetchPrimaryName } = useFetchNames();
+
+  const triggerRerender = useCallback(() => {
+    forceUpdate((n) => n + 1);
+  }, []);
+
+  const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
+  const avatarStatuses = useAvatarStatuses(nameStrings);
+
+  const rows = useMemo<NameRow[]>(() => {
+    const priceByName = new Map(
+      namesForSale.map((item) => [item.name, item.salePrice])
+    );
+    return names.map((item) => ({
+      name: item.name,
+      isPrimary: item.name === primaryName,
+      isSelling: priceByName.has(item.name),
+      salePrice: priceByName.get(item.name),
+      pending: isNamePendingTx(item.name, pendingTxs),
+      hasAvatar: avatarStatuses[item.name],
+    }));
+  }, [names, namesForSale, primaryName, pendingTxs, avatarStatuses]);
+
+  // The flows are unchanged; the row buttons and the phone menu share them.
   const handleUpdate = async (name: string) => {
-    if (name === primaryName && numberOfNames > 1) {
+    if (name === primaryName && totalNames > 1) {
       showError(
         t('core:update_name.responses.error_primary', {
           postProcess: 'capitalizeFirstChar',
@@ -248,7 +234,7 @@ function rowContent(
   };
 
   const handleSell = async (name: string) => {
-    if (name === primaryName && numberOfNames > 1) {
+    if (name === primaryName && totalNames > 1) {
       showError(
         t('core:sell_name.responses.error1', {
           postProcess: 'capitalizeFirstChar',
@@ -378,81 +364,113 @@ function rowContent(
     }
   };
 
-  return (
-    <>
-      <TableCell>
+  const openAvatar = (row: NameRow) =>
+    modalFunctionsAvatar.show({
+      name: row.name,
+      hasAvatar: Boolean(row.hasAvatar),
+    });
+
+  // Core refuses UPDATE_NAME and SELL_NAME for the primary name while the
+  // account owns other names, and refuses to rename a name that is for sale.
+  // Nothing can start on a name while one of its transactions is pending.
+  const primaryLocked = (row: NameRow) => row.isPrimary && totalNames > 1;
+  const canUpdate = (row: NameRow) =>
+    !primaryLocked(row) && !row.isSelling && !row.pending;
+  const canSell = (row: NameRow) =>
+    !row.isSelling && !primaryLocked(row) && !row.pending;
+  const canCancel = (row: NameRow) => row.isSelling && !row.pending;
+  const canAvatar = (row: NameRow) =>
+    row.hasAvatar !== undefined && !row.pending;
+  const avatarLabel = (row: NameRow) =>
+    row.hasAvatar === undefined ? (
+      <CircularProgress size={12} aria-label={t('core:names.pending', cap)} />
+    ) : row.hasAvatar ? (
+      t('core:actions.update_avatar', cap)
+    ) : (
+      t('core:actions.set_avatar', cap)
+    );
+
+  const renderRow = (row: NameRow) => (
+    <Row>
+      <Avatar
+        sx={{ width: 40, height: 40 }}
+        src={`/arbitrary/THUMBNAIL/${encodeURIComponent(row.name)}/qortal_avatar?forceUpdateState=${forceUpdateState}`}
+        alt=""
+        slotProps={{ img: { loading: 'lazy' } }}
+      >
+        {row.name.charAt(0)}
+      </Avatar>
+      <RowMain>
         <Box
           sx={{
             display: 'flex',
-            gap: '5px',
             alignItems: 'center',
-            wordBreak: 'break-word',
-          }}
-        >
-          <Avatar
-            sx={{
-              height: '30px',
-              width: '30px',
-              objectFit: 'contain',
-            }}
-            src={`/arbitrary/THUMBNAIL/${encodeURIComponent(row.name)}/qortal_avatar?forceUpdateState=${row?.forceUpdateState}`}
-            alt={row.name}
-          >
-            {row.name?.charAt(0)}
-          </Avatar>
-          {primaryName === row.name && (
-            <Tooltip
-              title={t('core:tooltips.primary_name', {
-                postProcess: 'capitalizeFirstChar',
-              })}
-              placement="left"
-              arrow
-              sx={{ fontSize: '24' }}
-            >
-              <PersonIcon color="success" />
-            </Tooltip>
-          )}
-          {row.name}
-        </Box>
-      </TableCell>
-      <TableCell>
-        <Box
-          sx={{
-            display: 'flex',
-            gap: '5px',
+            gap: 0.75,
             flexWrap: 'wrap',
           }}
         >
+          <RowTitle>{row.name}</RowTitle>
+          {row.isPrimary ? (
+            <Tooltip title={t('core:tooltips.primary_name', cap)} arrow>
+              <Chip
+                size="small"
+                color="success"
+                variant="outlined"
+                icon={<PersonIcon />}
+                label={t('core:names.primary', cap)}
+                // The lighter or darker green reads at 4.5:1 on every theme's
+                // paper; success.main does not on Hub 2.0's dark grey.
+                sx={(theme) => ({
+                  color:
+                    theme.palette.mode === 'dark'
+                      ? theme.palette.success.light
+                      : theme.palette.success.dark,
+                  '& .MuiChip-icon': { color: 'inherit' },
+                })}
+              />
+            </Tooltip>
+          ) : null}
+        </Box>
+        {row.isSelling ? (
+          <RowMeta>
+            {t('core:names.for_sale', cap)}
+            {row.salePrice !== undefined
+              ? ` · ${formatQort(row.salePrice)} QORT`
+              : ''}
+          </RowMeta>
+        ) : null}
+        {row.pending ? (
+          <RowMeta>{t('core:names.pending', cap)}…</RowMeta>
+        ) : null}
+      </RowMain>
+      {phone ? (
+        <IconButton
+          aria-label={t('core:names.more_actions', cap)}
+          aria-haspopup="menu"
+          onClick={(event: MouseEvent<HTMLElement>) =>
+            setMenu({ anchor: event.currentTarget, row })
+          }
+        >
+          <MoreVertIcon />
+        </IconButton>
+      ) : (
+        <RowActions>
           <Button
-            color={primaryName === row.name ? 'warning' : 'primary'}
             variant="outlined"
             size="small"
-            disabled={
-              (row?.name === primaryName && numberOfNames > 1) ||
-              // Core refuses to rename a name that is for sale.
-              row.isSelling ||
-              isNameCurrentlyDoingATx
-            }
+            disabled={!canUpdate(row)}
             onClick={() => handleUpdate(row.name)}
           >
-            {t('core:actions.update', {
-              postProcess: 'capitalizeFirstChar',
-            })}
+            {t('core:actions.update', cap)}
           </Button>
           {!row.isSelling ? (
             <Button
-              color={primaryName === row.name ? 'warning' : 'primary'}
               size="small"
               variant="outlined"
               onClick={() => handleSell(row.name)}
-              disabled={
-                (row?.name === primaryName && numberOfNames > 1) ||
-                isNameCurrentlyDoingATx
-              }
+              disabled={!canSell(row)}
             >
-              {t('core:actions.sell', {
-                postProcess: 'capitalizeFirstChar',
-              })}
+              {t('core:actions.sell', cap)}
             </Button>
           ) : (
             <Button
@@ -460,107 +478,131 @@ function rowContent(
               size="small"
               onClick={() => handleCancel(row.name)}
               variant="contained"
-              disabled={isNameCurrentlyDoingATx}
+              disabled={!canCancel(row)}
             >
-              {t('core:actions.cancel_sell', {
-                postProcess: 'capitalizeFirstChar',
-              })}
+              {t('core:actions.cancel_sell', cap)}
             </Button>
           )}
-          <ManageAvatar
-            name={row.name}
-            modalFunctionsAvatar={modalFunctionsAvatar}
-            isNameCurrentlyDoingATx={isNameCurrentlyDoingATx}
-            hasAvatar={hasAvatar}
-          />
-        </Box>
-      </TableCell>
-    </>
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={!canAvatar(row)}
+            onClick={() => openAvatar(row)}
+          >
+            {avatarLabel(row)}
+          </Button>
+        </RowActions>
+      )}
+    </Row>
   );
-}
 
-interface NameTableProps {
-  names: Names[];
-  primaryName: string;
-  // Every name the account owns. `names` may be filtered, and the guards on
-  // the primary name depend on how many names the account really has.
-  totalNames: number;
-}
-export const NameTable = ({
-  names,
-  primaryName,
-  totalNames,
-}: NameTableProps) => {
-  const setNames = useSetAtom(namesAtom);
-  const { auth } = useGlobal();
-  const [namesForSale, setNamesForSale] = useAtom(forSaleAtom);
-  const [pendingTxs] = useAtom(pendingTxsAtom);
-  const { t } = useTranslation(['core']);
-  const [forceUpdateState, forceUpdate] = useState(0);
-
-  const modalFunctions = useModal<{ name: string }>();
-  const modalFunctionsUpdateName = useModal<{ name: string }>();
-  const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
-  const modalFunctionsSellName = useModal();
-  const { fetchPrimaryName } = useFetchNames();
-
-  const setPendingTxs = useSetAtom(pendingTxsAtom);
-
-  const triggerRerender = useCallback(() => {
-    forceUpdate((n) => n + 1);
-  }, []);
-
-  const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
-  const avatarStatuses = useAvatarStatuses(nameStrings);
-
-  const namesToDisplay = useMemo(() => {
-    const namesForSaleString = namesForSale.map((item) => item.name);
-    return names.map((name) => {
-      return {
-        name: name.name,
-        isSelling: namesForSaleString.includes(name.name),
-        forceUpdateState,
-      };
-    });
-  }, [names, namesForSale, forceUpdateState]);
-
-  return (
-    <Paper
-      sx={{
-        flex: 1,
-        minHeight: 320,
-        width: '100%',
-      }}
-    >
-      <TableVirtuoso
-        data={namesToDisplay}
-        components={VirtuosoTableComponents}
-        fixedHeaderContent={() => fixedHeaderContent(t)}
-        itemContent={(index, row) => {
-          const isNameCurrentlyDoingATx = isNamePendingTx(
-            row?.name,
-            pendingTxs
-          );
-          return rowContent(
-            index,
-            row,
-            primaryName,
-            auth?.address || '',
-            fetchPrimaryName,
-            totalNames,
-            modalFunctions,
-            modalFunctionsUpdateName,
-            modalFunctionsAvatar,
-            modalFunctionsSellName,
-            setPendingTxs,
-            setNames,
-            setNamesForSale,
-            isNameCurrentlyDoingATx,
-            avatarStatuses[row.name],
-            t
-          );
-        }}
+  let body: ReactNode;
+  if (!signedIn) {
+    body = (
+      <EmptyState
+        icon={<BadgeOutlinedIcon />}
+        title={t('core:names.sign_in', cap)}
       />
+    );
+  } else if (status !== 'ready' && status !== 'error' && rows.length === 0) {
+    body = <RowSkeletons rows={3} />;
+  } else if (status === 'error' && rows.length === 0) {
+    body = (
+      <ErrorState
+        message={t('core:names.error', cap)}
+        retryLabel={t('core:actions.retry', cap)}
+        onRetry={onRetry}
+      />
+    );
+  } else if (rows.length === 0) {
+    body = filter.trim() ? (
+      <EmptyState
+        icon={<BadgeOutlinedIcon />}
+        title={t('core:names.empty_filter', { filter: filter.trim(), ...cap })}
+      />
+    ) : (
+      <EmptyState
+        icon={<BadgeOutlinedIcon />}
+        title={t('core:names.empty_title', cap)}
+        hint={t('core:names.empty_hint', cap)}
+        action={registerAction}
+      />
+    );
+  } else {
+    body = (
+      <Virtuoso
+        data={rows}
+        style={{ flex: 1 }}
+        computeItemKey={(_index, row) => row.name}
+        itemContent={(_index, row) => renderRow(row)}
+      />
+    );
+  }
+
+  const menuRow = menu?.row;
+  return (
+    <>
+      <ListCard>{body}</ListCard>
+      <Menu
+        open={Boolean(menu)}
+        anchorEl={menu?.anchor}
+        onClose={() => setMenu(null)}
+        onClick={() => setMenu(null)}
+      >
+        {menuRow
+          ? [
+              <MenuItem
+                key="update"
+                disabled={!canUpdate(menuRow)}
+                onClick={() => handleUpdate(menuRow.name)}
+              >
+                <ListItemIcon>
+                  <EditOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>{t('core:actions.update', cap)}</ListItemText>
+              </MenuItem>,
+              menuRow.isSelling ? (
+                <MenuItem
+                  key="cancel"
+                  disabled={!canCancel(menuRow)}
+                  onClick={() => handleCancel(menuRow.name)}
+                >
+                  <ListItemIcon>
+                    <RemoveShoppingCartOutlinedIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>
+                    {t('core:actions.cancel_sell', cap)}
+                  </ListItemText>
+                </MenuItem>
+              ) : (
+                <MenuItem
+                  key="sell"
+                  disabled={!canSell(menuRow)}
+                  onClick={() => handleSell(menuRow.name)}
+                >
+                  <ListItemIcon>
+                    <SellOutlinedIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>{t('core:actions.sell', cap)}</ListItemText>
+                </MenuItem>
+              ),
+              <MenuItem
+                key="avatar"
+                disabled={!canAvatar(menuRow)}
+                onClick={() => openAvatar(menuRow)}
+              >
+                <ListItemIcon>
+                  <AccountCircleOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>
+                  {menuRow.hasAvatar
+                    ? t('core:actions.update_avatar', cap)
+                    : t('core:actions.set_avatar', cap)}
+                </ListItemText>
+              </MenuItem>,
+            ]
+          : null}
+      </Menu>
       {modalFunctions?.isShow && (
         <Dialog
           open={modalFunctions?.isShow}
@@ -617,7 +659,7 @@ export const NameTable = ({
       {modalFunctionsSellName?.isShow && (
         <SellNameModal modalFunctionsSellName={modalFunctionsSellName} />
       )}
-    </Paper>
+    </>
   );
 };
 
@@ -949,6 +991,7 @@ interface SellNameModalProps {
 const SellNameModal = ({ modalFunctionsSellName }: SellNameModalProps) => {
   const { t } = useTranslation();
   const [price, setPrice] = useState('');
+  const sellFee = useUnitFee('SELL_NAME');
   const isOpen = modalFunctionsSellName?.isShow;
   useEffect(() => {
     if (isOpen) setPrice('');
@@ -1004,6 +1047,14 @@ const SellNameModal = ({ modalFunctionsSellName }: SellNameModalProps) => {
             },
           }}
         />
+        {sellFee !== null ? (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+            {t('core:sell_name.fee', {
+              fee: formatQort(sellFee),
+              postProcess: 'capitalizeFirstChar',
+            })}
+          </Typography>
+        ) : null}
       </DialogContent>
       <DialogActions>
         <Button

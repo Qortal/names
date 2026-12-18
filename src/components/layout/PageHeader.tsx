@@ -17,6 +17,7 @@ const Header = styled('header')(({ theme }) => ({
   backdropFilter: 'blur(12px)',
   borderBottom: `1px solid ${theme.palette.divider}`,
   [theme.breakpoints.down('sm')]: {
+    flexWrap: 'wrap',
     padding: theme.spacing(0.75, 1.5),
     paddingTop: `calc(${theme.spacing(0.75)} + var(--hub-safe-top))`,
   },

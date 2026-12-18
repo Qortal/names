@@ -1,0 +1,285 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createStore, Provider } from 'jotai';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../i18n/i18n';
+import { resetNamesApiCaches } from '../../api/names';
+import { FetchNamesProvider } from '../../state/contexts/FetchNamesProvider';
+import { PendingTxsProvider } from '../../state/contexts/PendingTxsProvider';
+import {
+  forSaleAtom,
+  ListStatus,
+  Names,
+  pendingTxsAtom,
+  PendingTxsState,
+} from '../../state/global/names';
+import { mockFetchRoute } from '../../test/setup';
+import { PendingTxsList } from '../PendingTxsList';
+import { NameTable } from './NameTable';
+
+vi.mock('qapp-core', () =>
+  import('../../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
+);
+
+// jsdom has no layout, so the virtual list would render nothing.
+vi.mock('react-virtuoso', () => ({
+  Virtuoso: <T,>({
+    data,
+    itemContent,
+  }: {
+    data: T[];
+    itemContent: (index: number, item: T) => ReactNode;
+  }) => (
+    <div>
+      {data.map((item, i) => (
+        <div key={i}>{itemContent(i, item)}</div>
+      ))}
+    </div>
+  ),
+}));
+
+const owned = (...names: string[]): Names[] =>
+  names.map((name) => ({ name, owner: 'QTestAddress' }));
+
+function setPhone(phone: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: phone && query.includes('max-width:599'),
+    media: query,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+interface Options {
+  names?: Names[];
+  totalNames?: number;
+  primaryName?: string;
+  status?: ListStatus;
+  filter?: string;
+  signedIn?: boolean;
+  onRetry?: () => void;
+  forSale?: Array<{ name: string; salePrice: number }>;
+  pending?: PendingTxsState;
+}
+
+function renderTable(options: Options = {}) {
+  const store = createStore();
+  store.set(forSaleAtom, options.forSale ?? []);
+  store.set(pendingTxsAtom, options.pending ?? {});
+  const names = options.names ?? [];
+  render(
+    <Provider store={store}>
+      <FetchNamesProvider>
+        <PendingTxsProvider>
+          <PendingTxsList />
+          <NameTable
+            names={names}
+            totalNames={options.totalNames ?? names.length}
+            primaryName={options.primaryName ?? ''}
+            status={options.status ?? 'ready'}
+            filter={options.filter ?? ''}
+            signedIn={options.signedIn ?? true}
+            onRetry={options.onRetry ?? (() => {})}
+            registerAction={<button type="button">Register a name</button>}
+          />
+        </PendingTxsProvider>
+      </FetchNamesProvider>
+    </Provider>
+  );
+  return store;
+}
+
+/** The row's own container: the closest element holding its action buttons. */
+function row(name: string): HTMLElement {
+  let el: HTMLElement | null = screen.getByText(name, { selector: 'p' });
+  while (el && within(el).queryAllByRole('button').length === 0) {
+    el = el.parentElement;
+  }
+  if (!el) throw new Error(`no row for ${name}`);
+  return el;
+}
+
+beforeEach(() => {
+  resetNamesApiCaches();
+  setPhone(false);
+  mockFetchRoute('/arbitrary/resources/searchsimple', [{ name: 'alice' }]);
+});
+
+describe('NameTable states', () => {
+  it('asks to sign in when there is no account', () => {
+    renderTable({ signedIn: false });
+    expect(
+      screen.getByText('Sign in to Qortal to see your names')
+    ).toBeInTheDocument();
+  });
+
+  it('shows placeholders while the first load runs', () => {
+    renderTable({ status: 'loading' });
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('offers a retry when the first load failed', async () => {
+    const onRetry = vi.fn();
+    renderTable({ status: 'error', onRetry });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not load your names'
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('suggests registering when the account has no names', () => {
+    renderTable();
+    expect(screen.getByText('No names yet')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Register a name' })
+    ).toBeInTheDocument();
+  });
+
+  it('says when the filter matches nothing', () => {
+    renderTable({ names: [], totalNames: 3, filter: 'zzz' });
+    expect(screen.getByText('No names match “zzz”')).toBeInTheDocument();
+  });
+});
+
+describe('NameTable guards', () => {
+  it('locks the primary name while the account owns others', async () => {
+    renderTable({ names: owned('alice', 'bob'), primaryName: 'alice' });
+    expect(within(row('alice')).getByText('Primary')).toBeInTheDocument();
+    expect(
+      within(row('alice')).getByRole('button', { name: 'Update' })
+    ).toBeDisabled();
+    expect(
+      within(row('alice')).getByRole('button', { name: 'Sell' })
+    ).toBeDisabled();
+    expect(
+      within(row('bob')).getByRole('button', { name: 'Update' })
+    ).toBeEnabled();
+    expect(
+      within(row('bob')).getByRole('button', { name: 'Sell' })
+    ).toBeEnabled();
+  });
+
+  it('counts every owned name, not just the filtered ones', () => {
+    renderTable({
+      names: owned('alice'),
+      totalNames: 2,
+      primaryName: 'alice',
+      filter: 'ali',
+    });
+    expect(
+      within(row('alice')).getByRole('button', { name: 'Sell' })
+    ).toBeDisabled();
+  });
+
+  it('lets the only name be updated and sold, even when it is primary', () => {
+    renderTable({ names: owned('alice'), primaryName: 'alice' });
+    expect(
+      within(row('alice')).getByRole('button', { name: 'Update' })
+    ).toBeEnabled();
+    expect(
+      within(row('alice')).getByRole('button', { name: 'Sell' })
+    ).toBeEnabled();
+    // Orange text reads below 4.5:1 in the light themes; the chip marks the name.
+    for (const button of within(row('alice')).getAllByRole('button')) {
+      expect(button).not.toHaveClass('MuiButton-colorWarning');
+    }
+  });
+
+  it('shows the price of a name for sale, and only allows cancelling', () => {
+    renderTable({
+      names: owned('carol'),
+      forSale: [{ name: 'carol', salePrice: 12.5 }],
+    });
+    expect(
+      within(row('carol')).getByText(/For sale · 12.5 QORT/)
+    ).toBeInTheDocument();
+    expect(
+      within(row('carol')).getByRole('button', { name: 'Update' })
+    ).toBeDisabled();
+    expect(
+      within(row('carol')).queryByRole('button', { name: 'Sell' })
+    ).toBeNull();
+    expect(
+      within(row('carol')).getByRole('button', { name: 'Cancel sell' })
+    ).toBeEnabled();
+  });
+
+  it('disables every action on a name with a pending transaction', async () => {
+    renderTable({
+      names: owned('alice', 'dave'),
+      pending: {
+        SELL_NAME: {
+          sig: {
+            type: 'SELL_NAME',
+            name: 'dave',
+            signature: 'sig',
+            timestamp: 1,
+            status: 'PENDING',
+            callback: () => {},
+          },
+        },
+      } as unknown as PendingTxsState,
+    });
+    expect(screen.getByText('Listing dave for sale')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(row('alice')).getByRole('button', { name: 'Update avatar' })
+      ).toBeEnabled()
+    );
+    for (const button of within(row('dave')).getAllByRole('button')) {
+      expect(button).toBeDisabled();
+    }
+  });
+
+  it('labels the avatar button from one batched search', async () => {
+    renderTable({ names: owned('alice', 'bob') });
+    await waitFor(() =>
+      expect(
+        within(row('alice')).getByRole('button', { name: 'Update avatar' })
+      ).toBeEnabled()
+    );
+    expect(
+      within(row('bob')).getByRole('button', { name: 'Set avatar' })
+    ).toBeEnabled();
+  });
+});
+
+describe('Sell dialog', () => {
+  it('shows the listing fee next to the price', async () => {
+    mockFetchRoute('/transactions/unitfee', (url) =>
+      url.searchParams.get('txType') === 'SELL_NAME' ? '1000000' : '125000000'
+    );
+    renderTable({ names: owned('bob') });
+    await userEvent.click(
+      within(row('bob')).getByRole('button', { name: 'Sell' })
+    );
+    expect(
+      await screen.findByText(`Listing fee: ${(0.01).toLocaleString()} QORT`)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+});
+
+describe('NameTable on a phone', () => {
+  it('puts the actions in a menu with the same guards', async () => {
+    setPhone(true);
+    renderTable({
+      names: owned('carol'),
+      forSale: [{ name: 'carol', salePrice: 3 }],
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const menu = screen.getByRole('menu');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Update' })
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Cancel sell' })
+    ).not.toHaveAttribute('aria-disabled');
+  });
+});

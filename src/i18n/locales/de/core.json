@@ -72,7 +72,8 @@
     "title": "Name verkaufen",
     "choose_price": "Verkaufspreis festlegen",
     "price_hint": "der Käufer zahlt diesen Betrag in QORT",
-    "price_invalid": "gib einen Preis über 0 mit höchstens 8 Nachkommastellen ein"
+    "price_invalid": "gib einen Preis über 0 mit höchstens 8 Nachkommastellen ein",
+    "fee": "Gebühr für das Angebot: {{fee}} QORT"
   },
   "cancel_name": {
     "responses": {
@@ -110,10 +111,12 @@
   },
   "pending": {
     "title": "ausstehende Transaktionen",
-    "type": "Typ",
-    "info": "Details",
-    "name": "Name: {{name}}",
-    "new_name": "neuer Name: {{name}}"
+    "REGISTER_NAME": "{{name}} wird registriert",
+    "UPDATE_NAME": "{{name}} wird in {{newName}} umbenannt",
+    "SELL_NAME": "{{name}} wird zum Verkauf angeboten",
+    "CANCEL_SELL_NAME": "{{name}} wird vom Markt genommen",
+    "BUY_NAME": "{{name}} wird gekauft",
+    "hint": "bestätigt mit dem nächsten Block, meist innerhalb von ein bis zwei Minuten"
   },
   "settings": {
     "account": "Konto",
@@ -133,5 +136,16 @@
     "theme_white_name": "Weiß",
     "theme_white": "klare weiße Flächen und schwarzer Text",
     "about_blurb": "Namen auf Qortal registrieren, umbenennen, verkaufen und kaufen und ihre Avatare festlegen"
+  },
+  "names": {
+    "primary": "primär",
+    "for_sale": "zu verkaufen",
+    "pending": "ausstehend",
+    "empty_title": "noch keine Namen",
+    "empty_hint": "registriere einen Namen, um auf QDN zu veröffentlichen und ihn in allen Q-Apps zu nutzen",
+    "empty_filter": "keine Namen passen zu „{{filter}}“",
+    "error": "deine Namen konnten nicht geladen werden",
+    "more_actions": "weitere Aktionen",
+    "sign_in": "melde dich bei Qortal an, um deine Namen zu sehen"
   }
 }
