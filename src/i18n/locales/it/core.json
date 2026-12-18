@@ -72,7 +72,8 @@
     "title": "vendere nome",
     "choose_price": "scegli il prezzo di vendita",
     "price_hint": "l'acquirente paga questo importo in QORT",
-    "price_invalid": "inserisci un prezzo maggiore di 0, con al massimo 8 decimali"
+    "price_invalid": "inserisci un prezzo maggiore di 0, con al massimo 8 decimali",
+    "fee": "commissione per l’annuncio: {{fee}} QORT"
   },
   "cancel_name": {
     "responses": {

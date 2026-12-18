@@ -72,7 +72,8 @@
     "title": "Name verkaufen",
     "choose_price": "Verkaufspreis festlegen",
     "price_hint": "der Käufer zahlt diesen Betrag in QORT",
-    "price_invalid": "gib einen Preis über 0 mit höchstens 8 Nachkommastellen ein"
+    "price_invalid": "gib einen Preis über 0 mit höchstens 8 Nachkommastellen ein",
+    "fee": "Gebühr für das Angebot: {{fee}} QORT"
   },
   "cancel_name": {
     "responses": {

@@ -246,6 +246,22 @@ describe('NameTable guards', () => {
   });
 });
 
+describe('Sell dialog', () => {
+  it('shows the listing fee next to the price', async () => {
+    mockFetchRoute('/transactions/unitfee', (url) =>
+      url.searchParams.get('txType') === 'SELL_NAME' ? '1000000' : '125000000'
+    );
+    renderTable({ names: owned('bob') });
+    await userEvent.click(
+      within(row('bob')).getByRole('button', { name: 'Sell' })
+    );
+    expect(
+      await screen.findByText(`Listing fee: ${(0.01).toLocaleString()} QORT`)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+});
+
 describe('NameTable on a phone', () => {
   it('puts the actions in a menu with the same guards', async () => {
     setPhone(true);

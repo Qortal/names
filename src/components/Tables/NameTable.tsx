@@ -993,6 +993,7 @@ interface SellNameModalProps {
 const SellNameModal = ({ modalFunctionsSellName }: SellNameModalProps) => {
   const { t } = useTranslation();
   const [price, setPrice] = useState('');
+  const sellFee = useUnitFee('SELL_NAME');
   const isOpen = modalFunctionsSellName?.isShow;
   useEffect(() => {
     if (isOpen) setPrice('');
@@ -1048,6 +1049,14 @@ const SellNameModal = ({ modalFunctionsSellName }: SellNameModalProps) => {
             },
           }}
         />
+        {sellFee !== null ? (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+            {t('core:sell_name.fee', {
+              fee: formatQort(sellFee),
+              postProcess: 'capitalizeFirstChar',
+            })}
+          </Typography>
+        ) : null}
       </DialogContent>
       <DialogActions>
         <Button
