@@ -5,6 +5,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Tooltip,
 } from '@mui/material';
 import {
   dismissToast,
@@ -151,7 +152,14 @@ const RegisterName = () => {
 
   return (
     <>
-      {newNameButton}
+      {isPrimaryNameForSale ? (
+        // Core refuses REGISTER_NAME while the primary name is for sale.
+        <Tooltip title={t('core:new_name.primary_for_sale', cap)} arrow>
+          <span>{newNameButton}</span>
+        </Tooltip>
+      ) : (
+        newNameButton
+      )}
       <Dialog
         open={isOpen}
         onClose={isLoadingRegisterName ? undefined : close}

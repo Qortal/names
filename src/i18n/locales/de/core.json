@@ -43,7 +43,8 @@
     "name_unchanged": "so wird der Name jetzt schon geschrieben",
     "check_failed": "der Name konnte nicht geprüft werden",
     "rules_hint": "{{min}} bis {{max}} Zeichen. Namen, die gleich aussehen, gelten als derselbe Name.",
-    "use_suggestion": "„{{suggestion}}“ verwenden"
+    "use_suggestion": "„{{suggestion}}“ verwenden",
+    "primary_for_sale": "dein primärer Name steht zum Verkauf. Brich den Verkauf ab, um einen neuen Namen zu registrieren."
   },
   "tables": {
     "name": "Name",

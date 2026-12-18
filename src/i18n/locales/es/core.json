@@ -43,7 +43,8 @@
     "name_unchanged": "así se escribe el nombre ahora",
     "check_failed": "no se pudo comprobar este nombre",
     "rules_hint": "de {{min}} a {{max}} caracteres. Los nombres que se parecen cuentan como el mismo nombre.",
-    "use_suggestion": "usar «{{suggestion}}»"
+    "use_suggestion": "usar «{{suggestion}}»",
+    "primary_for_sale": "tu nombre principal está a la venta. Cancela la venta para registrar un nombre nuevo."
   },
   "tables": {
     "name": "nombre",

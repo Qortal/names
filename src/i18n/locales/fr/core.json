@@ -43,7 +43,8 @@
     "name_unchanged": "c'est déjà l'écriture actuelle du nom",
     "check_failed": "impossible de vérifier ce nom",
     "rules_hint": "de {{min}} à {{max}} caractères. Les noms qui se ressemblent comptent comme un même nom.",
-    "use_suggestion": "utiliser « {{suggestion}} »"
+    "use_suggestion": "utiliser « {{suggestion}} »",
+    "primary_for_sale": "votre nom principal est en vente. Annulez la vente pour enregistrer un nouveau nom."
   },
   "tables": {
     "name": "nom",

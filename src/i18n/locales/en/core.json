@@ -43,7 +43,8 @@
     "name_unchanged": "this is how the name is spelt now",
     "check_failed": "couldn't check this name",
     "rules_hint": "{{min}} to {{max}} characters. Names that look alike count as the same name.",
-    "use_suggestion": "use “{{suggestion}}”"
+    "use_suggestion": "use “{{suggestion}}”",
+    "primary_for_sale": "your primary name is for sale. Cancel the sale to register a new name."
   },
   "tables": {
     "name": "name",

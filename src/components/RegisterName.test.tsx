@@ -172,4 +172,14 @@ describe('Register a name', () => {
       within(dialog).getByRole('button', { name: 'Register name' })
     ).toBeDisabled();
   });
+
+  it('says why New name is off while the primary name is for sale', () => {
+    renderRegister({ primary: 'alice', forSale: ['alice'] });
+    expect(screen.getByRole('button', { name: 'New name' })).toBeDisabled();
+    expect(
+      screen.getByLabelText(
+        'Your primary name is for sale. Cancel the sale to register a new name.'
+      )
+    ).toBeInTheDocument();
+  });
 });
