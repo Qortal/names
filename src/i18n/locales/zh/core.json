@@ -41,7 +41,8 @@
     "responses": {
       "loading": "正在更新名称...请稍候",
       "success": "名称更新成功",
-      "error": "无法更新名称"
+      "error": "无法更新名称",
+      "error_primary": "拥有其他名称时无法更新主名称"
     },
     "title": "更新名称时请注意",
     "choose_name": "选择新名称",
@@ -83,7 +84,8 @@
       "error1": "缺少数据",
       "error2": "无法发布头像"
     },
-    "title": "发布头像"
+    "title": "发布头像",
+    "gif_limit": "（GIF 最大 500 KB）"
   },
   "market": {
     "sale_price": "售价",
@@ -92,5 +94,12 @@
       "success": "名称购买成功",
       "error": "无法购买名称"
     }
+  },
+  "pending": {
+    "title": "待处理交易",
+    "type": "类型",
+    "info": "详情",
+    "name": "名称：{{name}}",
+    "new_name": "新名称：{{name}}"
   }
 }

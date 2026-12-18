@@ -41,7 +41,8 @@
     "responses": {
       "loading": "aggiornamento del nome... attendere",
       "success": "nome aggiornato con successo",
-      "error": "impossibile aggiornare il nome"
+      "error": "impossibile aggiornare il nome",
+      "error_primary": "non puoi aggiornare il nome principale se hai altri nomi"
     },
     "title": "attenzione durante l'aggiornamento del nome",
     "choose_name": "scegli un nuovo nome",
@@ -83,7 +84,8 @@
       "error1": "dati mancanti",
       "error2": "impossibile pubblicare l'avatar"
     },
-    "title": "pubblica avatar"
+    "title": "pubblica avatar",
+    "gif_limit": "(max 500 KB per le GIF)"
   },
   "market": {
     "sale_price": "prezzo di vendita",
@@ -92,5 +94,12 @@
       "success": "nome acquistato con successo",
       "error": "impossibile acquistare il nome"
     }
+  },
+  "pending": {
+    "title": "transazioni in sospeso",
+    "type": "tipo",
+    "info": "dettagli",
+    "name": "nome: {{name}}",
+    "new_name": "nuovo nome: {{name}}"
   }
 }

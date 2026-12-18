@@ -41,7 +41,8 @@
     "responses": {
       "loading": "updating name... please wait",
       "success": "successfully updated name",
-      "error": "unable to update name"
+      "error": "unable to update name",
+      "error_primary": "cannot update primary name while having other names"
     },
     "title": "caution when updating your name",
     "choose_name": "choose new name",
@@ -83,7 +84,8 @@
       "error1": "missing data",
       "error2": "Unable to publish avatar"
     },
-    "title": "publish avatar"
+    "title": "publish avatar",
+    "gif_limit": "(500 KB max. for GIFs)"
   },
   "market": {
     "sale_price": "sale price",
@@ -92,5 +94,12 @@
       "success": "purchased name",
       "error": "unable to purchase name"
     }
+  },
+  "pending": {
+    "title": "pending transactions",
+    "type": "type",
+    "info": "details",
+    "name": "name: {{name}}",
+    "new_name": "new name: {{name}}"
   }
 }

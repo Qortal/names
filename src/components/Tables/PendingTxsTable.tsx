@@ -16,6 +16,8 @@ import {
   NameTransactions,
 } from '../../state/global/names';
 import { Spacer } from 'qapp-core';
+import { useTranslation } from 'react-i18next';
+import { TFunction } from 'i18next';
 
 const VirtuosoTableComponents: TableComponents<NameTransactions> = {
   Scroller: forwardRef<HTMLDivElement>((props, ref) => (
@@ -36,25 +38,33 @@ const VirtuosoTableComponents: TableComponents<NameTransactions> = {
   )),
 };
 
-function fixedHeaderContent() {
+function fixedHeaderContent(t: TFunction) {
   return (
     <TableRow sx={{ backgroundColor: 'background.paper' }}>
-      <TableCell>Tx type</TableCell>
-      <TableCell>Info</TableCell>
+      <TableCell>
+        {t('core:pending.type', { postProcess: 'capitalizeFirstChar' })}
+      </TableCell>
+      <TableCell>
+        {t('core:pending.info', { postProcess: 'capitalizeFirstChar' })}
+      </TableCell>
     </TableRow>
   );
 }
 
-function rowContent(_index: number, row: NameTransactions) {
+function rowContent(row: NameTransactions, t: TFunction) {
   return (
     <>
       <TableCell>{row.type}</TableCell>
       <TableCell>
-        {row.type === 'REGISTER_NAME' && `Name: ${row.name}`}
-        {row.type === 'UPDATE_NAME' && `New name: ${row.newName}`}
-        {row.type === 'SELL_NAME' && `name: ${row.name}`}
-        {row.type === 'CANCEL_SELL_NAME' && `name: ${row.name}`}
-        {row.type === 'BUY_NAME' && `name: ${row.name}`}
+        {row.type === 'UPDATE_NAME'
+          ? t('core:pending.new_name', {
+              name: row.newName,
+              postProcess: 'capitalizeFirstChar',
+            })
+          : t('core:pending.name', {
+              name: row.name,
+              postProcess: 'capitalizeFirstChar',
+            })}
       </TableCell>
     </>
   );
@@ -62,11 +72,14 @@ function rowContent(_index: number, row: NameTransactions) {
 
 export const PendingTxsTable = () => {
   const allTxs = useAtomValue(allSortedPendingTxsAtom);
+  const { t } = useTranslation(['core']);
   if (allTxs?.length === 0) return null;
   return (
     <>
       <Spacer height="20px" />
-      <Typography variant="h3">Pending transactions</Typography>
+      <Typography variant="h3">
+        {t('core:pending.title', { postProcess: 'capitalizeFirstChar' })}
+      </Typography>
       <Paper
         sx={{
           height: '250px', // Header + footer height
@@ -76,8 +89,8 @@ export const PendingTxsTable = () => {
         <TableVirtuoso
           data={allTxs}
           components={VirtuosoTableComponents}
-          fixedHeaderContent={fixedHeaderContent}
-          itemContent={rowContent}
+          fixedHeaderContent={() => fixedHeaderContent(t)}
+          itemContent={(_index, row) => rowContent(row, t)}
         />
       </Paper>
     </>
