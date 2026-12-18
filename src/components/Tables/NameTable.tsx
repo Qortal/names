@@ -133,7 +133,7 @@ const ManageAvatar = ({
           return;
         }
         const identifier = `qortal_avatar`;
-        const url = `/arbitrary/resources/searchsimple?mode=ALL&service=THUMBNAIL&identifier=${identifier}&limit=1&name=${name}&includemetadata=false&prefix=true`;
+        const url = `/arbitrary/resources/searchsimple?mode=ALL&service=THUMBNAIL&identifier=${identifier}&limit=1&name=${encodeURIComponent(name)}&includemetadata=false&prefix=true`;
         const response = await getNameQueue.enqueue(() =>
           fetch(url, {
             method: 'GET',
@@ -428,7 +428,7 @@ function rowContent(
               width: '30px',
               objectFit: 'contain',
             }}
-            src={`/arbitrary/THUMBNAIL/${row.name}/qortal_avatar?forceUpdateState=${row?.forceUpdateState}`}
+            src={`/arbitrary/THUMBNAIL/${encodeURIComponent(row.name)}/qortal_avatar?forceUpdateState=${row?.forceUpdateState}`}
             alt={row.name}
           >
             {row.name?.charAt(0)}
@@ -740,7 +740,7 @@ const AvatarModal = ({
                 height: '138px',
                 width: '138px',
               }}
-              src={`/arbitrary/THUMBNAIL/${modalFunctionsAvatar.data.name}/qortal_avatar?forceUpdateState=${forceUpdateState}`}
+              src={`/arbitrary/THUMBNAIL/${encodeURIComponent(modalFunctionsAvatar.data.name)}/qortal_avatar?forceUpdateState=${forceUpdateState}`}
               alt={modalFunctionsAvatar.data.name}
             >
               {modalFunctionsAvatar?.data?.name?.charAt(0)}
@@ -830,7 +830,7 @@ const UpdateNameModal = ({
     }
     setIsNameAvailable(Availability.LOADING);
     try {
-      const res = await fetch(`/names/` + name);
+      const res = await fetch(`/names/${encodeURIComponent(name)}`);
       const data = await res.json();
       if (data?.message === 'name unknown' || data?.error) {
         setIsNameAvailable(Availability.AVAILABLE);
