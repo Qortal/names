@@ -16,10 +16,13 @@ const qortalHandlers = new Map<string, QortalHandler>();
 /** Every qortalRequest call, oldest first, for assertions on counts and params. */
 export const qortalCalls: Array<Record<string, unknown>> = [];
 
+/** A fixed answer; a function answers per call instead. */
+type StaticAnswer = string | number | boolean | null | object;
+
 /** Answer a qortalRequest action. Unregistered actions reject like Hub does. */
 export function mockQortalRequest(
   action: string,
-  handler: QortalHandler | unknown
+  handler: QortalHandler | StaticAnswer
 ): void {
   qortalHandlers.set(
     action,
@@ -65,7 +68,7 @@ export const fetchCalls: string[] = [];
  */
 export function mockFetchRoute(
   match: string | RegExp,
-  handler: FetchHandler | unknown
+  handler: FetchHandler | StaticAnswer
 ): void {
   fetchRoutes.unshift({
     test: (path) =>
