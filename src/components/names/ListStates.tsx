@@ -22,8 +22,10 @@ export const Row = styled('div')(({ theme }) => ({
   minHeight: 64,
   padding: theme.spacing(1.25, 2),
   borderBottom: `1px solid ${theme.palette.divider}`,
-  transition: 'background-color 160ms ease',
-  '&:hover': { backgroundColor: theme.palette.action.hover },
+  // A bar rather than a fill marks the row under the pointer: a lighter
+  // background would take Hub 2.0's grey text below 4.5:1.
+  transition: 'box-shadow 160ms ease',
+  '&:hover': { boxShadow: `inset 3px 0 0 ${theme.palette.primary.main}` },
   [theme.breakpoints.down('sm')]: {
     gap: theme.spacing(1.25),
     padding: theme.spacing(1, 1.5),
