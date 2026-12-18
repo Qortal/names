@@ -68,7 +68,9 @@
       "error3": "precio inválido"
     },
     "title": "vender nombre",
-    "choose_price": "elige el precio de venta"
+    "choose_price": "elige el precio de venta",
+    "price_hint": "el comprador paga esta cantidad en QORT",
+    "price_invalid": "introduce un precio mayor que 0, con 8 decimales como máximo"
   },
   "cancel_name": {
     "responses": {

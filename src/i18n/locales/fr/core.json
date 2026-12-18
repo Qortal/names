@@ -68,7 +68,9 @@
       "error3": "prix invalide"
     },
     "title": "vendre un nom",
-    "choose_price": "choisissez un prix de vente"
+    "choose_price": "choisissez un prix de vente",
+    "price_hint": "l'acheteur paie ce montant en QORT",
+    "price_invalid": "saisissez un prix supérieur à 0, avec 8 décimales au plus"
   },
   "cancel_name": {
     "responses": {
