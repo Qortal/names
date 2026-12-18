@@ -154,5 +154,18 @@
     "fee": "comisión de transacción",
     "balance": "tu saldo",
     "not_enough": "tu saldo no cubre la comisión"
+  },
+  "overview": {
+    "title": "resumen de la cuenta",
+    "names": "nombres",
+    "more": "+{{count}} más",
+    "costs": "lo que cuesta cada acción",
+    "cost_register": "registrar un nombre",
+    "cost_update": "renombrar",
+    "cost_sell": "poner a la venta",
+    "cost_cancel": "cancelar una venta",
+    "cost_buy": "comprar un nombre",
+    "cost_buy_value": "precio + {{fee}}",
+    "cost_avatar": "poner un avatar"
   }
 }

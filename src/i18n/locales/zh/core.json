@@ -154,5 +154,18 @@
     "fee": "交易手续费",
     "balance": "你的余额",
     "not_enough": "你的余额不足以支付手续费"
+  },
+  "overview": {
+    "title": "账户概览",
+    "names": "名称",
+    "more": "另外 {{count}} 个",
+    "costs": "每项操作的费用",
+    "cost_register": "注册名称",
+    "cost_update": "重命名",
+    "cost_sell": "挂牌出售",
+    "cost_cancel": "取消出售",
+    "cost_buy": "购买名称",
+    "cost_buy_value": "价格 + {{fee}}",
+    "cost_avatar": "设置头像"
   }
 }

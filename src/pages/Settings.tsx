@@ -1,13 +1,14 @@
 import { styled } from '@mui/material/styles';
-import { Avatar, IconButton, Tooltip, Typography } from '@mui/material';
-import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
+import { Avatar, Typography } from '@mui/material';
 import { useAtomValue } from 'jotai';
-import { showSuccess, useGlobal } from 'qapp-core';
+import { useGlobal } from 'qapp-core';
 import { useTranslation } from 'react-i18next';
 import { ThemePicker, type ThemePickerProps } from '../hub-theme';
 import { namesAtom, primaryNameAtom } from '../state/global/names';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PageBody } from '../components/layout/PageBody';
+import { CopyAddressButton } from '../components/names/CopyAddressButton';
+import { shortAddress } from '../utils/format';
 
 const Section = styled('section')(({ theme }) => ({
   display: 'flex',
@@ -42,11 +43,6 @@ const Row = styled('div')(({ theme }) => ({
 
 const Copy = styled('div')({ flex: 1, minWidth: 0 });
 
-function shortAddress(address: string): string {
-  if (address.length <= 14) return address;
-  return `${address.slice(0, 7)}…${address.slice(-6)}`;
-}
-
 export const Settings = () => {
   const { t } = useTranslation(['core']);
   const { auth } = useGlobal();
@@ -66,15 +62,6 @@ export const Settings = () => {
       name: t('core:settings.theme_white_name', cap),
       description: t('core:settings.theme_white', cap),
     },
-  };
-
-  const copyAddress = async () => {
-    try {
-      await navigator.clipboard.writeText(address);
-      showSuccess(t('core:settings.copied', cap));
-    } catch {
-      // The clipboard can be unavailable in some webviews; the address is still shown.
-    }
   };
 
   return (
@@ -126,14 +113,7 @@ export const Settings = () => {
                     {shortAddress(address)}
                   </Typography>
                 </Copy>
-                <Tooltip title={t('core:settings.copy_address', cap)}>
-                  <IconButton
-                    aria-label={t('core:settings.copy_address', cap)}
-                    onClick={copyAddress}
-                  >
-                    <ContentCopyOutlinedIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
+                <CopyAddressButton address={address} />
               </Row>
             ) : null}
           </Card>

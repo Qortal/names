@@ -154,5 +154,18 @@
     "fee": "Transaktionsgebühr",
     "balance": "dein Guthaben",
     "not_enough": "dein Guthaben deckt die Gebühr nicht"
+  },
+  "overview": {
+    "title": "Kontoübersicht",
+    "names": "Namen",
+    "more": "+{{count}} weitere",
+    "costs": "was jede Aktion kostet",
+    "cost_register": "Namen registrieren",
+    "cost_update": "umbenennen",
+    "cost_sell": "zum Verkauf anbieten",
+    "cost_cancel": "Verkauf abbrechen",
+    "cost_buy": "Namen kaufen",
+    "cost_buy_value": "Preis + {{fee}}",
+    "cost_avatar": "Avatar festlegen"
   }
 }

@@ -13,6 +13,7 @@ import RegisterName from '../components/RegisterName';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PageBody } from '../components/layout/PageBody';
 import { PendingTxsList } from '../components/PendingTxsList';
+import { AccountOverview } from '../components/AccountOverview';
 import { useNameData } from '../hooks/useNameData';
 
 // A filter only helps once the list is longer than a screen's worth of rows.
@@ -88,6 +89,7 @@ export const MyNames = () => {
         ) : null}
       </PageHeader>
       <PageBody $maxWidth={880} sx={{ flex: 1, minHeight: 0 }}>
+        <AccountOverview />
         <PendingTxsList />
         <NameTable
           names={filteredNames}
