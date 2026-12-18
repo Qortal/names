@@ -512,8 +512,15 @@ function rowContent(
 interface NameTableProps {
   names: Names[];
   primaryName: string;
+  // Every name the account owns. `names` may be filtered, and the guards on
+  // the primary name depend on how many names the account really has.
+  totalNames: number;
 }
-export const NameTable = ({ names, primaryName }: NameTableProps) => {
+export const NameTable = ({
+  names,
+  primaryName,
+  totalNames,
+}: NameTableProps) => {
   const setNames = useSetAtom(namesAtom);
   const { auth } = useGlobal();
   const [namesForSale, setNamesForSale] = useAtom(forSaleAtom);
@@ -566,7 +573,7 @@ export const NameTable = ({ names, primaryName }: NameTableProps) => {
             primaryName,
             auth?.address || '',
             fetchPrimaryName,
-            names?.length,
+            totalNames,
             modalFunctions,
             modalFunctionsUpdateName,
             modalFunctionsAvatar,
