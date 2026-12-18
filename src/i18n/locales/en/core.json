@@ -154,5 +154,18 @@
     "fee": "transaction fee",
     "balance": "your balance",
     "not_enough": "your balance doesn't cover the fee"
+  },
+  "overview": {
+    "title": "account overview",
+    "names": "names",
+    "more": "+{{count}} more",
+    "costs": "what each action costs",
+    "cost_register": "register a name",
+    "cost_update": "rename",
+    "cost_sell": "list for sale",
+    "cost_cancel": "cancel a sale",
+    "cost_buy": "buy a name",
+    "cost_buy_value": "price + {{fee}}",
+    "cost_avatar": "set an avatar"
   }
 }

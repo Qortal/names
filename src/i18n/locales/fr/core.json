@@ -154,5 +154,18 @@
     "fee": "frais de transaction",
     "balance": "votre solde",
     "not_enough": "votre solde ne couvre pas les frais"
+  },
+  "overview": {
+    "title": "aperçu du compte",
+    "names": "noms",
+    "more": "+{{count}} autres",
+    "costs": "ce que coûte chaque action",
+    "cost_register": "enregistrer un nom",
+    "cost_update": "renommer",
+    "cost_sell": "mettre en vente",
+    "cost_cancel": "annuler une vente",
+    "cost_buy": "acheter un nom",
+    "cost_buy_value": "prix + {{fee}}",
+    "cost_avatar": "définir un avatar"
   }
 }
