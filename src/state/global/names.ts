@@ -126,6 +126,10 @@ export interface NamesForSale {
 export const namesAtom = atom<Names[]>([]);
 export const primaryNameAtom = atom('');
 export const forSaleAtom = atom<NamesForSale[]>([]);
+/** Where each list's first load stands; a failed refresh keeps 'ready'. */
+export type ListStatus = 'idle' | 'loading' | 'ready' | 'error';
+export const forSaleStatusAtom = atom<ListStatus>('idle');
+export const namesStatusAtom = atom<ListStatus>('idle');
 export const pendingTxsAtom = atom<PendingTxsState>({});
 
 export const sortedPendingTxsByCategoryAtom = (category: string) =>
