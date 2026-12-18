@@ -76,6 +76,8 @@ export const lightThemeOptions: ThemeOptions = {
   ...commonThemeOptions,
   palette: {
     mode: 'light',
+    // Filled buttons take black or white text only when it reads at 4.5:1.
+    contrastThreshold: 4.5,
     primary: {
       main: 'rgb(63, 81, 181)',
       dark: 'rgb(113, 198, 212)',
@@ -99,6 +101,8 @@ export const darkThemeOptions: ThemeOptions = {
   ...commonThemeOptions,
   palette: {
     mode: 'dark',
+    // White on the red of Cancel sell read at 3.7:1; black reads at 5.7:1.
+    contrastThreshold: 4.5,
     primary: {
       main: 'rgb(100, 155, 240)',
       dark: 'rgb(45, 92, 201)',
@@ -114,6 +118,19 @@ export const darkThemeOptions: ThemeOptions = {
     text: {
       primary: 'rgb(255, 255, 255)',
       secondary: 'rgb(179, 179, 179)',
+    },
+  },
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        // The primary blue reads at 3.7:1 on the paper as button text; its
+        // light tone reads at 5.1:1.
+        root: ({ ownerState, theme }) =>
+          ownerState.variant !== 'contained' &&
+          (ownerState.color ?? 'primary') === 'primary'
+            ? { color: theme.palette.primary.light }
+            : {},
+      },
     },
   },
 };

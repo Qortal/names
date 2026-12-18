@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
-import { useTheme } from '@mui/material/styles';
+import { getContrastRatio, useTheme } from '@mui/material/styles';
+import type { CSSObject, Theme } from '@mui/material/styles';
 import { afterEach, describe, expect, it } from 'vitest';
 import indexHtml from '../../index.html?raw';
 import {
@@ -105,6 +106,50 @@ describe('theme choice', () => {
 function ShownMode() {
   return <span>{useTheme().palette.mode}</span>;
 }
+
+/** The text colour the Button override gives one variant and colour. */
+function buttonText(
+  theme: Theme,
+  variant: 'text' | 'outlined',
+  color: 'primary' | 'error'
+): string {
+  const root = theme.components?.MuiButton?.styleOverrides?.root;
+  const style = (
+    typeof root === 'function'
+      ? root({ ownerState: { variant, color }, theme } as never)
+      : {}
+  ) as CSSObject;
+  return (style.color as string | undefined) ?? theme.palette[color].main;
+}
+
+describe('Hub 2.0 text contrast', () => {
+  for (const mode of ['dark', 'light'] as const) {
+    it(`reads at 4.5:1 on filled buttons (${mode})`, () => {
+      const theme = createAppTheme('hub20', mode, themeConfig);
+      for (const color of [
+        'primary',
+        'secondary',
+        'error',
+        'warning',
+      ] as const) {
+        const { main, contrastText } = theme.palette[color];
+        expect(getContrastRatio(main, contrastText)).toBeGreaterThanOrEqual(
+          4.5
+        );
+      }
+    });
+
+    it(`reads at 4.5:1 on outlined primary buttons (${mode})`, () => {
+      const theme = createAppTheme('hub20', mode, themeConfig);
+      const paper = theme.palette.background.paper;
+      for (const variant of ['text', 'outlined'] as const) {
+        expect(
+          getContrastRatio(buttonText(theme, variant, 'primary'), paper)
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+});
 
 describe('HubThemeProvider', () => {
   it("follows Hub's light/dark switch while open", () => {
