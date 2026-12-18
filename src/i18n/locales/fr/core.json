@@ -110,10 +110,12 @@
   },
   "pending": {
     "title": "transactions en attente",
-    "type": "type",
-    "info": "détails",
-    "name": "nom : {{name}}",
-    "new_name": "nouveau nom : {{name}}"
+    "REGISTER_NAME": "enregistrement de {{name}}",
+    "UPDATE_NAME": "renommage de {{name}} en {{newName}}",
+    "SELL_NAME": "mise en vente de {{name}}",
+    "CANCEL_SELL_NAME": "retrait de {{name}} de la vente",
+    "BUY_NAME": "achat de {{name}}",
+    "hint": "confirmé au prochain bloc, généralement en une à deux minutes"
   },
   "settings": {
     "account": "compte",
@@ -133,5 +135,16 @@
     "theme_white_name": "blanc",
     "theme_white": "surfaces blanches et texte noir",
     "about_blurb": "enregistrez, renommez, vendez et achetez des noms sur Qortal, et définissez leurs avatars"
+  },
+  "names": {
+    "primary": "principal",
+    "for_sale": "en vente",
+    "pending": "en attente",
+    "empty_title": "aucun nom pour l’instant",
+    "empty_hint": "enregistrez un nom pour publier sur QDN et l’utiliser dans toutes les Q-Apps",
+    "empty_filter": "aucun nom ne correspond à « {{filter}} »",
+    "error": "impossible de charger vos noms",
+    "more_actions": "plus d’actions",
+    "sign_in": "connectez-vous à Qortal pour voir vos noms"
   }
 }

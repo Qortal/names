@@ -110,10 +110,12 @@
   },
   "pending": {
     "title": "transazioni in sospeso",
-    "type": "tipo",
-    "info": "dettagli",
-    "name": "nome: {{name}}",
-    "new_name": "nuovo nome: {{name}}"
+    "REGISTER_NAME": "registrazione di {{name}}",
+    "UPDATE_NAME": "rinomina di {{name}} in {{newName}}",
+    "SELL_NAME": "messa in vendita di {{name}}",
+    "CANCEL_SELL_NAME": "rimozione di {{name}} dalla vendita",
+    "BUY_NAME": "acquisto di {{name}}",
+    "hint": "confermata con il prossimo blocco, di solito entro uno o due minuti"
   },
   "settings": {
     "account": "account",
@@ -133,5 +135,16 @@
     "theme_white_name": "bianco",
     "theme_white": "superfici bianche e testo nero",
     "about_blurb": "registra, rinomina, vendi e compra nomi su Qortal, e imposta i loro avatar"
+  },
+  "names": {
+    "primary": "principale",
+    "for_sale": "in vendita",
+    "pending": "in sospeso",
+    "empty_title": "ancora nessun nome",
+    "empty_hint": "registra un nome per pubblicare su QDN e usarlo in tutte le Q-App",
+    "empty_filter": "nessun nome corrisponde a “{{filter}}”",
+    "error": "impossibile caricare i tuoi nomi",
+    "more_actions": "altre azioni",
+    "sign_in": "accedi a Qortal per vedere i tuoi nomi"
   }
 }

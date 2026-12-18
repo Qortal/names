@@ -110,10 +110,12 @@
   },
   "pending": {
     "title": "待处理交易",
-    "type": "类型",
-    "info": "详情",
-    "name": "名称：{{name}}",
-    "new_name": "新名称：{{name}}"
+    "REGISTER_NAME": "正在注册 {{name}}",
+    "UPDATE_NAME": "正在将 {{name}} 改名为 {{newName}}",
+    "SELL_NAME": "正在挂牌出售 {{name}}",
+    "CANCEL_SELL_NAME": "正在取消出售 {{name}}",
+    "BUY_NAME": "正在购买 {{name}}",
+    "hint": "将在下一个区块确认，通常需要一到两分钟"
   },
   "settings": {
     "account": "账户",
@@ -133,5 +135,16 @@
     "theme_white_name": "白色",
     "theme_white": "简洁白色界面与黑色文字",
     "about_blurb": "在 Qortal 上注册、重命名、出售和购买名称，并设置它们的头像"
+  },
+  "names": {
+    "primary": "主名称",
+    "for_sale": "出售中",
+    "pending": "待确认",
+    "empty_title": "还没有名称",
+    "empty_hint": "注册一个名称即可在 QDN 上发布并在所有 Q-App 中使用",
+    "empty_filter": "没有与“{{filter}}”匹配的名称",
+    "error": "无法加载您的名称",
+    "more_actions": "更多操作",
+    "sign_in": "登录 Qortal 以查看您的名称"
   }
 }

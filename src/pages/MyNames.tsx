@@ -1,69 +1,105 @@
-import { useAtom } from 'jotai';
 import { useEffect, useMemo, useState } from 'react';
-import { namesAtom, primaryNameAtom } from '../state/global/names';
-import { NameTable } from '../components/Tables/NameTable';
 import { TextField } from '@mui/material';
-import RegisterName from '../components/RegisterName';
+import { useAtomValue } from 'jotai';
+import { useGlobal } from 'qapp-core';
 import { useTranslation } from 'react-i18next';
+import {
+  namesAtom,
+  namesStatusAtom,
+  primaryNameAtom,
+} from '../state/global/names';
+import { NameTable } from '../components/Tables/NameTable';
+import RegisterName from '../components/RegisterName';
 import { PageHeader } from '../components/layout/PageHeader';
-import { PendingTxsTable } from '../components/Tables/PendingTxsTable';
+import { PageBody } from '../components/layout/PageBody';
+import { PendingTxsList } from '../components/PendingTxsList';
+import { useNameData } from '../hooks/useNameData';
+
+// A filter only helps once the list is longer than a screen's worth of rows.
+const FILTER_MIN_NAMES = 6;
 
 export const MyNames = () => {
   const { t } = useTranslation(['core']);
-
-  const [names] = useAtom(namesAtom);
+  const cap = { postProcess: 'capitalizeFirstChar' };
+  const names = useAtomValue(namesAtom);
+  const status = useAtomValue(namesStatusAtom);
+  const primaryName = useAtomValue(primaryNameAtom);
+  const { auth } = useGlobal();
+  const signedIn = Boolean(auth?.address);
+  const { reloadMyNames } = useNameData();
   const [value, setValue] = useState('');
   const [filterValue, setFilterValue] = useState('');
-  const [primaryName] = useAtom(primaryNameAtom);
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setFilterValue(value);
-    }, 500);
 
-    // Cleanup timeout if searchValue changes before the timeout completes
-    return () => {
-      clearTimeout(handler);
-    };
+  useEffect(() => {
+    const handler = setTimeout(() => setFilterValue(value), 300);
+    return () => clearTimeout(handler);
   }, [value]);
 
+  const showFilter = names.length >= FILTER_MIN_NAMES;
+  const activeFilter = showFilter ? filterValue : '';
+
   const filteredNames = useMemo(() => {
-    const lowerFilter = filterValue.trim().toLowerCase();
+    const lowerFilter = activeFilter.trim().toLowerCase();
     const filtered = !lowerFilter
       ? names
       : names.filter((item) => item.name.toLowerCase().includes(lowerFilter));
-
-    // Sort to move primaryName to the top if it exists in the list
+    // The primary name first, the rest in the node's order.
     return [...filtered].sort((a, b) => {
       if (a.name === primaryName) return -1;
       if (b.name === primaryName) return 1;
       return 0;
     });
-  }, [names, filterValue, primaryName]);
+  }, [names, activeFilter, primaryName]);
+
+  const owned =
+    status === 'ready'
+      ? t('core:settings.names_owned', { ...cap, count: names.length })
+      : '';
+  const subtitle = !signedIn
+    ? undefined
+    : [primaryName, owned].filter(Boolean).join(' · ') || undefined;
 
   return (
     <>
       <PageHeader
-        title={t('core:header.my_names', {
-          postProcess: 'capitalizeFirstChar',
-        })}
+        title={t('core:header.my_names', cap)}
+        subtitle={subtitle}
         actions={<RegisterName />}
       >
-        <TextField
-          placeholder={t('core:inputs.filter_names', {
-            postProcess: 'capitalizeFirstChar',
-          })}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          size="small"
-          sx={{ ml: 'auto', minWidth: 0, maxWidth: 260 }}
-        />
+        {showFilter ? (
+          <TextField
+            placeholder={t('core:inputs.filter_names', cap)}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            size="small"
+            type="search"
+            slotProps={{
+              htmlInput: { 'aria-label': t('core:inputs.filter_names', cap) },
+            }}
+            // On a phone the filter takes its own row under the title.
+            sx={{
+              ml: 'auto',
+              minWidth: 0,
+              order: { xs: 3, sm: 0 },
+              flexBasis: { xs: '100%', sm: 'auto' },
+              maxWidth: { xs: 'none', sm: 260 },
+            }}
+          />
+        ) : null}
       </PageHeader>
-      <PendingTxsTable />
-      <NameTable
-        names={filteredNames}
-        primaryName={primaryName}
-        totalNames={names.length}
-      />
+      <PageBody $maxWidth={880} sx={{ flex: 1, minHeight: 0 }}>
+        <PendingTxsList />
+        <NameTable
+          names={filteredNames}
+          primaryName={primaryName}
+          totalNames={names.length}
+          status={status}
+          filter={activeFilter}
+          signedIn={signedIn}
+          onRetry={() => void reloadMyNames()}
+          registerAction={<RegisterName />}
+        />
+      </PageBody>
     </>
   );
 };
