@@ -9,6 +9,8 @@ import {
 } from '../state/global/names';
 
 const Card = styled('section')(({ theme }) => ({
+  // The list below takes the remaining height; this card keeps its own.
+  flexShrink: 0,
   backgroundColor: theme.palette.background.paper,
   border: `1px solid ${theme.palette.divider}`,
   borderRadius: theme.shape.borderRadius,
