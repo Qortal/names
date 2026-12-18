@@ -144,7 +144,7 @@ const RegisterName = () => {
     }
     setIsNameAvailable(Availability.LOADING);
     try {
-      const res = await fetch(`/names/` + name);
+      const res = await fetch(`/names/${encodeURIComponent(name)}`);
       const data = await res.json();
       if (data?.message === 'name unknown' || data?.error) {
         setIsNameAvailable(Availability.AVAILABLE);
