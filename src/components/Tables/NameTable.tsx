@@ -467,6 +467,8 @@ function rowContent(
             size="small"
             disabled={
               (row?.name === primaryName && numberOfNames > 1) ||
+              // Core refuses to rename a name that is for sale.
+              row.isSelling ||
               isNameCurrentlyDoingATx
             }
             onClick={() => handleUpdate(row.name)}
