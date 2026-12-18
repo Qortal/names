@@ -7,6 +7,7 @@ import { AppWrapper } from './AppWrapper';
 const Market = lazy(() =>
   import('./pages/Market').then((m) => ({ default: m.Market }))
 );
+const Settings = lazy(() => import('./pages/Settings'));
 
 // Use a custom type if you need it
 interface CustomWindow extends Window {
@@ -38,6 +39,14 @@ const router = createBrowserRouter(
           element: (
             <Suspense fallback={<PageFallback />}>
               <Market />
+            </Suspense>
+          ),
+        },
+        {
+          path: 'settings',
+          element: (
+            <Suspense fallback={<PageFallback />}>
+              <Settings />
             </Suspense>
           ),
         },

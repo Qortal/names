@@ -2,7 +2,8 @@
   "header": {
     "my_names": "我的名称",
     "market": "待售名称",
-    "navigation": "导航"
+    "navigation": "导航",
+    "settings": "设置"
   },
   "inputs": {
     "filter_names": "筛选名称"
@@ -113,5 +114,24 @@
     "info": "详情",
     "name": "名称：{{name}}",
     "new_name": "新名称：{{name}}"
+  },
+  "settings": {
+    "account": "账户",
+    "appearance": "外观",
+    "about": "关于",
+    "no_primary_name": "还没有主名称",
+    "not_signed_in": "未登录",
+    "names_owned": "拥有的名称：{{count}}",
+    "address": "地址",
+    "copy_address": "复制地址",
+    "copied": "已复制",
+    "theme": "主题",
+    "theme_hub30": "Hub 界面与柔和蓝色",
+    "theme_hub20": "Names 的原始外观",
+    "theme_black_name": "黑色",
+    "theme_black": "纯黑背景、蓝色强调、灰色边框",
+    "theme_white_name": "白色",
+    "theme_white": "简洁白色界面与黑色文字",
+    "about_blurb": "在 Qortal 上注册、重命名、出售和购买名称，并设置它们的头像"
   }
 }

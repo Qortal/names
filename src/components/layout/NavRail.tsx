@@ -72,7 +72,9 @@ const NavButton = styled('button', {
       ? theme.shape.borderRadius
       : 999,
   backgroundColor: $active ? primarySoft(theme) : 'transparent',
-  color: $active ? theme.palette.primary.main : theme.palette.text.primary,
+  // The label keeps the text colour: primary on the soft pill can read
+  // below 4.5:1 (Hub 2.0's blue reads at 3.6:1). The icon carries the accent.
+  color: theme.palette.text.primary,
   cursor: 'pointer',
   font: 'inherit',
   fontSize: 15,
@@ -86,7 +88,11 @@ const NavButton = styled('button', {
     outline: `2px solid ${theme.palette.primary.main}`,
     outlineOffset: 2,
   },
-  '& svg': { fontSize: 24, flexShrink: 0 },
+  '& svg': {
+    fontSize: 24,
+    flexShrink: 0,
+    color: $active ? theme.palette.primary.main : 'inherit',
+  },
   [theme.breakpoints.down('md')]: {
     width: 48,
     height: 48,
