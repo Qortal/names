@@ -1,14 +1,16 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import './hub-theme/fonts.css';
 import './index.css';
-import ThemeProviderWrapper from './styles/theme/theme-provider.tsx';
 import './i18n/i18n.ts';
+import { HubThemeProvider } from './hub-theme';
+import { themeConfig, THEME_STORAGE_KEY } from './theme/hubThemeConfig';
 import { Routes } from './Routes.tsx';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProviderWrapper>
+    <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
       <Routes />
-    </ThemeProviderWrapper>
+    </HubThemeProvider>
   </StrictMode>
 );

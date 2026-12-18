@@ -1,7 +1,9 @@
 {
   "header": {
     "my_names": "my names",
-    "market": "names for sale"
+    "market": "names for sale",
+    "navigation": "navigation",
+    "settings": "settings"
   },
   "inputs": {
     "filter_names": "filter names"
@@ -112,5 +114,24 @@
     "info": "details",
     "name": "name: {{name}}",
     "new_name": "new name: {{name}}"
+  },
+  "settings": {
+    "account": "account",
+    "appearance": "appearance",
+    "about": "about",
+    "no_primary_name": "no primary name yet",
+    "not_signed_in": "not signed in",
+    "names_owned": "names owned: {{count}}",
+    "address": "address",
+    "copy_address": "copy address",
+    "copied": "copied",
+    "theme": "theme",
+    "theme_hub30": "Hub surfaces and soft blue",
+    "theme_hub20": "the original Names look",
+    "theme_black_name": "black",
+    "theme_black": "lights-out black, blue accents, grey borders",
+    "theme_white_name": "white",
+    "theme_white": "clean white surfaces and black text",
+    "about_blurb": "register, rename, sell and buy names on Qortal, and set their avatars"
   }
 }

@@ -1,7 +1,9 @@
 {
   "header": {
     "my_names": "i miei nomi",
-    "market": "nomi in vendita"
+    "market": "nomi in vendita",
+    "navigation": "navigazione",
+    "settings": "impostazioni"
   },
   "inputs": {
     "filter_names": "filtra nomi"
@@ -112,5 +114,24 @@
     "info": "dettagli",
     "name": "nome: {{name}}",
     "new_name": "nuovo nome: {{name}}"
+  },
+  "settings": {
+    "account": "account",
+    "appearance": "aspetto",
+    "about": "informazioni",
+    "no_primary_name": "ancora nessun nome principale",
+    "not_signed_in": "accesso non effettuato",
+    "names_owned": "nomi posseduti: {{count}}",
+    "address": "indirizzo",
+    "copy_address": "copia indirizzo",
+    "copied": "copiato",
+    "theme": "tema",
+    "theme_hub30": "superfici di Hub e blu tenue",
+    "theme_hub20": "l'aspetto originale di Names",
+    "theme_black_name": "nero",
+    "theme_black": "nero totale, accenti blu, bordi grigi",
+    "theme_white_name": "bianco",
+    "theme_white": "superfici bianche e testo nero",
+    "about_blurb": "registra, rinomina, vendi e compra nomi su Qortal, e imposta i loro avatar"
   }
 }

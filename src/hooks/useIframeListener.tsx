@@ -1,32 +1,21 @@
 import { useEffect } from 'react';
 import { To, useNavigate } from 'react-router-dom';
-import { EnumTheme, themeAtom } from '../state/global/system';
-import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { supportedLanguages } from '../i18n/i18n';
 
-type Language = 'de' | 'en' | 'es' | 'fr' | 'it' | 'ru';
-type Theme = 'dark' | 'light';
+type Language = 'de' | 'en' | 'es' | 'fr' | 'it' | 'ru' | 'zh';
 
 interface CustomWindow extends Window {
-  _qdnTheme: Theme;
   _qdnLang: Language;
 }
 const customWindow = window as unknown as CustomWindow;
 
 export const useIframe = () => {
-  const setTheme = useSetAtom(themeAtom);
   const { i18n } = useTranslation();
 
   const navigate = useNavigate();
+  // Hub's THEME_CHANGED is handled by HubThemeProvider.
   useEffect(() => {
-    const themeColorDefault = customWindow?._qdnTheme;
-    if (themeColorDefault === 'dark') {
-      setTheme(EnumTheme.DARK);
-    } else if (themeColorDefault === 'light') {
-      setTheme(EnumTheme.LIGHT);
-    }
-
     const languageDefault = customWindow?._qdnLang;
 
     if (supportedLanguages?.includes(languageDefault)) {
@@ -37,7 +26,6 @@ export const useIframe = () => {
       data: {
         action: string;
         path: To;
-        theme: Theme;
         language: Language;
       };
     }) {
@@ -49,13 +37,6 @@ export const useIframe = () => {
           { action: 'NAVIGATION_SUCCESS', path: event.data.path },
           '*'
         );
-      } else if (event.data?.action === 'THEME_CHANGED' && event.data.theme) {
-        const themeColor = event.data.theme;
-        if (themeColor === 'dark') {
-          setTheme(EnumTheme.DARK);
-        } else if (themeColor === 'light') {
-          setTheme(EnumTheme.LIGHT);
-        }
       } else if (
         event.data?.action === 'LANGUAGE_CHANGED' &&
         event.data.language
@@ -70,6 +51,6 @@ export const useIframe = () => {
     return () => {
       window.removeEventListener('message', handleNavigation);
     };
-  }, [navigate, setTheme, i18n]);
+  }, [navigate, i18n]);
   return { navigate };
 };

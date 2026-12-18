@@ -1,7 +1,9 @@
 {
   "header": {
     "my_names": "meine Namen",
-    "market": "Namen zum Verkauf"
+    "market": "Namen zum Verkauf",
+    "navigation": "Navigation",
+    "settings": "Einstellungen"
   },
   "inputs": {
     "filter_names": "Namen filtern"
@@ -112,5 +114,24 @@
     "info": "Details",
     "name": "Name: {{name}}",
     "new_name": "neuer Name: {{name}}"
+  },
+  "settings": {
+    "account": "Konto",
+    "appearance": "Darstellung",
+    "about": "über",
+    "no_primary_name": "noch kein primärer Name",
+    "not_signed_in": "nicht angemeldet",
+    "names_owned": "Namen im Besitz: {{count}}",
+    "address": "Adresse",
+    "copy_address": "Adresse kopieren",
+    "copied": "kopiert",
+    "theme": "Design",
+    "theme_hub30": "Hub-Flächen und sanftes Blau",
+    "theme_hub20": "das ursprüngliche Aussehen von Names",
+    "theme_black_name": "Schwarz",
+    "theme_black": "tiefes Schwarz, blaue Akzente, graue Ränder",
+    "theme_white_name": "Weiß",
+    "theme_white": "klare weiße Flächen und schwarzer Text",
+    "about_blurb": "Namen auf Qortal registrieren, umbenennen, verkaufen und kaufen und ihre Avatare festlegen"
   }
 }

@@ -2,8 +2,48 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      /* Paints the saved theme's background before the app loads, so there
+         is no flash. Keys and colours match src/hub-theme/boot.ts and
+         src/theme/hubThemeConfig.ts. Hub's mode: the URL's theme (which is
+         remembered, since a reload after in-app navigation loses it), then
+         the remembered mode, then what Core injects, then dark. */
+      (function () {
+        var STORAGE_KEY = 'names-ui-theme';
+        var HOST_MODE_KEY = 'names-hub-mode';
+        var HUB20 = { light: '#fafafa', dark: '#313338' };
+        var BOOT = {"hub30":{"light":"#EEE7DC","dark":"#0E0F14"},"black":{"light":"#000000","dark":"#000000"},"white":{"light":"#ffffff","dark":"#ffffff"}};
+        function isMode(m) { return m === 'light' || m === 'dark'; }
+        var mode = null;
+        try { mode = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+        if (isMode(mode)) {
+          try { localStorage.setItem(HOST_MODE_KEY, mode); } catch (e) {}
+        } else {
+          try { mode = localStorage.getItem(HOST_MODE_KEY); } catch (e) { mode = null; }
+          if (!isMode(mode)) mode = isMode(window._qdnTheme) ? window._qdnTheme : 'dark';
+        }
+        var ui = 'hub30';
+        try {
+          var stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (stored === 'hub20' || BOOT.hasOwnProperty(stored)) ui = stored;
+        } catch (e) {}
+        var shown = ui === 'black' ? 'dark' : ui === 'white' ? 'light' : mode;
+        var bg = ui === 'hub20' ? HUB20[mode] : BOOT[ui][mode];
+        var root = document.documentElement;
+        root.setAttribute('data-theme', shown);
+        root.setAttribute('data-ui-theme', ui);
+        root.style.colorScheme = shown;
+        root.style.background = bg;
+        document.addEventListener('DOMContentLoaded', function () {
+          document.body.style.background = bg;
+        });
+      })();
+    </script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <title>Qortal Q-App</title>
   </head>
   <body>
