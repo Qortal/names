@@ -20,7 +20,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useAtom, useSetAtom } from 'jotai';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   forceRefreshAtom,
   forSaleAtom,
@@ -28,8 +28,12 @@ import {
   Names,
   namesAtom,
   pendingTxsAtom,
+  avatarVersionsAtom,
 } from '../../state/global/names';
 import PersonIcon from '@mui/icons-material/Person';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
+import { NameAvatar } from '../names/NameAvatar';
 import {
   ModalFunctionsAvatar,
   ModalFunctionsSellName,
@@ -119,7 +123,6 @@ export const NameTable = ({
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const phone = usePhoneLayout();
-  const [forceUpdateState, forceUpdate] = useState(0);
   const [menu, setMenu] = useState<{
     anchor: HTMLElement;
     row: NameRow;
@@ -130,10 +133,6 @@ export const NameTable = ({
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
   const modalFunctionsSellName = useModal();
   const { fetchPrimaryName } = useFetchNames();
-
-  const triggerRerender = useCallback(() => {
-    forceUpdate((n) => n + 1);
-  }, []);
 
   const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
   const avatarStatuses = useAvatarStatuses(nameStrings);
@@ -391,14 +390,7 @@ export const NameTable = ({
 
   const renderRow = (row: NameRow) => (
     <Row>
-      <Avatar
-        sx={{ width: 40, height: 40 }}
-        src={`/arbitrary/THUMBNAIL/${encodeURIComponent(row.name)}/qortal_avatar?forceUpdateState=${forceUpdateState}`}
-        alt=""
-        slotProps={{ img: { loading: 'lazy' } }}
-      >
-        {row.name.charAt(0)}
-      </Avatar>
+      <NameAvatar name={row.name} />
       <RowMain>
         <Box
           sx={{
@@ -649,11 +641,7 @@ export const NameTable = ({
         <UpdateNameModal modalFunctionsUpdateName={modalFunctionsUpdateName} />
       )}
       {modalFunctionsAvatar?.isShow && (
-        <AvatarModal
-          modalFunctionsAvatar={modalFunctionsAvatar}
-          triggerRerender={triggerRerender}
-          forceUpdateState={forceUpdateState}
-        />
+        <AvatarModal modalFunctionsAvatar={modalFunctionsAvatar} />
       )}
       {modalFunctionsSellName?.isShow && (
         <SellNameModal modalFunctionsSellName={modalFunctionsSellName} />
@@ -669,20 +657,52 @@ interface PickedAvatar {
 
 interface AvatarModalProps {
   modalFunctionsAvatar: ModalFunctionsAvatar;
-  triggerRerender: () => void;
-  forceUpdateState?: number;
 }
-const AvatarModal = ({
-  modalFunctionsAvatar,
-  triggerRerender,
-  forceUpdateState,
-}: AvatarModalProps) => {
+
+/** One avatar with a caption under it, as shown side by side in the dialog. */
+const AvatarFigure = ({
+  caption,
+  children,
+}: {
+  caption: string;
+  children: ReactNode;
+}) => (
+  <Box
+    component="figure"
+    sx={{
+      m: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: 0.75,
+    }}
+  >
+    {children}
+    <Typography component="figcaption" variant="body2" color="text.secondary">
+      {caption}
+    </Typography>
+  </Box>
+);
+
+const AvatarModal = ({ modalFunctionsAvatar }: AvatarModalProps) => {
   const { t } = useTranslation();
+  const cap = { postProcess: 'capitalizeFirstChar' };
   const { setHasAvatar } = usePendingTxs();
   const forceRefresh = useSetAtom(forceRefreshAtom);
+  const setAvatarVersions = useSetAtom(avatarVersionsAtom);
+  const fee = useUnitFee('ARBITRARY');
+  const { value: balance } = useQortBalance();
 
   const [pickedAvatar, setPickedAvatar] = useState<null | PickedAvatar>(null);
   const [isLoadingPublish, setIsLoadingPublish] = useState(false);
+  const name = modalFunctionsAvatar?.data?.name ?? '';
+  const hasAvatar = Boolean(modalFunctionsAvatar?.data?.hasAvatar);
+  // qapp-core keeps GIFs as they are and turns other pictures into WebP.
+  const pickedSrc = pickedAvatar?.base64
+    ? `data:image/${pickedAvatar.name.toLowerCase().endsWith('.gif') ? 'gif' : 'webp'};base64,${pickedAvatar.base64}`
+    : undefined;
+  const notEnough =
+    fee !== null && balance !== null && balance !== undefined && balance < fee;
 
   const publishAvatar = async () => {
     const loadId = showLoading(
@@ -705,7 +725,8 @@ const AvatarModal = ({
         identifier: 'qortal_avatar',
         name: modalFunctionsAvatar?.data?.name,
       });
-      setHasAvatar(modalFunctionsAvatar?.data?.name, true);
+      const name = modalFunctionsAvatar.data.name;
+      setHasAvatar(name, true);
       forceRefresh();
 
       showSuccess(
@@ -713,8 +734,12 @@ const AvatarModal = ({
           postProcess: 'capitalizeFirstChar',
         })
       );
+      // Every image of this avatar loads the new one.
+      setAvatarVersions((versions) => ({
+        ...versions,
+        [name]: (versions[name] ?? 0) + 1,
+      }));
       modalFunctionsAvatar.onOk(undefined);
-      triggerRerender();
     } catch (error) {
       if (error instanceof Error) {
         showError(error?.message);
@@ -734,93 +759,118 @@ const AvatarModal = ({
   return (
     <Dialog
       open={modalFunctionsAvatar?.isShow}
-      aria-labelledby="alert-dialog-title"
-      aria-describedby="alert-dialog-description"
+      onClose={isLoadingPublish ? undefined : modalFunctionsAvatar.onCancel}
+      fullWidth
+      maxWidth="xs"
+      aria-labelledby="avatar-dialog-title"
     >
-      <DialogTitle id="alert-dialog-title">
-        {t('core:avatar.title', {
-          postProcess: 'capitalizeFirstChar',
-        })}
+      <DialogTitle id="avatar-dialog-title">
+        {t('core:avatar.title_for', { name, ...cap })}
       </DialogTitle>
       <DialogContent
         sx={{
-          width: '300px',
-          maxWidth: '95vw',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 2,
         }}
       >
-        <Spacer height="20px" />
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            width: '100%',
-          }}
-        >
-          {modalFunctionsAvatar?.data?.hasAvatar && !pickedAvatar?.base64 && (
-            <Avatar
-              sx={{
-                height: '138px',
-                width: '138px',
-              }}
-              src={`/arbitrary/THUMBNAIL/${encodeURIComponent(modalFunctionsAvatar.data.name)}/qortal_avatar?forceUpdateState=${forceUpdateState}`}
-              alt={modalFunctionsAvatar.data.name}
-            >
-              {modalFunctionsAvatar?.data?.name?.charAt(0)}
-            </Avatar>
-          )}
-          {pickedAvatar?.base64 && (
-            <Avatar
-              sx={{
-                height: '138px',
-                width: '138px',
-              }}
-              src={`data:image/webp;base64,${pickedAvatar?.base64}`}
-              alt={modalFunctionsAvatar?.data?.name}
-            >
-              <CircularProgress />
-            </Avatar>
-          )}
-
-          {pickedAvatar?.name && (
-            <>
-              <Spacer height="10px" />
-              <Typography variant="body2">{pickedAvatar?.name}</Typography>
-            </>
-          )}
-
-          <Spacer height="20px" />
-          <Typography
-            sx={{
-              fontSize: '12px',
-            }}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, pt: 1 }}>
+          <AvatarFigure
+            caption={
+              hasAvatar
+                ? t('core:avatar.current', cap)
+                : t('core:avatar.none', cap)
+            }
           >
-            {t('core:avatar.gif_limit')}
-          </Typography>
-          <ImagePicker onPick={(file) => setPickedAvatar(file)} mode="single">
-            <Button variant="contained">
-              {t('core:actions.choose_image', {
-                postProcess: 'capitalizeFirstChar',
+            <NameAvatar name={name} size={96} />
+          </AvatarFigure>
+          <ArrowForwardIcon aria-hidden sx={{ color: 'text.secondary' }} />
+          <AvatarFigure caption={t('core:avatar.new', cap)}>
+            <Avatar
+              src={pickedSrc}
+              alt=""
+              sx={(theme) => ({
+                width: 96,
+                height: 96,
+                ...(pickedSrc
+                  ? {}
+                  : {
+                      bgcolor: 'transparent',
+                      color: 'text.secondary',
+                      border: `2px dashed ${theme.palette.divider}`,
+                    }),
               })}
-            </Button>
-          </ImagePicker>
+            >
+              <AddPhotoAlternateOutlinedIcon />
+            </Avatar>
+          </AvatarFigure>
+        </Box>
+        {pickedSrc ? (
+          <Box sx={{ width: '100%' }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              {t('core:avatar.preview', cap)}
+            </Typography>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                p: 1.5,
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1,
+              }}
+            >
+              <Avatar src={pickedSrc} alt="" sx={{ width: 40, height: 40 }} />
+              <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>
+                {name}
+              </Typography>
+              <Avatar src={pickedSrc} alt="" sx={{ width: 24, height: 24 }} />
+            </Box>
+          </Box>
+        ) : null}
+        <ImagePicker onPick={(file) => setPickedAvatar(file)} mode="single">
+          <Button
+            variant="outlined"
+            startIcon={<AddPhotoAlternateOutlinedIcon />}
+          >
+            {pickedSrc
+              ? t('core:avatar.choose_other', cap)
+              : t('core:actions.choose_image', cap)}
+          </Button>
+        </ImagePicker>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ textAlign: 'center' }}
+        >
+          {t('core:avatar.hint', cap)}
+        </Typography>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ textAlign: 'center' }}
+        >
+          {t('core:avatar.public', { name, ...cap })}
+        </Typography>
+        <Box sx={{ width: '100%' }}>
+          <CostSummary fee={fee} balance={balance} />
         </Box>
       </DialogContent>
       <DialogActions>
         <Button
-          disabled={!pickedAvatar?.base64 || isLoadingPublish}
+          disabled={isLoadingPublish}
+          onClick={modalFunctionsAvatar.onCancel}
+        >
+          {t('core:actions.cancel', cap)}
+        </Button>
+        <Button
+          disabled={!pickedAvatar?.base64 || isLoadingPublish || notEnough}
           variant="contained"
           onClick={publishAvatar}
-          autoFocus
         >
-          {t('core:actions.publish', {
-            postProcess: 'capitalizeFirstChar',
-          })}
-        </Button>
-        <Button variant="contained" onClick={modalFunctionsAvatar.onCancel}>
-          {t('core:actions.cancel', {
-            postProcess: 'capitalizeFirstChar',
-          })}
+          {t('core:actions.publish', cap)}
         </Button>
       </DialogActions>
     </Dialog>

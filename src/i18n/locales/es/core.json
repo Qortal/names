@@ -100,8 +100,14 @@
       "error1": "faltan datos",
       "error2": "no se pudo publicar el avatar"
     },
-    "title": "publicar avatar",
-    "gif_limit": "(máx. 500 KB para GIFs)"
+    "title_for": "avatar de {{name}}",
+    "current": "actual",
+    "new": "nuevo",
+    "none": "todavía ninguno",
+    "choose_other": "elegir otra imagen",
+    "hint": "las imágenes se guardan como WebP, de 1200 px de ancho como máximo. Los GIF conservan su animación y pueden pesar hasta 500 KB.",
+    "public": "todos verán este avatar con {{name}}: en Qortal Hub, en otras Q-Apps y aquí.",
+    "preview": "así se verá"
   },
   "market": {
     "sale_price": "precio de venta",

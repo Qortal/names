@@ -9,6 +9,7 @@ import { FetchNamesProvider } from '../../state/contexts/FetchNamesProvider';
 import { PendingTxsProvider } from '../../state/contexts/PendingTxsProvider';
 import {
   forSaleAtom,
+  avatarVersionsAtom,
   ListStatus,
   Names,
   pendingTxsAtom,
@@ -301,6 +302,48 @@ describe('Update dialog', () => {
       expect(qortalCallsFor('UPDATE_NAME')).toEqual([
         { action: 'UPDATE_NAME', newName: 'bobby', oldName: 'bob' },
       ])
+    );
+  });
+});
+
+describe('Avatar dialog', () => {
+  it("previews the picked image and publishes it as the name's avatar", async () => {
+    mockFetchRoute('/transactions/unitfee', '1000000');
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', true);
+    const store = renderTable({ names: owned('bob') });
+    const button = await within(row('bob')).findByRole('button', {
+      name: 'Set avatar',
+    });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Avatar for bob' });
+    expect(within(dialog).getByText('None yet')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Publish' })
+    ).toBeDisabled();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'pick test image' })
+    );
+    expect(within(dialog).getByText('How it will look')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Choose another image' })
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Publish' })
+    );
+    await waitFor(() =>
+      expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toEqual([
+        {
+          action: 'PUBLISH_QDN_RESOURCE',
+          base64: 'UklGRg==',
+          service: 'THUMBNAIL',
+          identifier: 'qortal_avatar',
+          name: 'bob',
+        },
+      ])
+    );
+    await waitFor(() =>
+      expect(store.get(avatarVersionsAtom)).toEqual({ bob: 1 })
     );
   });
 });

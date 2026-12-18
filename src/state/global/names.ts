@@ -153,6 +153,12 @@ export const allSortedPendingTxsAtom = atom((get) => {
 });
 
 export const refreshAtom = atom(0);
+
+/**
+ * Bumped per name after this session publishes its avatar, so every image of
+ * that avatar loads again instead of showing the cached one.
+ */
+export const avatarVersionsAtom = atom<Record<string, number>>({});
 export const forceRefreshAtom = atom(null, (get, set) => {
   set(refreshAtom, get(refreshAtom) + 1);
 });

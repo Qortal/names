@@ -8,6 +8,8 @@ import { namesAtom, primaryNameAtom } from '../state/global/names';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PageBody } from '../components/layout/PageBody';
 import { CopyAddressButton } from '../components/names/CopyAddressButton';
+import { NameAvatar } from '../components/names/NameAvatar';
+import { nameInitial } from '../utils/avatar';
 import { shortAddress } from '../utils/format';
 
 const Section = styled('section')(({ theme }) => ({
@@ -74,17 +76,13 @@ export const Settings = () => {
           </SectionTitle>
           <Card>
             <Row>
-              <Avatar
-                sx={{ width: 44, height: 44 }}
-                src={
-                  primaryName
-                    ? `/arbitrary/THUMBNAIL/${encodeURIComponent(primaryName)}/qortal_avatar`
-                    : undefined
-                }
-                alt={primaryName || ''}
-              >
-                {(primaryName || address).charAt(0)}
-              </Avatar>
+              {primaryName ? (
+                <NameAvatar name={primaryName} size={44} />
+              ) : (
+                <Avatar sx={{ width: 44, height: 44 }} alt="">
+                  {nameInitial(address)}
+                </Avatar>
+              )}
               <Copy>
                 <Typography sx={{ fontWeight: 700 }} noWrap>
                   {primaryName || t('core:settings.no_primary_name', cap)}

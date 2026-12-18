@@ -100,8 +100,14 @@
       "error1": "缺少数据",
       "error2": "无法发布头像"
     },
-    "title": "发布头像",
-    "gif_limit": "（GIF 最大 500 KB）"
+    "title_for": "{{name}} 的头像",
+    "current": "当前",
+    "new": "新的",
+    "none": "暂无",
+    "choose_other": "选择其他图片",
+    "hint": "图片会保存为 WebP，宽度不超过 1200 px。GIF 保留动画，最大 500 KB。",
+    "public": "所有人都会在 {{name}} 旁看到这个头像：在 Qortal Hub、其他 Q-App 以及这里。",
+    "preview": "预览效果"
   },
   "market": {
     "sale_price": "售价",
