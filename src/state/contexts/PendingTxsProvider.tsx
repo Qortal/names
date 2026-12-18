@@ -1,14 +1,14 @@
 // PendingTxsProvider.tsx
-import { ReactNode, useEffect, useCallback, useMemo, useRef } from 'react';
+import { ReactNode, useEffect, useCallback, useMemo } from 'react';
 import { useAtom } from 'jotai';
 import { pendingTxsAtom, TransactionCategory } from '../global/names';
 import { PendingTxsContext } from '../../hooks/useHandlePendingTxs';
+import { knownAvatar, rememberAvatar } from '../../api/names';
 
 const TX_CHECK_INTERVAL = 80000;
 
 export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
   const [pendingTxs, setPendingTxs] = useAtom(pendingTxsAtom);
-  const hasAvatarRef = useRef<Record<string, boolean>>({});
   useEffect(() => {
     const interval = setInterval(() => {
       const categories = Object.keys(pendingTxs);
@@ -83,15 +83,12 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
     [setPendingTxs]
   );
 
-  const getHasAvatar = useCallback((name: string) => {
-    return hasAvatarRef.current[name] || null;
-  }, []);
-  const setHasAvatar = useCallback((name: string, hasAvatar: boolean) => {
-    hasAvatarRef.current = {
-      ...hasAvatarRef.current,
-      [name]: hasAvatar,
-    };
-  }, []);
+  // The session's avatar answers live with the batched check in api/names.
+  const getHasAvatar = useCallback((name: string) => knownAvatar(name), []);
+  const setHasAvatar = useCallback(
+    (name: string, hasAvatar: boolean) => rememberAvatar(name, hasAvatar),
+    []
+  );
 
   const value = useMemo(
     () => ({

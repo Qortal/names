@@ -1,8 +1,9 @@
 /**
  * Reads against the node that load whole lists or rarely change: lists come
- * in pages (never `limit=0`), and fees are fetched once per session. The
- * write actions (register, update, sell, cancel, buy, publish an avatar) stay
- * in the components that start them.
+ * in pages (never `limit=0`), fees are fetched once per session, and avatar
+ * checks go out in batches and are kept for a few minutes. The write actions
+ * (register, update, sell, cancel, buy, publish an avatar) stay in the
+ * components that start them.
  */
 import type { Names, NamesForSale } from '../state/global/names';
 
@@ -92,7 +93,92 @@ export function getUnitFee(txType: string): Promise<number> {
   return pending;
 }
 
+/** Core's searchsimple takes several `name=` params; keep each request modest. */
+export const AVATAR_BATCH = 50;
+export const AVATAR_IDENTIFIER = 'qortal_avatar';
+const AVATAR_TTL_MS = 5 * 60_000;
+
+const avatarCache = new Map<string, { has: boolean; expires: number }>();
+const avatarInflight = new Map<string, Promise<boolean>>();
+
+/** What the session already knows about a name's avatar, or null. */
+export function knownAvatar(name: string): boolean | null {
+  const hit = avatarCache.get(name);
+  return hit && hit.expires > Date.now() ? hit.has : null;
+}
+
+export function rememberAvatar(name: string, has: boolean): void {
+  avatarCache.set(name, { has, expires: Date.now() + AVATAR_TTL_MS });
+}
+
+export function forgetAvatar(name: string): void {
+  avatarCache.delete(name);
+}
+
+async function fetchAvatarBatch(names: string[]): Promise<Set<string>> {
+  // Exact matches: without `prefix` or `caseInsensitive`, Core compares the
+  // identifier and each name with `=`, so "Endo" never matches Endor's avatar.
+  const query =
+    `service=THUMBNAIL&identifier=${AVATAR_IDENTIFIER}&limit=${names.length}` +
+    names.map((name) => `&name=${encodeURIComponent(name)}`).join('');
+  const res = await fetch(`/arbitrary/resources/searchsimple?${query}`);
+  if (!res.ok) throw new Error(`avatar search failed: ${res.status}`);
+  const rows: unknown = await res.json();
+  if (!Array.isArray(rows))
+    throw new Error('avatar search: unexpected response');
+  return new Set(
+    (rows as Array<{ name?: unknown }>)
+      .map((row) => row.name)
+      .filter((name): name is string => typeof name === 'string')
+  );
+}
+
+/**
+ * Which of these names have an avatar published (THUMBNAIL `qortal_avatar`),
+ * with one search per 50 names instead of one per name. Both answers are kept
+ * for 5 minutes, and callers asking at the same time share one request.
+ */
+export async function checkAvatars(
+  names: string[]
+): Promise<Map<string, boolean>> {
+  const result = new Map<string, boolean>();
+  const waits: Promise<unknown>[] = [];
+  const missing: string[] = [];
+  for (const name of new Set(names)) {
+    const known = knownAvatar(name);
+    if (known !== null) {
+      result.set(name, known);
+      continue;
+    }
+    const inflight = avatarInflight.get(name);
+    if (inflight) {
+      waits.push(inflight.then((has) => result.set(name, has)));
+      continue;
+    }
+    missing.push(name);
+  }
+  for (let i = 0; i < missing.length; i += AVATAR_BATCH) {
+    const batch = missing.slice(i, i + AVATAR_BATCH);
+    const request = fetchAvatarBatch(batch);
+    for (const name of batch) {
+      const one = request
+        .then((found) => {
+          const has = found.has(name);
+          rememberAvatar(name, has);
+          return has;
+        })
+        .finally(() => avatarInflight.delete(name));
+      avatarInflight.set(name, one);
+      waits.push(one.then((has) => result.set(name, has)));
+    }
+  }
+  await Promise.all(waits);
+  return result;
+}
+
 /** For tests: forget everything cached this session. */
 export function resetNamesApiCaches(): void {
   feeCache.clear();
+  avatarCache.clear();
+  avatarInflight.clear();
 }
