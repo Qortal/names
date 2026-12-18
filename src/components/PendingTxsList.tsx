@@ -3,6 +3,7 @@ import { styled } from '@mui/material/styles';
 import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { NameAvatar } from './names/NameAvatar';
 import {
   allSortedPendingTxsAtom,
   NameTransactions,
@@ -54,6 +55,7 @@ export const PendingTxsList = () => {
       {allTxs.map((tx) => (
         <Line key={tx.signature}>
           <CircularProgress size={16} aria-hidden />
+          <NameAvatar name={tx.name} size={24} />
           <Typography variant="body2">{describePendingTx(tx, t)}</Typography>
         </Line>
       ))}

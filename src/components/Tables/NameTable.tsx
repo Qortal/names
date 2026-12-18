@@ -20,7 +20,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useAtom, useSetAtom } from 'jotai';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   forceRefreshAtom,
   forSaleAtom,
@@ -28,8 +28,10 @@ import {
   Names,
   namesAtom,
   pendingTxsAtom,
+  avatarVersionsAtom,
 } from '../../state/global/names';
 import PersonIcon from '@mui/icons-material/Person';
+import { NameAvatar } from '../names/NameAvatar';
 import {
   ModalFunctionsAvatar,
   ModalFunctionsSellName,
@@ -119,7 +121,6 @@ export const NameTable = ({
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const phone = usePhoneLayout();
-  const [forceUpdateState, forceUpdate] = useState(0);
   const [menu, setMenu] = useState<{
     anchor: HTMLElement;
     row: NameRow;
@@ -130,10 +131,6 @@ export const NameTable = ({
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
   const modalFunctionsSellName = useModal();
   const { fetchPrimaryName } = useFetchNames();
-
-  const triggerRerender = useCallback(() => {
-    forceUpdate((n) => n + 1);
-  }, []);
 
   const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
   const avatarStatuses = useAvatarStatuses(nameStrings);
@@ -391,14 +388,7 @@ export const NameTable = ({
 
   const renderRow = (row: NameRow) => (
     <Row>
-      <Avatar
-        sx={{ width: 40, height: 40 }}
-        src={`/arbitrary/THUMBNAIL/${encodeURIComponent(row.name)}/qortal_avatar?forceUpdateState=${forceUpdateState}`}
-        alt=""
-        slotProps={{ img: { loading: 'lazy' } }}
-      >
-        {row.name.charAt(0)}
-      </Avatar>
+      <NameAvatar name={row.name} />
       <RowMain>
         <Box
           sx={{
@@ -649,11 +639,7 @@ export const NameTable = ({
         <UpdateNameModal modalFunctionsUpdateName={modalFunctionsUpdateName} />
       )}
       {modalFunctionsAvatar?.isShow && (
-        <AvatarModal
-          modalFunctionsAvatar={modalFunctionsAvatar}
-          triggerRerender={triggerRerender}
-          forceUpdateState={forceUpdateState}
-        />
+        <AvatarModal modalFunctionsAvatar={modalFunctionsAvatar} />
       )}
       {modalFunctionsSellName?.isShow && (
         <SellNameModal modalFunctionsSellName={modalFunctionsSellName} />
@@ -669,17 +655,12 @@ interface PickedAvatar {
 
 interface AvatarModalProps {
   modalFunctionsAvatar: ModalFunctionsAvatar;
-  triggerRerender: () => void;
-  forceUpdateState?: number;
 }
-const AvatarModal = ({
-  modalFunctionsAvatar,
-  triggerRerender,
-  forceUpdateState,
-}: AvatarModalProps) => {
+const AvatarModal = ({ modalFunctionsAvatar }: AvatarModalProps) => {
   const { t } = useTranslation();
   const { setHasAvatar } = usePendingTxs();
   const forceRefresh = useSetAtom(forceRefreshAtom);
+  const setAvatarVersions = useSetAtom(avatarVersionsAtom);
 
   const [pickedAvatar, setPickedAvatar] = useState<null | PickedAvatar>(null);
   const [isLoadingPublish, setIsLoadingPublish] = useState(false);
@@ -705,7 +686,8 @@ const AvatarModal = ({
         identifier: 'qortal_avatar',
         name: modalFunctionsAvatar?.data?.name,
       });
-      setHasAvatar(modalFunctionsAvatar?.data?.name, true);
+      const name = modalFunctionsAvatar.data.name;
+      setHasAvatar(name, true);
       forceRefresh();
 
       showSuccess(
@@ -713,8 +695,12 @@ const AvatarModal = ({
           postProcess: 'capitalizeFirstChar',
         })
       );
+      // Every image of this avatar loads the new one.
+      setAvatarVersions((versions) => ({
+        ...versions,
+        [name]: (versions[name] ?? 0) + 1,
+      }));
       modalFunctionsAvatar.onOk(undefined);
-      triggerRerender();
     } catch (error) {
       if (error instanceof Error) {
         showError(error?.message);
@@ -758,16 +744,7 @@ const AvatarModal = ({
           }}
         >
           {modalFunctionsAvatar?.data?.hasAvatar && !pickedAvatar?.base64 && (
-            <Avatar
-              sx={{
-                height: '138px',
-                width: '138px',
-              }}
-              src={`/arbitrary/THUMBNAIL/${encodeURIComponent(modalFunctionsAvatar.data.name)}/qortal_avatar?forceUpdateState=${forceUpdateState}`}
-              alt={modalFunctionsAvatar.data.name}
-            >
-              {modalFunctionsAvatar?.data?.name?.charAt(0)}
-            </Avatar>
+            <NameAvatar name={modalFunctionsAvatar.data.name} size={138} />
           )}
           {pickedAvatar?.base64 && (
             <Avatar

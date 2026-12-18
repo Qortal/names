@@ -19,6 +19,8 @@ import {
 } from '../state/global/names';
 import { formatQort, shortAddress } from '../utils/format';
 import { CopyAddressButton } from './names/CopyAddressButton';
+import { NameAvatar } from './names/NameAvatar';
+import { nameInitial } from '../utils/avatar';
 
 const Card = styled('section')(({ theme }) => ({
   // The list below takes the remaining height; this card keeps its own.
@@ -141,17 +143,13 @@ export function AccountOverview() {
   return (
     <Card aria-label={t('core:overview.title', cap)}>
       <Part sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Avatar
-          sx={{ width: 48, height: 48 }}
-          src={
-            primaryName
-              ? `/arbitrary/THUMBNAIL/${encodeURIComponent(primaryName)}/qortal_avatar`
-              : undefined
-          }
-          alt=""
-        >
-          {(primaryName || address).charAt(0)}
-        </Avatar>
+        {primaryName ? (
+          <NameAvatar name={primaryName} size={48} />
+        ) : (
+          <Avatar sx={{ width: 48, height: 48 }} alt="">
+            {nameInitial(address)}
+          </Avatar>
+        )}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box
             sx={{

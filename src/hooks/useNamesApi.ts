@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { checkAvatars, getUnitFee, knownAvatar } from '../api/names';
 import { refreshAtom } from '../state/global/names';
@@ -55,4 +55,11 @@ export function useAvatarStatuses(names: string[]): AvatarStatuses {
   }, [key, refresh]);
 
   return statuses;
+}
+
+/** One name's avatar status: true, false, or undefined while unknown. */
+export function useAvatarStatus(name: string | undefined): boolean | undefined {
+  const names = useMemo(() => (name ? [name] : []), [name]);
+  const statuses = useAvatarStatuses(names);
+  return name ? statuses[name] : undefined;
 }
