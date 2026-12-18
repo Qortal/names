@@ -4,6 +4,8 @@
   margin: 0px;
   box-sizing: border-box;
   font-family: 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --hub-safe-top: env(safe-area-inset-top, 0px);
+  --hub-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-reduced-motion: reduce) {

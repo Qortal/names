@@ -1,7 +1,8 @@
 {
   "header": {
     "my_names": "我的名称",
-    "market": "待售名称"
+    "market": "待售名称",
+    "navigation": "导航"
   },
   "inputs": {
     "filter_names": "筛选名称"

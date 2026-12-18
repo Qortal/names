@@ -1,7 +1,8 @@
 {
   "header": {
     "my_names": "мои имена",
-    "market": "имена на продажу"
+    "market": "имена на продажу",
+    "navigation": "навигация"
   },
   "inputs": {
     "filter_names": "фильтровать имена"

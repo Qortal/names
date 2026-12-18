@@ -1,7 +1,12 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { Box, CircularProgress } from '@mui/material';
 import App from './App';
-import { Market } from './pages/Market';
 import { AppWrapper } from './AppWrapper';
+
+const Market = lazy(() =>
+  import('./pages/Market').then((m) => ({ default: m.Market }))
+);
 
 // Use a custom type if you need it
 interface CustomWindow extends Window {
@@ -10,28 +15,40 @@ interface CustomWindow extends Window {
 const customWindow = window as unknown as CustomWindow;
 const baseUrl = customWindow?._qdnBase || '';
 
-export function Routes() {
-  const router = createBrowserRouter(
-    [
-      {
-        path: '/',
-        element: <AppWrapper />,
-        children: [
-          {
-            index: true,
-            element: <App />,
-          },
-          {
-            path: 'market',
-            element: <Market />,
-          },
-        ],
-      },
-    ],
-    {
-      basename: baseUrl,
-    }
+function PageFallback() {
+  return (
+    <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
+      <CircularProgress size={32} />
+    </Box>
   );
+}
 
+const router = createBrowserRouter(
+  [
+    {
+      path: '/',
+      element: <AppWrapper />,
+      children: [
+        {
+          index: true,
+          element: <App />,
+        },
+        {
+          path: 'market',
+          element: (
+            <Suspense fallback={<PageFallback />}>
+              <Market />
+            </Suspense>
+          ),
+        },
+      ],
+    },
+  ],
+  {
+    basename: baseUrl,
+  }
+);
+
+export function Routes() {
   return <RouterProvider router={router} />;
 }

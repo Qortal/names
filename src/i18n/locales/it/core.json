@@ -1,7 +1,8 @@
 {
   "header": {
     "my_names": "i miei nomi",
-    "market": "nomi in vendita"
+    "market": "nomi in vendita",
+    "navigation": "navigazione"
   },
   "inputs": {
     "filter_names": "filtra nomi"
