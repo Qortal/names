@@ -206,7 +206,7 @@
     "theme_black": "lights-out black, blue accents, grey borders",
     "theme_white_name": "white",
     "theme_white": "clean white surfaces and black text",
-    "about_blurb": "register, rename, sell and buy names on Qortal, and set their avatars"
+    "about_blurb": "register, rename, sell, buy and give names on Qortal, and set their avatars"
   },
   "names": {
     "primary": "primary",
@@ -262,5 +262,99 @@
     "link_copied": "Hub couldn't open the link here, so it's copied: paste it in Hub's address bar.",
     "link_failed": "the link couldn't be opened or copied",
     "view_sale": "see it in Names for sale"
+  },
+  "gift": {
+    "title": "name gifts",
+    "give_short": "give",
+    "accept_short": "accept",
+    "offered_to": "offered to {{recipient}}",
+    "from": "from",
+    "to": "to",
+    "in_title": "offered to you",
+    "out_title": "you offered",
+    "pay_back": "send {{price}} QORT back",
+    "paying": "sending the price back…",
+    "paid": "payment sent",
+    "pay_failed": "couldn't send the payment",
+    "in": {
+      "open": "{{price}} QORT · until {{until}}",
+      "listed": "on sale for you at {{price}} QORT: buy it now",
+      "given": "yours now",
+      "expired": "the offer ran out",
+      "taken": "someone else holds it now",
+      "elsewhere": "on sale at another price, so the offer can't go through",
+      "unknown": "couldn't check it"
+    },
+    "out": {
+      "open": "waiting for them · {{price}} QORT · until {{until}}",
+      "listed": "on sale for them at {{price}} QORT",
+      "given": "theirs now",
+      "given_unpaid": "theirs now: they paid you {{price}} QORT",
+      "given_paid": "theirs now: you sent the {{price}} QORT back",
+      "expired": "not accepted in time",
+      "taken": "someone else holds it now",
+      "elsewhere": "on sale at another price, so the offer can't go through",
+      "unknown": "couldn't check it"
+    },
+    "give": {
+      "title": "give {{name}}",
+      "intro": "this gives {{name}} to the account you choose. Qortal has no gift transaction, so it takes a sale and a purchase: you sign a sale of {{name}} at a price you set, and they buy it at that price. Once their purchase is in, Names offers to send the price back to them.",
+      "to": "give it to",
+      "to_hint": "a name or a Qortal address",
+      "looking": "looking it up…",
+      "unknown": "no account has that name or address",
+      "lookup_error": "your node couldn't look it up. Try again",
+      "self": "that's your own account",
+      "no_key": "this account hasn't made a transaction yet, so nothing can be encrypted for it. It can get the name once it has sent one",
+      "price": "price",
+      "price_hint": "they need this much, plus a small fee, to accept",
+      "price_invalid": "a price above 0 and up to {{max}} QORT, with at most 8 decimals",
+      "open_sale": "while they accept, {{name}} is on open sale at this price for about a minute. Anyone who buys it first gets it, and you get the price",
+      "step_pay": "you get the price from {{recipient}} when they accept, and Names offers to send it back",
+      "step_until": "the offer is good for 24 hours, and can't be taken back before then",
+      "step_hub": "Qortal asks you twice: to sign the sale, then to publish it, encrypted for the two of you, under {{primary}}",
+      "fees": "fees: {{publish}} QORT to publish it now, {{sale}} QORT for the sale when they accept",
+      "short": "you need {{fees}} QORT for the fees",
+      "submit": "sign and send",
+      "signing": "waiting for Qortal…",
+      "sent": "offered to {{recipient}} until {{until}}. They can accept it in Names or in Q-Assets",
+      "sign_failed": "nothing was signed or sent{{reason}}",
+      "publish_failed": "the signed sale wasn't published, so nothing was sent{{reason}}"
+    },
+    "accept": {
+      "offered_by": "offered by {{giver}} · until {{until}}",
+      "how_title": "how you get it",
+      "how": "the owner, {{giver}}, signed a sale of {{name}} at this price. You put it on sale and buy it; then {{giver}} can send the price back to you",
+      "open_sale": "for about a minute while you accept, {{name}} is on open sale at {{price}} QORT: someone else could buy it first. Keep Names open until it's yours; Qortal asks you to approve the purchase as soon as the sale is in a block",
+      "submit": "accept for {{price}} QORT",
+      "stop": "stop waiting",
+      "bought": "purchase sent. {{name}} is yours once it's in a block, and {{giver}} can then send you the price back",
+      "buy_failed": "the name is on sale at {{price}} QORT now: buy {{name}} before someone else does",
+      "steps": {
+        "checking": "checking the offer…",
+        "listing": "putting it on sale for you…",
+        "waiting": "waiting for the sale to be in a block…",
+        "buying": "approve the purchase in Qortal…"
+      },
+      "errors": {
+        "node": "your node couldn't check it. Try again",
+        "changed_hands": "the name isn't {{giver}}'s anymore",
+        "other_price": "the name is on sale at another price now",
+        "expired": "the offer ran out: {{giver}} has to make it again",
+        "not_owner": "the signed sale isn't from the name's owner",
+        "short": "you don't have enough QORT for the price and the fee",
+        "giver_fee": "the owner doesn't have the QORT for the sale's fee right now. Try again later",
+        "refused": "your node refused the signed sale",
+        "bought_first": "someone else bought {{name}} first",
+        "slow": "the sale is taking longer than usual to be in a block. Once {{name}} shows on sale for you, buy it here"
+      },
+      "status": {
+        "given": "the name is yours now",
+        "expired": "the offer ran out on {{until}}: {{giver}} has to make it again",
+        "taken": "someone else holds {{name}} now",
+        "elsewhere": "the owner has {{name}} on sale at another price, so this offer can't go through",
+        "unknown": "your node couldn't read {{name}}. Try again later"
+      }
+    }
   }
 }

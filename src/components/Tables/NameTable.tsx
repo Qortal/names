@@ -32,10 +32,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import { NameAvatar } from '../names/NameAvatar';
-import {
-  ModalFunctionsAvatar,
-  useModal,
-} from '../../hooks/useModal';
+import { ModalFunctionsAvatar, useModal } from '../../hooks/useModal';
 import {
   dismissToast,
   ImagePicker,
@@ -63,6 +60,8 @@ import SellOutlinedIcon from '@mui/icons-material/SellOutlined';
 import RemoveShoppingCartOutlinedIcon from '@mui/icons-material/RemoveShoppingCartOutlined';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
+import CardGiftcardOutlinedIcon from '@mui/icons-material/CardGiftcardOutlined';
+import { GiveNameDialog } from '../gifts/GiveNameDialog';
 import type { ListStatus } from '../../state/global/names';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { formatQort } from '../../utils/format';
@@ -100,6 +99,9 @@ interface NameTableProps {
   signedIn: boolean;
   onRetry: () => void;
   registerAction?: ReactNode;
+  /** Names offered to someone (open or on sale for them), by who it's for. */
+  giftOffers?: Record<string, string>;
+  onGiftSent?: () => void;
 }
 
 export const NameTable = ({
@@ -111,6 +113,8 @@ export const NameTable = ({
   signedIn,
   onRetry,
   registerAction,
+  giftOffers = {},
+  onGiftSent,
 }: NameTableProps) => {
   const setNames = useSetAtom(namesAtom);
   const { auth } = useGlobal();
@@ -126,6 +130,7 @@ export const NameTable = ({
     row: NameRow;
   } | null>(null);
 
+  const [giving, setGiving] = useState<string | null>(null);
   const modalFunctionsUpdateName = useModal<{ name: string }>();
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
   const { fetchPrimaryName } = useFetchNames();
@@ -247,6 +252,14 @@ export const NameTable = ({
   const canSell = (row: NameRow) =>
     !row.isSelling && !primaryLocked(row) && !row.pending;
   const canCancel = (row: NameRow) => row.isSelling && !row.pending;
+  // Only a secondary name can be given: its offer is published under the
+  // primary one. One offer at a time, and none while it is for sale.
+  const canGive = (row: NameRow) =>
+    !!primaryName &&
+    !row.isPrimary &&
+    !row.isSelling &&
+    !row.pending &&
+    giftOffers[row.name] === undefined;
   const canAvatar = (row: NameRow) =>
     row.hasAvatar !== undefined && !row.pending;
   const avatarLabel = (row: NameRow) =>
@@ -303,6 +316,14 @@ export const NameTable = ({
         {row.pending ? (
           <RowMeta>{t('core:names.pending', cap)}…</RowMeta>
         ) : null}
+        {giftOffers[row.name] !== undefined ? (
+          <RowMeta>
+            {t('core:gift.offered_to', {
+              recipient: giftOffers[row.name],
+              ...cap,
+            })}
+          </RowMeta>
+        ) : null}
       </RowMain>
       {phone ? (
         <IconButton
@@ -351,6 +372,15 @@ export const NameTable = ({
             onClick={() => openAvatar(row)}
           >
             {avatarLabel(row)}
+          </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={!canGive(row)}
+            onClick={() => setGiving(row.name)}
+            aria-haspopup="dialog"
+          >
+            {t('core:gift.give_short', cap)}
           </Button>
         </RowActions>
       )}
@@ -461,10 +491,28 @@ export const NameTable = ({
                     : t('core:actions.set_avatar', cap)}
                 </ListItemText>
               </MenuItem>,
+              <MenuItem
+                key="give"
+                disabled={!canGive(menuRow)}
+                onClick={() => setGiving(menuRow.name)}
+              >
+                <ListItemIcon>
+                  <CardGiftcardOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>{t('core:gift.give_short', cap)}</ListItemText>
+              </MenuItem>,
             ]
           : null}
       </Menu>
       {sale.dialogs}
+      {giving !== null ? (
+        <GiveNameDialog
+          name={giving}
+          primaryName={primaryName}
+          onClose={() => setGiving(null)}
+          onSent={() => onGiftSent?.()}
+        />
+      ) : null}
       {modalFunctionsUpdateName?.isShow && (
         <UpdateNameModal modalFunctionsUpdateName={modalFunctionsUpdateName} />
       )}

@@ -1,0 +1,324 @@
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+  Typography,
+} from '@mui/material';
+import { useGlobal, useQortBalance } from 'qapp-core';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { listGift, type ListFailure, type ListStep } from '../../api/gifts';
+import type { GiftView } from '../../hooks/useGifts';
+import { useNameSale } from '../../hooks/useNameSale';
+import { useUnitFee } from '../../hooks/useNamesApi';
+import { usePhoneLayout } from '../../hooks/usePhoneLayout';
+import { useSellerName } from '../../hooks/useSellerName';
+import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
+import { fromAtomic } from '../../utils/sellNameTx';
+import { DialogSection, Facts } from '../names/DialogParts';
+import { NameAvatar } from '../names/NameAvatar';
+import { PublishedSummary } from '../names/PublishedSummary';
+
+type Phase =
+  | { kind: 'idle' }
+  | { kind: 'running'; step: ListStep | 'buying' }
+  | { kind: 'failed'; reason: ListFailure; detail?: string }
+  | { kind: 'buy_failed' }
+  | { kind: 'bought' };
+
+export interface AcceptGiftDialogProps {
+  /** The gift; the dialog shows while it is set. */
+  view: GiftView | null;
+  /** The account's primary name is for sale: Core refuses its purchases. */
+  primaryForSale: boolean;
+  /** A transaction from this session for the name waits for a block. */
+  pending: boolean;
+  onClose: () => void;
+  /** Something changed on the chain: read the gifts again. */
+  onChanged: () => void;
+}
+
+/**
+ * The recipient takes a gift: the giver's signed sale goes to Core, and once
+ * it is in a block Hub buys the name at its price (api/gifts.ts listGift,
+ * then the Buy button's BUY_NAME).
+ */
+export function AcceptGiftDialog({
+  view,
+  primaryForSale,
+  pending,
+  onClose,
+  onChanged,
+}: AcceptGiftDialogProps) {
+  const { t } = useTranslation(['core']);
+  const cap = { postProcess: 'capitalizeFirstChar' };
+  const phone = usePhoneLayout();
+  const { auth } = useGlobal();
+  const { value: balance } = useQortBalance();
+  const fee = useUnitFee('BUY_NAME');
+  const sale = useNameSale();
+  const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const alive = useRef(false);
+  const gift = view?.gift ?? null;
+  const giverName = useSellerName(gift?.pkg.transferor.address ?? '');
+
+  useEffect(() => {
+    setPhase({ kind: 'idle' });
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, [gift?.pkg.packageIdentifier]);
+
+  if (!view || !gift) return null;
+  const name = gift.pkg.transferName;
+  const price = fromAtomic(gift.tx.amount);
+  const total = fee === null ? null : price + fee;
+  const short =
+    typeof balance === 'number' && total !== null && balance < total;
+  const giver = giverName ?? shortAddress(gift.pkg.transferor.address);
+  const running = phase.kind === 'running';
+  // The node is sending the sale, or Hub is asking about the purchase.
+  const locked =
+    running && (phase.step === 'listing' || phase.step === 'buying');
+  const qort = (value: number | null | undefined) =>
+    value === null || value === undefined ? '…' : `${formatQort(value)} QORT`;
+
+  const close = () => {
+    if (locked) return;
+    alive.current = false;
+    onClose();
+  };
+
+  const buy = async () => {
+    setPhase({ kind: 'running', step: 'buying' });
+    const bought = await sale.buy(name);
+    setPhase(bought ? { kind: 'bought' } : { kind: 'buy_failed' });
+    onChanged();
+  };
+
+  const accept = async () => {
+    if (!auth?.address) return;
+    alive.current = true;
+    if (view.status === 'listed') {
+      await buy();
+      return;
+    }
+    setPhase({ kind: 'running', step: 'checking' });
+    const result = await listGift({
+      gift,
+      buyerAddress: auth.address,
+      onStep: (step) => setPhase({ kind: 'running', step }),
+      isAlive: () => alive.current,
+    });
+    if (result.kind === 'stopped') {
+      onChanged();
+      return;
+    }
+    if (result.kind === 'failed') {
+      setPhase({
+        kind: 'failed',
+        reason: result.reason,
+        detail: result.detail,
+      });
+      onChanged();
+      return;
+    }
+    if (!alive.current) return;
+    await buy();
+  };
+
+  const offerOpen = view.status === 'open' || view.status === 'listed';
+  // After a refused purchase the name is on sale at the price: buy it again.
+  const canAct =
+    (offerOpen || phase.kind === 'buy_failed') &&
+    !pending &&
+    !primaryForSale &&
+    !short &&
+    fee !== null &&
+    !!auth?.address;
+
+  let state = null;
+  if (phase.kind === 'bought') {
+    state = (
+      <Alert severity="success" role="status">
+        {t('core:gift.accept.bought', { name, giver, ...cap })}
+      </Alert>
+    );
+  } else if (phase.kind === 'running') {
+    state = (
+      <Alert
+        severity="info"
+        role="status"
+        icon={<CircularProgress size={20} aria-hidden />}
+      >
+        {t(`core:gift.accept.steps.${phase.step}`, cap)}
+      </Alert>
+    );
+  } else if (phase.kind === 'failed') {
+    state = (
+      <Alert severity="error">
+        {t(`core:gift.accept.errors.${phase.reason}`, {
+          name,
+          giver,
+          ...cap,
+        })}
+        {phase.detail ? ` (${phase.detail})` : ''}
+      </Alert>
+    );
+  } else if (phase.kind === 'buy_failed') {
+    state = (
+      <Alert severity="warning">
+        {t('core:gift.accept.buy_failed', {
+          name,
+          price: formatQort(price),
+          ...cap,
+        })}
+      </Alert>
+    );
+  } else if (view.status !== 'open' && view.status !== 'listed') {
+    state = (
+      <Alert severity={view.status === 'given' ? 'success' : 'info'}>
+        {t(`core:gift.accept.status.${view.status}`, {
+          name,
+          giver,
+          until: formatDateTime(gift.until),
+          ...cap,
+        })}
+      </Alert>
+    );
+  } else if (pending) {
+    state = <Alert severity="info">{t('core:market.buy_pending', cap)}</Alert>;
+  } else if (primaryForSale) {
+    state = (
+      <Alert severity="info">{t('core:market.primary_for_sale', cap)}</Alert>
+    );
+  } else if (short) {
+    state = (
+      <Alert severity="warning">{t('core:market.insufficient', cap)}</Alert>
+    );
+  }
+
+  const showButton =
+    phase.kind !== 'bought' && (offerOpen || phase.kind === 'buy_failed');
+
+  return (
+    <Dialog
+      open
+      onClose={close}
+      fullScreen={phone}
+      fullWidth
+      maxWidth="sm"
+      aria-labelledby="accept-gift-title"
+    >
+      {/* Its own id, so the dialog is labelled by the name alone. */}
+      <DialogTitle
+        component="div"
+        id="accept-gift-header"
+        sx={{ display: 'flex', alignItems: 'center', gap: 2 }}
+      >
+        <NameAvatar name={name} size={56} />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            id="accept-gift-title"
+            component="h2"
+            sx={{ fontWeight: 700, fontSize: 20, overflowWrap: 'anywhere' }}
+          >
+            {name}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {t('core:gift.accept.offered_by', {
+              giver,
+              until: formatDateTime(gift.until),
+              ...cap,
+            })}
+          </Typography>
+        </Box>
+      </DialogTitle>
+      <DialogContent dividers>
+        <Stack spacing={3}>
+          <DialogSection
+            id="accept-gift-comes"
+            title={t('core:market.comes_with', cap)}
+          >
+            <Typography variant="body2" color="text.secondary">
+              {t('core:market.comes_with_hint', { name, ...cap })}
+            </Typography>
+            <PublishedSummary name={name} />
+          </DialogSection>
+          <DialogSection
+            id="accept-gift-price"
+            title={t('core:gift.accept.how_title', cap)}
+          >
+            <Typography variant="body2" color="text.secondary">
+              {t('core:gift.accept.how', { name, giver, ...cap })}
+            </Typography>
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: 1,
+                border: 1,
+                borderColor: 'divider',
+              }}
+            >
+              <Facts>
+                <dt>{t('core:market.price', cap)}</dt>
+                <dd>{qort(price)}</dd>
+                <dt>{t('core:market.fee', cap)}</dt>
+                <dd>{qort(fee)}</dd>
+                <dt>{t('core:market.total', cap)}</dt>
+                <dd>{qort(total)}</dd>
+                <dt>{t('core:market.balance', cap)}</dt>
+                <dd>{qort(typeof balance === 'number' ? balance : null)}</dd>
+              </Facts>
+            </Box>
+            {offerOpen && phase.kind !== 'bought' ? (
+              <Alert severity="warning">
+                {t('core:gift.accept.open_sale', {
+                  name,
+                  price: formatQort(price),
+                  ...cap,
+                })}
+              </Alert>
+            ) : null}
+            {state}
+            {showButton ? (
+              <Button
+                variant="contained"
+                size="large"
+                disabled={running || !canAct}
+                onClick={() =>
+                  void (phase.kind === 'buy_failed' ? buy() : accept())
+                }
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                {view.status === 'listed' || phase.kind === 'buy_failed'
+                  ? t('core:actions.confirm_buy', {
+                      price: formatQort(price),
+                      ...cap,
+                    })
+                  : t('core:gift.accept.submit', {
+                      price: formatQort(price),
+                      ...cap,
+                    })}
+              </Button>
+            ) : null}
+          </DialogSection>
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button variant="contained" onClick={close} disabled={locked}>
+          {running
+            ? t('core:gift.accept.stop', cap)
+            : t('core:actions.close', cap)}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

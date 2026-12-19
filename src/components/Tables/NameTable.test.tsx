@@ -70,6 +70,7 @@ interface Options {
   onRetry?: () => void;
   forSale?: Array<{ name: string; salePrice: number }>;
   pending?: PendingTxsState;
+  giftOffers?: Record<string, string>;
 }
 
 function renderTable(options: Options = {}) {
@@ -91,6 +92,7 @@ function renderTable(options: Options = {}) {
             signedIn={options.signedIn ?? true}
             onRetry={options.onRetry ?? (() => {})}
             registerAction={<button type="button">Register a name</button>}
+            giftOffers={options.giftOffers}
           />
         </PendingTxsProvider>
       </FetchNamesProvider>
@@ -363,5 +365,63 @@ describe('NameTable on a phone', () => {
     expect(
       within(menu).getByRole('menuitem', { name: 'Cancel sell' })
     ).not.toHaveAttribute('aria-disabled');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Give' })
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Giving a name', () => {
+  const give = (name: string) =>
+    within(row(name)).getByRole('button', { name: 'Give' });
+
+  it('offers a secondary name, not the primary, one for sale or one already offered', () => {
+    renderTable({
+      names: owned('alice', 'spare', 'sold', 'extra'),
+      primaryName: 'alice',
+      forSale: [{ name: 'sold', salePrice: 5 }],
+      giftOffers: { extra: 'Friend' },
+    });
+    expect(give('spare')).toBeEnabled();
+    expect(give('alice')).toBeDisabled();
+    expect(give('sold')).toBeDisabled();
+    expect(give('extra')).toBeDisabled();
+    expect(
+      within(row('extra')).getByText('Offered to Friend')
+    ).toBeInTheDocument();
+  });
+
+  it('needs a primary name to publish the offer under', () => {
+    renderTable({ names: owned('spare') });
+    expect(give('spare')).toBeDisabled();
+  });
+
+  it('waits while a transaction for the name is pending', () => {
+    renderTable({
+      names: owned('alice', 'spare'),
+      primaryName: 'alice',
+      pending: {
+        SELL_NAME: {
+          sig: {
+            type: 'SELL_NAME',
+            name: 'spare',
+            signature: 'sig',
+            timestamp: 1,
+            status: 'PENDING',
+            callback: () => {},
+          },
+        },
+      } as unknown as PendingTxsState,
+    });
+    expect(give('spare')).toBeDisabled();
+  });
+
+  it('opens the give dialog for the name', async () => {
+    mockFetchRoute('/transactions/unitfee', '1000000');
+    renderTable({ names: owned('alice', 'spare'), primaryName: 'alice' });
+    await userEvent.click(give('spare'));
+    expect(
+      screen.getByRole('dialog', { name: 'Give spare' })
+    ).toBeInTheDocument();
   });
 });

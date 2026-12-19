@@ -36,6 +36,7 @@ import { PendingTxsList } from '../components/PendingTxsList';
 import { useMarket } from '../hooks/useMarket';
 import { useNameData } from '../hooks/useNameData';
 import { useNameSale } from '../hooks/useNameSale';
+import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
 import { useNow } from '../hooks/useNow';
 import {
   forSaleAtom,
@@ -137,13 +138,7 @@ export const Market = () => {
   );
 
   // Core refuses BUY_NAME while the buyer's primary name is for sale.
-  const isPrimaryNameForSale = useMemo(() => {
-    if (!primaryName) return false;
-    const sellingPrimary = Object.values(pendingTxs?.['SELL_NAME'] ?? {}).some(
-      (tx) => tx?.name === primaryName
-    );
-    return sellingPrimary || forSaleNames.has(primaryName);
-  }, [pendingTxs, primaryName, forSaleNames]);
+  const isPrimaryNameForSale = usePrimaryForSale();
 
   const buying = useMemo(
     () =>

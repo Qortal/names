@@ -206,7 +206,7 @@
     "theme_black": "negro total, acentos azules, bordes grises",
     "theme_white_name": "blanco",
     "theme_white": "superficies blancas y texto negro",
-    "about_blurb": "registra, renombra, vende y compra nombres en Qortal, y pon sus avatares"
+    "about_blurb": "registra, renombra, vende, compra y regala nombres en Qortal, y pon sus avatares"
   },
   "names": {
     "primary": "principal",
@@ -262,5 +262,99 @@
     "link_copied": "Hub no pudo abrir el enlace aquí, así que se copió: pégalo en la barra de direcciones de Hub.",
     "link_failed": "no se pudo abrir ni copiar el enlace",
     "view_sale": "verlo en Nombres en venta"
+  },
+  "gift": {
+    "title": "nombres regalados",
+    "give_short": "regalar",
+    "accept_short": "aceptar",
+    "offered_to": "ofrecido a {{recipient}}",
+    "from": "de",
+    "to": "para",
+    "in_title": "te ofrecen",
+    "out_title": "ofrecidos por ti",
+    "pay_back": "devolver {{price}} QORT",
+    "paying": "devolviendo el precio…",
+    "paid": "pago enviado",
+    "pay_failed": "no se pudo enviar el pago",
+    "in": {
+      "open": "{{price}} QORT · hasta {{until}}",
+      "listed": "a la venta para ti por {{price}} QORT: cómpralo ya",
+      "given": "ya es tuyo",
+      "expired": "la oferta caducó",
+      "taken": "ahora lo tiene otra persona",
+      "elsewhere": "a la venta por otro precio, así que la oferta no puede completarse",
+      "unknown": "no se pudo comprobar"
+    },
+    "out": {
+      "open": "esperando que lo acepte · {{price}} QORT · hasta {{until}}",
+      "listed": "a la venta por {{price}} QORT para que lo compre",
+      "given": "ya es suyo",
+      "given_unpaid": "ya es suyo: te pagó {{price}} QORT",
+      "given_paid": "ya es suyo: le devolviste los {{price}} QORT",
+      "expired": "no se aceptó a tiempo",
+      "taken": "ahora lo tiene otra persona",
+      "elsewhere": "a la venta por otro precio, así que la oferta no puede completarse",
+      "unknown": "no se pudo comprobar"
+    },
+    "give": {
+      "title": "regalar {{name}}",
+      "intro": "así {{name}} pasa a la cuenta que elijas. Qortal no tiene una transacción de regalo, así que hacen falta una venta y una compra: firmas una venta de {{name}} al precio que fijes y la otra persona lo compra a ese precio. Cuando su compra entre, Names te ofrece devolverle el precio.",
+      "to": "regalar a",
+      "to_hint": "un nombre o una dirección de Qortal",
+      "looking": "buscando…",
+      "unknown": "ninguna cuenta tiene ese nombre o dirección",
+      "lookup_error": "tu nodo no pudo buscarlo. Inténtalo de nuevo",
+      "self": "esa es tu propia cuenta",
+      "no_key": "esta cuenta aún no ha hecho ninguna transacción, así que no se puede cifrar nada para ella. Podrá recibir el nombre cuando haya enviado una",
+      "price": "precio",
+      "price_hint": "la otra persona necesita esta cantidad, más una pequeña comisión, para aceptar",
+      "price_invalid": "un precio mayor que 0 y de hasta {{max}} QORT, con 8 decimales como máximo",
+      "open_sale": "mientras la otra persona acepta, {{name}} está a la venta libre a este precio durante un minuto aproximadamente. Quien lo compre primero se lo queda, y tú recibes el precio",
+      "step_pay": "recibes el precio de {{recipient}} cuando acepta, y Names te ofrece devolvérselo",
+      "step_until": "la oferta vale 24 horas y no se puede retirar antes",
+      "step_hub": "Qortal te preguntará dos veces: para firmar la venta y para publicarla, cifrada para los dos, con {{primary}}",
+      "fees": "comisiones: {{publish}} QORT por publicarla ahora y {{sale}} QORT por la venta cuando acepte",
+      "short": "necesitas {{fees}} QORT para las comisiones",
+      "submit": "firmar y enviar",
+      "signing": "esperando a Qortal…",
+      "sent": "ofrecido a {{recipient}} hasta {{until}}. Puede aceptarlo en Names o en Q-Assets",
+      "sign_failed": "no se firmó ni se envió nada{{reason}}",
+      "publish_failed": "la venta firmada no se publicó, así que no se envió nada{{reason}}"
+    },
+    "accept": {
+      "offered_by": "ofrecido por {{giver}} · hasta {{until}}",
+      "how_title": "cómo lo recibes",
+      "how": "el dueño, {{giver}}, firmó una venta de {{name}} a este precio. Tú lo pones a la venta y lo compras; después {{giver}} puede devolverte el precio",
+      "open_sale": "durante un minuto aproximadamente mientras aceptas, {{name}} está a la venta libre por {{price}} QORT: otra persona podría comprarlo antes. Mantén Names abierto hasta que sea tuyo; Qortal te pedirá aprobar la compra en cuanto la venta esté en un bloque",
+      "submit": "aceptar por {{price}} QORT",
+      "stop": "dejar de esperar",
+      "bought": "compra enviada. {{name}} será tuyo cuando entre en un bloque, y entonces {{giver}} podrá devolverte el precio",
+      "buy_failed": "el nombre está a la venta por {{price}} QORT: compra {{name}} antes que otra persona",
+      "steps": {
+        "checking": "comprobando la oferta…",
+        "listing": "poniéndolo a la venta para ti…",
+        "waiting": "esperando a que la venta entre en un bloque…",
+        "buying": "aprueba la compra en Qortal…"
+      },
+      "errors": {
+        "node": "tu nodo no pudo comprobarlo. Inténtalo de nuevo",
+        "changed_hands": "el nombre ya no es de {{giver}}",
+        "other_price": "el nombre está a la venta por otro precio",
+        "expired": "la oferta caducó: {{giver}} tiene que hacerla de nuevo",
+        "not_owner": "la venta firmada no es del dueño del nombre",
+        "short": "no tienes suficiente QORT para el precio y la comisión",
+        "giver_fee": "el dueño no tiene ahora los QORT para la comisión de la venta. Inténtalo más tarde",
+        "refused": "tu nodo rechazó la venta firmada",
+        "bought_first": "otra persona compró {{name}} primero",
+        "slow": "la venta tarda más de lo normal en entrar en un bloque. Cuando {{name}} aparezca a la venta para ti, cómpralo aquí"
+      },
+      "status": {
+        "given": "el nombre ya es tuyo",
+        "expired": "la oferta caducó el {{until}}: {{giver}} tiene que hacerla de nuevo",
+        "taken": "ahora {{name}} es de otra persona",
+        "elsewhere": "el dueño tiene {{name}} a la venta por otro precio, así que esta oferta no puede completarse",
+        "unknown": "tu nodo no pudo leer {{name}}. Inténtalo más tarde"
+      }
+    }
   }
 }
