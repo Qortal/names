@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSellerName } from '../../hooks/useSellerName';
 import { formatQort, shortAddress } from '../../utils/format';
 import { NameAvatar } from '../names/NameAvatar';
+import { strikeNames } from '../../utils/strikeNames';
 
 /** "by Alice", with Alice's avatar; the address while the name loads. */
 export function SellerLine({ owner }: { owner: string }) {
@@ -34,7 +35,10 @@ export function SellerLine({ owner }: { owner: string }) {
           whiteSpace: 'nowrap',
         }}
       >
-        {t('core:market.by', { seller, postProcess: 'capitalizeFirstChar' })}
+        {strikeNames(
+          t('core:market.by', { seller, postProcess: 'capitalizeFirstChar' }),
+          [seller]
+        )}
       </Box>
     </Typography>
   );

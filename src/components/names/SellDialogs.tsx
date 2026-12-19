@@ -30,6 +30,7 @@ import {
 import { MAX_AUCTION_DAYS, MAX_BID } from '../../utils/auctionRules';
 import { formatQort } from '../../utils/format';
 import { AuctionFields } from './AuctionFields';
+import { strikeNames } from '../../utils/strikeNames';
 
 interface PrimarySellWarningProps {
   modalFunctions: ModalFunctions<{ name: string }>;
@@ -59,9 +60,12 @@ export const PrimarySellWarning = ({
         </DialogContentText>
         <Spacer height="20px" />
         <DialogContentText id="alert-dialog-description2">
-          {t('core:warnings.primary_name_sell', {
-            name: modalFunctions?.data?.name,
-          })}
+          {strikeNames(
+            t('core:warnings.primary_name_sell', {
+              name: modalFunctions?.data?.name,
+            }),
+            [modalFunctions?.data?.name]
+          )}
         </DialogContentText>
       </DialogContent>
       <DialogActions>

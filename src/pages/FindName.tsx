@@ -23,6 +23,7 @@ import { NameAvatar } from '../components/names/NameAvatar';
 import { NamePreview } from '../components/names/NamePreview';
 import { usePagedNames } from '../hooks/usePagedNames';
 import { formatDate, formatQort, shortAddress } from '../utils/format';
+import { NameText } from '../components/names/NameText';
 
 export const FindName = () => {
   const { t } = useTranslation(['core']);
@@ -79,7 +80,7 @@ export const FindName = () => {
                   },
                 }}
               >
-                {info.name}
+                <NameText name={info.name} />
               </ButtonBase>
             </RowTitle>
             {mine ? (

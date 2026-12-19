@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { Names } from '../../state/global/names';
 import { NameAvatar } from '../names/NameAvatar';
+import { NameText } from '../names/NameText';
 
 interface SellPickerProps {
   /** Every name the account owns. */
@@ -86,7 +87,7 @@ export function SellPicker({
                       <NameAvatar name={name} size={32} viewable={false} />
                     </ListItemAvatar>
                     <ListItemText
-                      primary={name}
+                      primary={<NameText name={name} />}
                       secondary={why}
                       slotProps={{
                         primary: { sx: { overflowWrap: 'anywhere' } },

@@ -42,6 +42,9 @@ import { AddressQrDialog } from './names/AddressQrDialog';
 import { AvatarDialog } from './names/AvatarDialog';
 import { NameAvatar } from './names/NameAvatar';
 import { ScrambleText } from './names/ScrambleText';
+import { NameText } from './names/NameText';
+import { useSpokenName } from '../hooks/useSpokenName';
+import { strikeNames } from '../utils/strikeNames';
 
 /** How far the avatar leans towards the pointer, in degrees. */
 const TILT_DEG = 18;
@@ -232,11 +235,14 @@ function Stat({
   label,
   value,
   names,
+  listed = [],
   wide = false,
 }: {
   label: string;
   value: ReactNode;
   names?: string;
+  /** The names in `names`, each struck if it hides characters. */
+  listed?: string[];
   /** A row of its own on a phone (the balance's eight decimals need it). */
   wide?: boolean;
 }) {
@@ -273,7 +279,7 @@ function Stat({
           title={names}
           sx={{ m: 0 }}
         >
-          {names}
+          {strikeNames(names, listed)}
         </Typography>
       ) : null}
     </Tile>
@@ -353,6 +359,7 @@ export function AccountOverview() {
   const pendingTxs = useAtomValue(pendingTxsAtom);
   const hasAvatar = useAvatarStatus(primaryName || undefined);
   const avatarModal = useModal<{ name: string; hasAvatar: boolean }>();
+  const spoken = useSpokenName();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [showQr, setShowQr] = useState(false);
@@ -408,10 +415,10 @@ export function AccountOverview() {
         <Box sx={{ justifySelf: 'center' }}>
           {primaryName ? (
             <ButtonBase
-              aria-label={t('core:avatar.change_for', {
-                name: primaryName,
-                ...cap,
-              })}
+              aria-label={spoken(
+                t('core:avatar.change_for', { name: primaryName, ...cap }),
+                [primaryName]
+              )}
               aria-haspopup="dialog"
               disabled={!canChangeAvatar}
               onClick={changeAvatar}
@@ -521,12 +528,16 @@ export function AccountOverview() {
                   >
                     {revealed ? (
                       <ScrambleText key={address} text={address} />
+                    ) : primaryName ? (
+                      <NameText name={primaryName} />
                     ) : (
-                      primaryName || address
+                      address
                     )}
                   </Box>
                   <Box component="span" sx={srOnly}>
-                    {primaryName ? `${primaryName}, ${address}` : address}
+                    {primaryName
+                      ? `${spoken(primaryName)}, ${address}`
+                      : address}
                   </Box>
                 </ButtonBase>
                 <Tooltip title={t('core:overview.show_qr', cap)}>
@@ -626,11 +637,13 @@ export function AccountOverview() {
           label={t('core:names.for_sale', cap)}
           value={loaded ? ownedForSale.length : '…'}
           names={nameList(ownedForSale, more)}
+          listed={ownedForSale}
         />
         <Stat
           label={t('core:names.pending', cap)}
           value={pending.length}
           names={nameList(pendingNames, more)}
+          listed={pendingNames}
         />
       </Box>
       {avatarModal.isShow ? (

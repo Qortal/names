@@ -33,6 +33,8 @@ import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { NameAvatar } from '../names/NameAvatar';
 import { AuctionEnd } from './AuctionEnd';
 import { Amount } from './parts';
+import { strikeNames } from '../../utils/strikeNames';
+import { NameText } from '../names/NameText';
 
 const EPSILON = 1e-9;
 
@@ -267,11 +269,14 @@ export function AuctionBox({
   } else if (winner) {
     outcome = (
       <Alert severity="info">
-        {t('core:market.won_by', {
-          name: winner.bidder,
-          price: formatQort(winner.amount),
-          ...cap,
-        })}
+        {strikeNames(
+          t('core:market.won_by', {
+            name: winner.bidder,
+            price: formatQort(winner.amount),
+            ...cap,
+          }),
+          [winner.bidder]
+        )}
       </Alert>
     );
   }
@@ -339,7 +344,7 @@ export function AuctionBox({
                       component="span"
                       sx={{ overflowWrap: 'anywhere', textAlign: 'left' }}
                     >
-                      {high.bidder}
+                      <NameText name={high.bidder} />
                     </Box>
                   </Box>
                 )}
@@ -429,7 +434,10 @@ export function AuctionBox({
       {phase === 'live' && !mine ? (
         <Typography variant="body2" color="text.secondary">
           {primaryName
-            ? t('core:auction.bid_note', { name: primaryName, ...cap })
+            ? strikeNames(
+                t('core:auction.bid_note', { name: primaryName, ...cap }),
+                [primaryName]
+              )
             : address
               ? t('core:auction.need_name', cap)
               : t('core:auction.sign_in', cap)}

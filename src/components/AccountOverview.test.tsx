@@ -261,4 +261,13 @@ describe('Account overview', () => {
       expect(screen.queryByRole('button', { name: /avatar/ })).toBeNull();
     });
   });
+
+  it('strikes a primary name that hides characters', () => {
+    const fake = `alice${String.fromCodePoint(0x2800)}`;
+    renderOverview(fake);
+    const pill = screen.getByRole('button', {
+      name: `${fake}, name has hidden characters, ${ADDRESS}`,
+    });
+    expect(pill.querySelector('[data-hidden-characters]')).not.toBeNull();
+  });
 });

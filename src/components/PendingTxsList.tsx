@@ -8,6 +8,7 @@ import {
   allSortedPendingTxsAtom,
   NameTransactions,
 } from '../state/global/names';
+import { strikeNames } from '../utils/strikeNames';
 
 const Card = styled('section')(({ theme }) => ({
   // The list below takes the remaining height; this card keeps its own.
@@ -56,7 +57,12 @@ export const PendingTxsList = () => {
         <Line key={tx.signature}>
           <CircularProgress size={16} aria-hidden />
           <NameAvatar name={tx.name} size={24} />
-          <Typography variant="body2">{describePendingTx(tx, t)}</Typography>
+          <Typography variant="body2">
+            {strikeNames(describePendingTx(tx, t), [
+              tx.name,
+              tx.type === 'UPDATE_NAME' ? tx.newName : undefined,
+            ])}
+          </Typography>
         </Line>
       ))}
       <Typography variant="body2" color="text.secondary">

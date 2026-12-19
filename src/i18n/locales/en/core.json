@@ -351,7 +351,9 @@
     "more_actions": "more actions",
     "sign_in": "sign in to Qortal to see your names",
     "in_auction": "in an auction",
-    "auction_ended": "auction ended"
+    "auction_ended": "auction ended",
+    "hidden_characters": "this name has hidden characters and may imitate another name",
+    "hidden_characters_note": "name has hidden characters"
   },
   "costs": {
     "fee": "transaction fee",

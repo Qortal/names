@@ -155,6 +155,14 @@ describe('NameTable states', () => {
     renderTable({ names: [], totalNames: 3, filter: 'zzz' });
     expect(screen.getByText('No names match “zzz”')).toBeInTheDocument();
   });
+
+  it('strikes an owned name that hides characters', () => {
+    const fake = `alice${String.fromCodePoint(0x2800)}`;
+    renderTable({ names: owned(fake, 'bob') });
+    const struck = document.querySelectorAll('[data-hidden-characters]');
+    expect(struck).toHaveLength(1);
+    expect(struck[0]).toHaveTextContent(`${fake}, name has hidden characters`);
+  });
 });
 
 describe('NameTable guards', () => {

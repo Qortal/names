@@ -17,6 +17,7 @@ import { formatDate, formatQort, shortAddress } from '../../utils/format';
 import { CopyAddressButton } from './CopyAddressButton';
 import { NameAvatar } from './NameAvatar';
 import { PublishedSummary } from './PublishedSummary';
+import { NameText } from './NameText';
 
 const Details = styled('dl')(({ theme }) => ({
   margin: 0,
@@ -62,7 +63,7 @@ export function NamePreview({ info, onClose }: NamePreviewProps) {
             component="h2"
             sx={{ fontWeight: 700, fontSize: 20, overflowWrap: 'anywhere' }}
           >
-            {info.name}
+            <NameText name={info.name} />
           </Typography>
           <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
             {mine ? (

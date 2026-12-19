@@ -351,7 +351,9 @@
     "more_actions": "más acciones",
     "sign_in": "inicia sesión en Qortal para ver tus nombres",
     "in_auction": "en una subasta",
-    "auction_ended": "subasta terminada"
+    "auction_ended": "subasta terminada",
+    "hidden_characters": "este nombre tiene caracteres ocultos y puede imitar a otro nombre",
+    "hidden_characters_note": "el nombre tiene caracteres ocultos"
   },
   "costs": {
     "fee": "comisión de transacción",

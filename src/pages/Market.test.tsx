@@ -199,6 +199,30 @@ describe('Names for sale', () => {
       await screen.findByRole('dialog', { name: 'pricey' })
     ).toBeInTheDocument();
   });
+
+  it('strikes a name and a seller that hide characters', async () => {
+    const blank = String.fromCodePoint(0x2800);
+    const fake = `cheap${blank}`;
+    mockFetchRoute('/names/primary', (url) =>
+      url.pathname.endsWith(SELLER) ? { name: `Shopkeeper${blank}` } : {}
+    );
+    renderMarket({ listings: [{ name: fake, owner: SELLER, salePrice: 3 }] });
+    const card = screen.getByRole('article', {
+      name: `${fake}, name has hidden characters`,
+    });
+    // The name, then the seller once it is looked up.
+    await waitFor(() =>
+      expect(card.querySelectorAll('[data-hidden-characters]')).toHaveLength(2)
+    );
+    expect(within(card).getByRole('heading')).toHaveTextContent(
+      `${fake}, name has hidden characters`
+    );
+    expect(
+      within(card).getByRole('button', {
+        name: `Buy: ${fake}, name has hidden characters`,
+      })
+    ).toBeInTheDocument();
+  });
 });
 
 describe('Buying', () => {

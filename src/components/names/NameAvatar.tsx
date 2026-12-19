@@ -7,6 +7,7 @@ import { useAvatarStatus } from '../../hooks/useNamesApi';
 import { avatarVersionsAtom } from '../../state/global/names';
 import { avatarUrl, nameInitial } from '../../utils/avatar';
 import { AvatarViewer } from './AvatarViewer';
+import { useSpokenName } from '../../hooks/useSpokenName';
 
 interface NameAvatarProps {
   name: string;
@@ -38,6 +39,7 @@ export function NameAvatar({
   const hasAvatar = useAvatarStatus(name);
   const version = useAtomValue(avatarVersionsAtom)[name] ?? 0;
   const [viewing, setViewing] = useState(false);
+  const spoken = useSpokenName();
   const avatar = (
     <Avatar
       aria-hidden
@@ -56,10 +58,10 @@ export function NameAvatar({
   return (
     <>
       <ButtonBase
-        aria-label={t('core:avatar.view', {
-          name,
-          postProcess: 'capitalizeFirstChar',
-        })}
+        aria-label={spoken(
+          t('core:avatar.view', { name, postProcess: 'capitalizeFirstChar' }),
+          [name]
+        )}
         aria-haspopup="dialog"
         onClick={(event) => {
           // It may sit in something clickable of its own, such as a card.
