@@ -8,6 +8,7 @@
   },
   "search": {
     "my_names": "search your names",
+    "short": "search",
     "market": "search names for sale",
     "all": "search all names"
   },
@@ -353,7 +354,18 @@
     "in_auction": "in an auction",
     "auction_ended": "auction ended",
     "hidden_characters": "this name has hidden characters and may imitate another name",
-    "hidden_characters_note": "name has hidden characters"
+    "hidden_characters_note": "name has hidden characters",
+    "sort_by": "sort by",
+    "sort": {
+      "oldest": "registered: oldest first",
+      "newest": "registered: newest first",
+      "name": "name: A to Z",
+      "name_desc": "name: Z to A",
+      "avatar": "with avatar first",
+      "no_avatar": "without avatar first",
+      "shortest": "shortest first",
+      "for_sale": "for sale first"
+    }
   },
   "costs": {
     "fee": "transaction fee",

@@ -8,6 +8,7 @@
   },
   "search": {
     "my_names": "rechercher dans vos noms",
+    "short": "rechercher",
     "market": "rechercher des noms à vendre",
     "all": "rechercher parmi tous les noms"
   },
@@ -353,7 +354,18 @@
     "in_auction": "aux enchères",
     "auction_ended": "enchères terminées",
     "hidden_characters": "ce nom contient des caractères cachés et peut imiter un autre nom",
-    "hidden_characters_note": "le nom contient des caractères cachés"
+    "hidden_characters_note": "le nom contient des caractères cachés",
+    "sort_by": "trier par",
+    "sort": {
+      "oldest": "enregistrement : plus anciens d’abord",
+      "newest": "enregistrement : plus récents d’abord",
+      "name": "nom : A à Z",
+      "name_desc": "nom : Z à A",
+      "avatar": "avec avatar d’abord",
+      "no_avatar": "sans avatar d’abord",
+      "shortest": "plus courts d’abord",
+      "for_sale": "en vente d’abord"
+    }
   },
   "costs": {
     "fee": "frais de transaction",

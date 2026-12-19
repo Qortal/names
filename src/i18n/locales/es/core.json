@@ -8,6 +8,7 @@
   },
   "search": {
     "my_names": "buscar en tus nombres",
+    "short": "buscar",
     "market": "buscar nombres en venta",
     "all": "buscar en todos los nombres"
   },
@@ -353,7 +354,18 @@
     "in_auction": "en una subasta",
     "auction_ended": "subasta terminada",
     "hidden_characters": "este nombre tiene caracteres ocultos y puede imitar a otro nombre",
-    "hidden_characters_note": "el nombre tiene caracteres ocultos"
+    "hidden_characters_note": "el nombre tiene caracteres ocultos",
+    "sort_by": "ordenar por",
+    "sort": {
+      "oldest": "registro: más antiguos primero",
+      "newest": "registro: más recientes primero",
+      "name": "nombre: A a Z",
+      "name_desc": "nombre: Z a A",
+      "avatar": "con avatar primero",
+      "no_avatar": "sin avatar primero",
+      "shortest": "más cortos primero",
+      "for_sale": "en venta primero"
+    }
   },
   "costs": {
     "fee": "comisión de transacción",

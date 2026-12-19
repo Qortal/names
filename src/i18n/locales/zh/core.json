@@ -8,6 +8,7 @@
   },
   "search": {
     "my_names": "搜索你的名称",
+    "short": "搜索",
     "market": "搜索出售中的名称",
     "all": "搜索所有名称"
   },
@@ -353,7 +354,18 @@
     "in_auction": "拍卖中",
     "auction_ended": "拍卖已结束",
     "hidden_characters": "此名称包含隐藏字符，可能在冒充另一个名称",
-    "hidden_characters_note": "名称包含隐藏字符"
+    "hidden_characters_note": "名称包含隐藏字符",
+    "sort_by": "排序方式",
+    "sort": {
+      "oldest": "注册时间：最早优先",
+      "newest": "注册时间：最新优先",
+      "name": "名称：A 到 Z",
+      "name_desc": "名称：Z 到 A",
+      "avatar": "有头像优先",
+      "no_avatar": "无头像优先",
+      "shortest": "最短优先",
+      "for_sale": "出售中优先"
+    }
   },
   "costs": {
     "fee": "交易手续费",
