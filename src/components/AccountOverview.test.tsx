@@ -280,6 +280,20 @@ describe('Account overview', () => {
     expect(
       within(card).getByRole('link', { name: 'Settings' })
     ).toBeInTheDocument();
+    // The title and the figures fold away, out of reach until it opens.
+    expect(
+      within(card).getByText('Account overview').closest('[inert]')
+    ).not.toBeNull();
+    expect(within(card).getByText('Names').closest('[inert]')).not.toBeNull();
+  });
+
+  it('keeps the title and the figures within reach while open', () => {
+    renderOverview('alice');
+    const card = screen.getByRole('region', { name: 'Account overview' });
+    expect(
+      within(card).getByText('Account overview').closest('[inert]')
+    ).toBeNull();
+    expect(within(card).getByText('Names').closest('[inert]')).toBeNull();
   });
 
   it('strikes a primary name that hides characters', () => {
