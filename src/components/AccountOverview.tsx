@@ -235,7 +235,7 @@ const iconButtonSx = (theme: Theme) => ({
   },
 });
 
-/** The raised square buttons beside the pill: name history and Settings. */
+/** The raised square buttons beside the pill: Settings and the name history. */
 const squareButtonSx = (theme: Theme) => ({
   flexShrink: 0,
   position: 'relative' as const,
@@ -385,7 +385,7 @@ function AvatarFrame({
  * The account at a glance, in the look of Hub's own account card: the
  * primary name's avatar, the name in a pill that turns into the address
  * while hovered or focused (it copies the address), the address as a QR
- * code, a way to the name history and to Settings, and what the account
+ * code, Settings and a way to the name history, and what the account
  * holds.
  */
 export function AccountOverview({
@@ -681,6 +681,16 @@ export function AccountOverview({
                   </Typography>
                 ) : null}
               </Fold>
+              <Tooltip title={t('core:header.settings', cap)}>
+                <ButtonBase
+                  component={RouterLink}
+                  to="/settings"
+                  aria-label={t('core:header.settings', cap)}
+                  sx={squareButtonSx}
+                >
+                  <SettingsRoundedIcon sx={{ fontSize: '1.1rem' }} />
+                </ButtonBase>
+              </Tooltip>
               <Fold
                 axis="x"
                 open={history && !compact}
@@ -700,16 +710,6 @@ export function AccountOverview({
                   </Tooltip>
                 ) : null}
               </Fold>
-              <Tooltip title={t('core:header.settings', cap)}>
-                <ButtonBase
-                  component={RouterLink}
-                  to="/settings"
-                  aria-label={t('core:header.settings', cap)}
-                  sx={squareButtonSx}
-                >
-                  <SettingsRoundedIcon sx={{ fontSize: '1.1rem' }} />
-                </ButtonBase>
-              </Tooltip>
             </Box>
             <Fold open={!compact}>
               <Typography

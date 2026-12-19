@@ -223,6 +223,12 @@ describe('Account overview', () => {
     const link = screen.getByRole('link', { name: 'Name history' });
     expect(link).toHaveAttribute('href', '/history');
     expect(link.closest('[inert]')).toBeNull();
+    // After Settings, which keeps its place whether or not there is a history.
+    expect(
+      screen
+        .getByRole('link', { name: 'Settings' })
+        .compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it('has no way to a history the account has none of', () => {
