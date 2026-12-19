@@ -110,6 +110,7 @@
     "preview": "预览效果",
     "view": "查看 {{name}} 的头像",
     "of": "{{name}} 的头像",
+    "change_for": "更换 {{name}} 的头像",
     "loading": "正在加载图片",
     "load_failed": "无法加载图片"
   },

@@ -110,6 +110,7 @@
     "preview": "anteprima",
     "view": "vedi l'avatar di {{name}}",
     "of": "avatar di {{name}}",
+    "change_for": "cambia l'avatar di {{name}}",
     "loading": "caricamento dell'immagine",
     "load_failed": "non è stato possibile caricare l'immagine"
   },

@@ -110,6 +110,7 @@
     "preview": "así se verá",
     "view": "ver el avatar de {{name}}",
     "of": "avatar de {{name}}",
+    "change_for": "cambiar el avatar de {{name}}",
     "loading": "cargando la imagen",
     "load_failed": "no se pudo cargar la imagen"
   },

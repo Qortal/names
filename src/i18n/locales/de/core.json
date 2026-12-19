@@ -110,6 +110,7 @@
     "preview": "so wird er aussehen",
     "view": "Avatar von {{name}} ansehen",
     "of": "Avatar von {{name}}",
+    "change_for": "Avatar von {{name}} ändern",
     "loading": "das Bild wird geladen",
     "load_failed": "das Bild konnte nicht geladen werden"
   },

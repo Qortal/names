@@ -9,6 +9,7 @@ import {
 import { keyframes } from '@emotion/react';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import PersonIcon from '@mui/icons-material/Person';
+import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import { useAtomValue } from 'jotai';
@@ -22,18 +23,23 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { useModal } from '../hooks/useModal';
+import { useAvatarStatus } from '../hooks/useNamesApi';
 import { usePhoneLayout } from '../hooks/usePhoneLayout';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   allSortedPendingTxsAtom,
   forSaleAtom,
+  isNamePendingTx,
   namesAtom,
   namesStatusAtom,
+  pendingTxsAtom,
   primaryNameAtom,
 } from '../state/global/names';
 import { formatQort } from '../utils/format';
 import { copyText } from '../utils/openQortalLink';
 import { AddressQrDialog } from './names/AddressQrDialog';
+import { AvatarDialog } from './names/AvatarDialog';
 import { NameAvatar } from './names/NameAvatar';
 import { ScrambleText } from './names/ScrambleText';
 
@@ -274,6 +280,34 @@ function Stat({
   );
 }
 
+/** The mark on the avatar's corner that says a click changes it. */
+function CameraBadge() {
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      sx={(theme) => ({
+        position: 'absolute',
+        right: -6,
+        bottom: -6,
+        width: 26,
+        height: 26,
+        borderRadius: '50%',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.palette.primary.main,
+        color: theme.palette.primary.contrastText,
+        border: `2px solid ${panelFill(theme)}`,
+        boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+        pointerEvents: 'none',
+      })}
+    >
+      <PhotoCameraRoundedIcon sx={{ fontSize: 14 }} />
+    </Box>
+  );
+}
+
 /** The avatar in a rounded frame that leans towards the pointer, glowing while hovered. */
 function AvatarFrame({ children }: { children: ReactNode }) {
   const reduce = useReducedMotion();
@@ -316,6 +350,9 @@ export function AccountOverview() {
   const status = useAtomValue(namesStatusAtom);
   const forSale = useAtomValue(forSaleAtom);
   const pending = useAtomValue(allSortedPendingTxsAtom);
+  const pendingTxs = useAtomValue(pendingTxsAtom);
+  const hasAvatar = useAvatarStatus(primaryName || undefined);
+  const avatarModal = useModal<{ name: string; hasAvatar: boolean }>();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [showQr, setShowQr] = useState(false);
@@ -341,6 +378,19 @@ export function AccountOverview() {
   const copy = async () => {
     if (await copyText(address)) showSuccess(t('core:settings.copied', cap));
   };
+  // The avatar is the primary name's: it changes as the row's button does,
+  // once the check says whether there is one, and not while the name has a
+  // transaction pending.
+  const canChangeAvatar =
+    Boolean(primaryName) &&
+    hasAvatar !== undefined &&
+    !isNamePendingTx(primaryName, pendingTxs);
+  const changeAvatar = () => {
+    // Closing the dialog rejects; there is nothing to do then.
+    avatarModal
+      .show({ name: primaryName, hasAvatar: Boolean(hasAvatar) })
+      .catch(() => {});
+  };
 
   return (
     <Panel aria-labelledby="overview-title">
@@ -356,14 +406,35 @@ export function AccountOverview() {
         }}
       >
         <Box sx={{ justifySelf: 'center' }}>
-          <AvatarFrame>
-            {primaryName ? (
-              <NameAvatar
-                name={primaryName}
-                size={avatarSize}
-                sx={{ borderRadius: avatarSize > 60 ? '19px' : '14px' }}
-              />
-            ) : (
+          {primaryName ? (
+            <ButtonBase
+              aria-label={t('core:avatar.change_for', {
+                name: primaryName,
+                ...cap,
+              })}
+              aria-haspopup="dialog"
+              disabled={!canChangeAvatar}
+              onClick={changeAvatar}
+              sx={(theme) => ({
+                borderRadius: '22px',
+                '&.Mui-focusVisible': {
+                  outline: `2px solid ${theme.palette.primary.main}`,
+                  outlineOffset: 3,
+                },
+              })}
+            >
+              <AvatarFrame>
+                <NameAvatar
+                  name={primaryName}
+                  size={avatarSize}
+                  viewable={false}
+                  sx={{ borderRadius: avatarSize > 60 ? '19px' : '14px' }}
+                />
+                {canChangeAvatar ? <CameraBadge /> : null}
+              </AvatarFrame>
+            </ButtonBase>
+          ) : (
+            <AvatarFrame>
               <Avatar
                 aria-hidden
                 variant="rounded"
@@ -377,8 +448,8 @@ export function AccountOverview() {
               >
                 <PersonIcon sx={{ fontSize: avatarSize / 2 }} />
               </Avatar>
-            )}
-          </AvatarFrame>
+            </AvatarFrame>
+          )}
         </Box>
         <Box
           sx={{
@@ -562,6 +633,9 @@ export function AccountOverview() {
           names={nameList(pendingNames, more)}
         />
       </Box>
+      {avatarModal.isShow ? (
+        <AvatarDialog modalFunctionsAvatar={avatarModal} />
+      ) : null}
       {showQr ? (
         <AddressQrDialog
           address={address}

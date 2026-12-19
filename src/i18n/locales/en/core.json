@@ -110,6 +110,7 @@
     "preview": "how it will look",
     "view": "view {{name}}'s avatar",
     "of": "{{name}}'s avatar",
+    "change_for": "change {{name}}'s avatar",
     "loading": "loading the picture",
     "load_failed": "the picture couldn't be loaded"
   },
