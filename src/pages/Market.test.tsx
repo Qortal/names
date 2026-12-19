@@ -216,6 +216,11 @@ describe('Buying', () => {
     });
     expect(within(dialog).getByText('2.51 QORT')).toBeInTheDocument();
     expect(within(dialog).getByText('100 QORT')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "Qortal will ask you to confirm the payment. A purchase can't be undone."
+      )
+    ).toBeInTheDocument();
     await waitFor(() => expect(buy).toBeEnabled());
     expect(fetchCallsFor('/names/cheap')).toEqual(['/names/cheap']);
     await userEvent.click(buy);
