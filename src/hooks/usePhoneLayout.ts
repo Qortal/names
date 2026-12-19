@@ -11,3 +11,9 @@ export function useCompactRail(): boolean {
   const theme = useTheme();
   return useMediaQuery(theme.breakpoints.down('md'));
 }
+
+/** True from 1200 px: room for New name's label beside the account's name. */
+export function useWideLayout(): boolean {
+  const theme = useTheme();
+  return useMediaQuery(theme.breakpoints.up('lg'));
+}

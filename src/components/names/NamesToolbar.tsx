@@ -22,15 +22,14 @@ interface NamesToolbarProps {
   onSort: (sort: MyNamesSort) => void;
   /** Search and sort only help once there are names besides the primary one. */
   tools: boolean;
-  /** The New name button. */
-  action: ReactNode;
   /** Told when the search gains or loses the focus. */
   onSearchFocus?: (focused: boolean) => void;
 }
 
 /**
- * The row under the primary name: a search over the other names, their
- * order and New name. On a phone it stays one row, the order behind an icon.
+ * The row under the primary name: a search over the other names and their
+ * order, once there are names to search. On a phone it stays one row, the
+ * order behind an icon. New name is on the account card.
  */
 export function NamesToolbar({
   search,
@@ -38,7 +37,6 @@ export function NamesToolbar({
   sort,
   onSort,
   tools,
-  action,
   onSearchFocus,
 }: NamesToolbarProps) {
   const { t } = useTranslation(['core']);
@@ -48,8 +46,10 @@ export function NamesToolbar({
   const label = (value: MyNamesSort) => t(`core:names.sort.${value}`, cap);
   const sortBy = t('core:names.sort_by', cap);
 
+  if (!tools) return null;
+
   let order: ReactNode = null;
-  if (tools && phone) {
+  if (phone) {
     const current = `${sortBy}: ${label(sort)}`;
     order = (
       <>
@@ -98,7 +98,7 @@ export function NamesToolbar({
         </Menu>
       </>
     );
-  } else if (tools) {
+  } else {
     order = (
       <TextField
         select
@@ -135,17 +135,14 @@ export function NamesToolbar({
         onFocus={() => onSearchFocus?.(true)}
         onBlur={() => onSearchFocus?.(false)}
       >
-        {tools ? (
-          <PageSearch
-            label={t('core:search.my_names', cap)}
-            placeholder={phone ? t('core:search.short', cap) : undefined}
-            value={search}
-            onChange={onSearch}
-          />
-        ) : null}
+        <PageSearch
+          label={t('core:search.my_names', cap)}
+          placeholder={phone ? t('core:search.short', cap) : undefined}
+          value={search}
+          onChange={onSearch}
+        />
       </Box>
       {order}
-      <Box sx={{ flexShrink: 0, display: 'flex' }}>{action}</Box>
     </Box>
   );
 }

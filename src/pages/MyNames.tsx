@@ -144,7 +144,11 @@ export const MyNames = () => {
         {/* Signed out, there is no card, and no room is kept for one. */}
         {signedIn ? (
           <StickyCard ref={sticky.cardRef}>
-            <AccountOverview compact={fold.compact} history={hasHistory} />
+            <AccountOverview
+              compact={fold.compact}
+              history={hasHistory}
+              newName
+            />
           </StickyCard>
         ) : null}
         <PendingTxsList />
@@ -171,7 +175,6 @@ export const MyNames = () => {
               sort={sort}
               onSort={setSort}
               tools={otherNames > 1}
-              action={<RegisterName />}
               onSearchFocus={fold.hold}
             />
           }

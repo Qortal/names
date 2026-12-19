@@ -35,7 +35,8 @@ function renderOverview(
   primaryName = 'alice',
   pendingName = 'fay',
   compact = false,
-  history = false
+  history = false,
+  newName = false
 ) {
   const store = createStore();
   store.set(primaryNameAtom, primaryName);
@@ -70,16 +71,28 @@ function renderOverview(
     <Provider store={store}>
       <PendingTxsContext.Provider value={pendingContext}>
         <MemoryRouter>
-          <AccountOverview compact={compact} history={history} />
+          <AccountOverview
+            compact={compact}
+            history={history}
+            newName={newName}
+          />
         </MemoryRouter>
       </PendingTxsContext.Provider>
     </Provider>
   );
 }
 
-function setReducedMotion(reduce: boolean) {
+const follows = (first: Element, second: Element) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+  );
+
+function setMedia({ reduce = false, phone = false, wide = false } = {}) {
   window.matchMedia = ((query: string) => ({
-    matches: reduce && query.includes('prefers-reduced-motion'),
+    matches:
+      (reduce && query.includes('prefers-reduced-motion')) ||
+      (phone && query.includes('max-width:599')) ||
+      (wide && query.includes('min-width:1200')),
     media: query,
     onchange: null,
     addListener() {},
@@ -88,6 +101,10 @@ function setReducedMotion(reduce: boolean) {
     removeEventListener() {},
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
+}
+
+function setReducedMotion(reduce: boolean) {
+  setMedia({ reduce });
 }
 
 function mockClipboard() {
@@ -245,6 +262,100 @@ describe('Account overview', () => {
     expect(
       screen.getByRole('link', { name: 'Settings' }).closest('[inert]')
     ).toBeNull();
+  });
+
+  describe('New name', () => {
+    beforeEach(() => {
+      mockFetchRoute('/transactions/unitfee', '125000000');
+    });
+
+    it('comes after Settings and the history, and opens its dialog', async () => {
+      renderOverview('alice', 'fay', false, true, true);
+      const settings = screen.getByRole('link', { name: 'Settings' });
+      const history = screen.getByRole('link', { name: 'Name history' });
+      const newName = screen.getByRole('button', { name: 'New name' });
+      expect(follows(settings, history)).toBe(true);
+      expect(follows(history, newName)).toBe(true);
+      await userEvent.click(newName);
+      expect(
+        screen.getByRole('dialog', { name: 'Register name' })
+      ).toBeInTheDocument();
+    });
+
+    it('shows its label from 1200 px', () => {
+      setMedia({ wide: true });
+      renderOverview('alice', 'fay', false, false, true);
+      expect(
+        screen.getByRole('button', { name: 'New name' })
+      ).toHaveTextContent('New name');
+    });
+
+    it('is only an icon below that', () => {
+      renderOverview('alice', 'fay', false, false, true);
+      expect(screen.getByRole('button', { name: 'New name' }).textContent).toBe(
+        ''
+      );
+    });
+
+    it('stays on the slim card, where the history folds away', () => {
+      renderOverview('alice', 'fay', true, true, true);
+      expect(
+        screen.getByRole('button', { name: 'New name' }).closest('[inert]')
+      ).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Name history' })).toBeNull();
+    });
+
+    it('is off while the primary name is for sale, and says why', () => {
+      renderOverview('alice', 'alice', false, false, true);
+      expect(screen.getByRole('button', { name: 'New name' })).toBeDisabled();
+      expect(
+        screen.getByLabelText(
+          'Your primary name is for sale. Cancel the sale to register a new name.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('is not on a card that leaves it out', () => {
+      renderOverview();
+      expect(screen.queryByRole('button', { name: 'New name' })).toBeNull();
+    });
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      setMedia({ phone: true });
+      mockFetchRoute('/transactions/unitfee', '125000000');
+    });
+
+    it('puts Settings, the history and New name up on the title row', () => {
+      renderOverview('alice', 'fay', false, true, true);
+      const title = screen.getByRole('heading', { name: 'Account overview' });
+      const settings = screen.getByRole('link', { name: 'Settings' });
+      const history = screen.getByRole('link', { name: 'Name history' });
+      const newName = screen.getByRole('button', { name: 'New name' });
+      const pill = screen.getByRole('button', { name: `alice, ${ADDRESS}` });
+      expect(follows(title, settings)).toBe(true);
+      expect(follows(settings, history)).toBe(true);
+      expect(follows(history, newName)).toBe(true);
+      // The pill keeps its row to itself.
+      expect(follows(newName, pill)).toBe(true);
+      // The slim card's Settings waits, folded and out of reach.
+      expect(screen.getAllByRole('link', { name: 'Settings' })).toHaveLength(1);
+    });
+
+    it('keeps only Settings beside the name on the slim card', () => {
+      renderOverview('alice', 'fay', true, true, true);
+      const settings = screen.getByRole('link', { name: 'Settings' });
+      expect(settings.closest('[inert]')).toBeNull();
+      expect(
+        follows(
+          screen.getByRole('button', { name: `alice, ${ADDRESS}` }),
+          settings
+        )
+      ).toBe(true);
+      expect(screen.queryByRole('button', { name: 'New name' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Name history' })).toBeNull();
+    });
   });
 
   it('shows nothing without an account', () => {
