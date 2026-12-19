@@ -343,7 +343,8 @@
     "error": "impossibile caricare i tuoi nomi",
     "more_actions": "altre azioni",
     "sign_in": "accedi a Qortal per vedere i tuoi nomi",
-    "in_auction": "all'asta"
+    "in_auction": "all'asta",
+    "auction_ended": "asta terminata"
   },
   "costs": {
     "fee": "commissione di transazione",

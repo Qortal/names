@@ -343,7 +343,8 @@
     "error": "impossible de charger vos noms",
     "more_actions": "plus d’actions",
     "sign_in": "connectez-vous à Qortal pour voir vos noms",
-    "in_auction": "aux enchères"
+    "in_auction": "aux enchères",
+    "auction_ended": "enchères terminées"
   },
   "costs": {
     "fee": "frais de transaction",

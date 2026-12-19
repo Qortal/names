@@ -343,7 +343,8 @@
     "error": "deine Namen konnten nicht geladen werden",
     "more_actions": "weitere Aktionen",
     "sign_in": "melde dich bei Qortal an, um deine Namen zu sehen",
-    "in_auction": "in einer Auktion"
+    "in_auction": "in einer Auktion",
+    "auction_ended": "Auktion beendet"
   },
   "costs": {
     "fee": "Transaktionsgebühr",

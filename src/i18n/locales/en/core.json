@@ -343,7 +343,8 @@
     "error": "could not load your names",
     "more_actions": "more actions",
     "sign_in": "sign in to Qortal to see your names",
-    "in_auction": "in an auction"
+    "in_auction": "in an auction",
+    "auction_ended": "auction ended"
   },
   "costs": {
     "fee": "transaction fee",

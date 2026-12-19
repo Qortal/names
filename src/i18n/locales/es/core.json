@@ -343,7 +343,8 @@
     "error": "no se pudieron cargar tus nombres",
     "more_actions": "más acciones",
     "sign_in": "inicia sesión en Qortal para ver tus nombres",
-    "in_auction": "en una subasta"
+    "in_auction": "en una subasta",
+    "auction_ended": "subasta terminada"
   },
   "costs": {
     "fee": "comisión de transacción",

@@ -343,7 +343,8 @@
     "error": "无法加载您的名称",
     "more_actions": "更多操作",
     "sign_in": "登录 Qortal 以查看您的名称",
-    "in_auction": "拍卖中"
+    "in_auction": "拍卖中",
+    "auction_ended": "拍卖已结束"
   },
   "costs": {
     "fee": "交易手续费",
