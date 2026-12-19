@@ -48,7 +48,8 @@ export const MyNames = () => {
   const [value, setValue] = useState('');
   const [filterValue, setFilterValue] = useState('');
   const [sort, setSort] = useAtom(myNamesSortAtom);
-  // The account card folds to a slim row while the names scroll.
+  // The account card folds to a slim bar while the names scroll, and the
+  // primary name's row into it.
   const fold = useCompactOnScroll();
 
   useEffect(() => {
@@ -117,6 +118,7 @@ export const MyNames = () => {
           }
           sort={sort}
           scrollerRef={fold.scrollerRef}
+          compact={fold.compact}
           giftOffers={giftOffers}
           onGiftSent={() => void gifts.reload()}
         />

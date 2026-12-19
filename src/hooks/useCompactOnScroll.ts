@@ -4,10 +4,10 @@ import { useCallback, useRef, useState } from 'react';
 const FOLD_AFTER = 24;
 /**
  * The scroll room the list needs before the card folds: more than any
- * layout's card gives up by folding, so the list never ends up too short to
- * scroll back up and unfold it.
+ * layout's card and primary name give up by folding, so the list never ends
+ * up too short to scroll back up and unfold it.
  */
-const SPARE_ROOM = 280;
+const SPARE_ROOM = 400;
 /** How far a finger pulls down, at the top, to open the card again. */
 const PULL = 48;
 

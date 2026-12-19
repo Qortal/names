@@ -219,11 +219,16 @@ describe('My names', () => {
       top = value;
       fireEvent.scroll(rows);
     };
+    // The primary name's row folds into the slim bar with it.
+    const primaryRow = () => screen.getByText('Primary').closest('[inert]');
     expect(card).not.toHaveAttribute('data-compact');
+    expect(primaryRow()).toBeNull();
     scrollTo(200);
     expect(card).toHaveAttribute('data-compact');
+    expect(primaryRow()).not.toBeNull();
     scrollTo(0);
     expect(card).not.toHaveAttribute('data-compact');
+    expect(primaryRow()).toBeNull();
   });
 
   it('keeps only New name while there is nothing to search or sort', () => {
