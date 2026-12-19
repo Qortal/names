@@ -31,7 +31,11 @@ const pendingContext = {
   setHasAvatar: () => {},
 };
 
-function renderOverview(primaryName = 'alice', pendingName = 'fay') {
+function renderOverview(
+  primaryName = 'alice',
+  pendingName = 'fay',
+  compact = false
+) {
   const store = createStore();
   store.set(primaryNameAtom, primaryName);
   store.set(
@@ -65,7 +69,7 @@ function renderOverview(primaryName = 'alice', pendingName = 'fay') {
     <Provider store={store}>
       <PendingTxsContext.Provider value={pendingContext}>
         <MemoryRouter>
-          <AccountOverview />
+          <AccountOverview compact={compact} />
         </MemoryRouter>
       </PendingTxsContext.Provider>
     </Provider>
@@ -260,6 +264,22 @@ describe('Account overview', () => {
       renderOverview('');
       expect(screen.queryByRole('button', { name: /avatar/ })).toBeNull();
     });
+  });
+
+  it('folds to one slim row that keeps the name and the balance', () => {
+    renderOverview('alice', 'fay', true);
+    const card = screen.getByRole('region', { name: 'Account overview' });
+    expect(card).toHaveAttribute('data-compact');
+    expect(within(card).getByText('alice')).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        (_, el) => el?.textContent === 'Balance: 100 QORT',
+        { selector: 'span' }
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByRole('link', { name: 'Settings' })
+    ).toBeInTheDocument();
   });
 
   it('strikes a primary name that hides characters', () => {

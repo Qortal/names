@@ -109,6 +109,8 @@ interface NameTableProps {
   toolbar?: ReactNode;
   /** The order of the names under the primary one. */
   sort?: MyNamesSort;
+  /** Given the element that scrolls the names under the primary one. */
+  scrollerRef?: (node: HTMLElement | Window | null) => void;
   /** Names offered to someone (open or on sale for them), by who it's for. */
   giftOffers?: Record<string, string>;
   onGiftSent?: () => void;
@@ -125,6 +127,7 @@ export const NameTable = ({
   registerAction,
   toolbar,
   sort = 'oldest',
+  scrollerRef,
   giftOffers = {},
   onGiftSent,
 }: NameTableProps) => {
@@ -492,6 +495,7 @@ export const NameTable = ({
       list = (
         <Virtuoso
           data={others}
+          scrollerRef={scrollerRef}
           style={{ flex: 1 }}
           computeItemKey={(_index, row) => row.name}
           itemContent={(_index, row) => renderRow(row)}
