@@ -1,6 +1,6 @@
 /**
- * Name auctions as Q-Shop runs them, read here only (src/api/auctions.ts
- * reads the listings and bids). Q-Shop has no auctioneer: everyone works out
+ * Name auctions as Q-Shop runs them (src/api/auctions.ts reads and publishes
+ * the listings and bids). There is no auctioneer: everyone works out
  * the same result from the same bids with these rules, so they must stay
  * exactly Q-Shop's (its src/auctions/rules.ts), or the two apps would show
  * different results for one auction.
@@ -73,10 +73,23 @@ const EPSILON = 1e-9;
 
 /** The most a bid can be; a higher one doesn't count. */
 export const MAX_BID = 10_000_000;
+/** Late bids move the end this many minutes by default. */
+export const DEFAULT_EXTEND_MINUTES = 5;
+/** The choices a seller has for that (0: off). */
+export const EXTEND_CHOICES = [0, 2, 5, 10] as const;
+/** An auction runs at most this many days. */
+export const MAX_AUCTION_DAYS = 60;
 
 /** QORT amounts kept to 8 decimals, as payments are. */
 export function roundQort(value: number): number {
   return Math.round(value * 1e8) / 1e8;
+}
+
+/** An amount as Q-Shop writes it into metadata: plain decimals, no trailing zeros. */
+export function amountString(value: number): string {
+  return roundQort(value)
+    .toFixed(8)
+    .replace(/\.?0+$/, '');
 }
 
 /** The least a bid must beat the leading one by. */
@@ -164,4 +177,57 @@ export function scheduledPhase(
   if (now < terms.start) return 'upcoming';
   if (now < terms.end) return 'live';
   return 'ended';
+}
+
+/** What is wrong with an auction's terms (Q-Shop's checks, in its order). */
+export type TermsProblem =
+  | 'starting_bid'
+  | 'too_high'
+  | 'end_before_start'
+  | 'end_past'
+  | 'too_long'
+  | 'reserve_low'
+  | 'buy_now_low'
+  | 'buy_now_reserve';
+
+/** The first problem with the terms, or null when they can be listed. */
+export function auctionTermsProblem(
+  terms: Pick<
+    AuctionTerms,
+    'start' | 'end' | 'startingBid' | 'reserve' | 'buyNow'
+  >,
+  now: number
+): TermsProblem | null {
+  if (!positive(terms.startingBid)) return 'starting_bid';
+  if (
+    terms.startingBid > MAX_BID ||
+    (terms.reserve ?? 0) > MAX_BID ||
+    (terms.buyNow ?? 0) > MAX_BID
+  )
+    return 'too_high';
+  if (!(terms.end > terms.start)) return 'end_before_start';
+  if (terms.end <= now) return 'end_past';
+  if (terms.end - terms.start > MAX_AUCTION_DAYS * 86_400_000)
+    return 'too_long';
+  if (
+    terms.reserve !== undefined &&
+    terms.reserve > 0 &&
+    terms.reserve < terms.startingBid
+  )
+    return 'reserve_low';
+  if (
+    terms.buyNow !== undefined &&
+    terms.buyNow > 0 &&
+    terms.buyNow <= terms.startingBid
+  )
+    return 'buy_now_low';
+  if (
+    terms.buyNow !== undefined &&
+    terms.buyNow > 0 &&
+    terms.reserve !== undefined &&
+    terms.reserve > 0 &&
+    terms.buyNow < terms.reserve
+  )
+    return 'buy_now_reserve';
+  return null;
 }

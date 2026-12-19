@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountString,
   auctionState,
+  auctionTermsProblem,
   bidStep,
+  MAX_AUCTION_DAYS,
+  MAX_BID,
   minimumBid,
   scheduledPhase,
   type AuctionTerms,
@@ -144,5 +148,47 @@ describe('auction rules', () => {
     expect(scheduledPhase(terms, T0 - 1)).toBe('upcoming');
     expect(scheduledPhase(terms, T0)).toBe('live');
     expect(scheduledPhase(terms, T0 + 60 * MIN)).toBe('ended');
+  });
+});
+
+describe('Writing terms as Q-Shop does', () => {
+  it('writes amounts as plain decimals', () => {
+    expect(amountString(10)).toBe('10');
+    expect(amountString(0.1)).toBe('0.1');
+    expect(amountString(15.5)).toBe('15.5');
+    expect(amountString(1e-8)).toBe('0.00000001');
+    expect(amountString(2.123456789)).toBe('2.12345679');
+  });
+
+  it('checks the terms in Q-Shop’s order', () => {
+    const now = 1_000_000;
+    const ok = { start: now, end: now + 86_400_000, startingBid: 10 };
+    expect(auctionTermsProblem(ok, now)).toBeNull();
+    expect(auctionTermsProblem({ ...ok, startingBid: 0 }, now)).toBe(
+      'starting_bid'
+    );
+    expect(auctionTermsProblem({ ...ok, buyNow: MAX_BID + 1 }, now)).toBe(
+      'too_high'
+    );
+    expect(auctionTermsProblem({ ...ok, end: now }, now)).toBe(
+      'end_before_start'
+    );
+    expect(
+      auctionTermsProblem({ ...ok, start: now - 10, end: now - 5 }, now)
+    ).toBe('end_past');
+    expect(
+      auctionTermsProblem(
+        { ...ok, end: now + (MAX_AUCTION_DAYS + 1) * 86_400_000 },
+        now
+      )
+    ).toBe('too_long');
+    expect(auctionTermsProblem({ ...ok, reserve: 5 }, now)).toBe('reserve_low');
+    expect(auctionTermsProblem({ ...ok, buyNow: 10 }, now)).toBe('buy_now_low');
+    expect(auctionTermsProblem({ ...ok, reserve: 50, buyNow: 40 }, now)).toBe(
+      'buy_now_reserve'
+    );
+    expect(
+      auctionTermsProblem({ ...ok, reserve: 50, buyNow: 50 }, now)
+    ).toBeNull();
   });
 });
