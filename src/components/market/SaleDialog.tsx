@@ -11,7 +11,6 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { styled } from '@mui/material/styles';
 import GavelOutlinedIcon from '@mui/icons-material/GavelOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { showError, showSuccess, useQortBalance } from 'qapp-core';
@@ -31,46 +30,9 @@ import { formatDate, formatDateTime, formatQort } from '../../utils/format';
 import type { MarketItem } from '../../utils/market';
 import { openQortalLink, qShopNameLink } from '../../utils/openQortalLink';
 import { NameAvatar } from '../names/NameAvatar';
+import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { PublishedSummary } from '../names/PublishedSummary';
 import { Amount, SellerLine } from './parts';
-
-const Facts = styled('dl')(({ theme }) => ({
-  margin: 0,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  columnGap: theme.spacing(2),
-  rowGap: theme.spacing(0.75),
-  alignItems: 'center',
-  '& dt': { ...theme.typography.body2, color: theme.palette.text.secondary },
-  '& dd': {
-    ...theme.typography.body2,
-    margin: 0,
-    textAlign: 'right',
-    fontWeight: 600,
-    fontVariantNumeric: 'tabular-nums',
-  },
-}));
-
-const Section = ({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: ReactNode;
-}) => (
-  <Box
-    component="section"
-    aria-labelledby={id}
-    sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}
-  >
-    <Typography id={id} component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
-      {title}
-    </Typography>
-    {children}
-  </Box>
-);
 
 export interface SaleDialogProps {
   item: MarketItem;
