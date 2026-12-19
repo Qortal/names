@@ -1,9 +1,12 @@
 import { InputAdornment, TextField } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
+import { useRef } from 'react';
+import { useSearchShortcut } from '../../hooks/useSearchShortcut';
 
 /**
  * The search over a page's names: the same field on every page, in
- * PageHeader's search slot, and on My names under the primary name.
+ * PageHeader's search slot, and on My names under the primary name. "/"
+ * anywhere on the page puts the focus in it.
  */
 export function PageSearch({
   label,
@@ -17,8 +20,11 @@ export function PageSearch({
   /** A shorter hint where the field is narrow; the label still names it. */
   placeholder?: string;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useSearchShortcut(inputRef);
   return (
     <TextField
+      inputRef={inputRef}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
