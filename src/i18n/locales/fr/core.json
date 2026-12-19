@@ -206,7 +206,7 @@
     "theme_black": "noir profond, accents bleus, bordures grises",
     "theme_white_name": "blanc",
     "theme_white": "surfaces blanches et texte noir",
-    "about_blurb": "enregistrez, renommez, vendez et achetez des noms sur Qortal, et définissez leurs avatars"
+    "about_blurb": "enregistrez, renommez, vendez, achetez et offrez des noms sur Qortal, et définissez leurs avatars"
   },
   "names": {
     "primary": "principal",
@@ -262,5 +262,99 @@
     "link_copied": "Hub n’a pas pu ouvrir le lien ici, il a donc été copié : collez-le dans la barre d’adresse de Hub.",
     "link_failed": "impossible d’ouvrir ou de copier le lien",
     "view_sale": "le voir dans Noms en vente"
+  },
+  "gift": {
+    "title": "noms offerts",
+    "give_short": "offrir",
+    "accept_short": "accepter",
+    "offered_to": "offert à {{recipient}}",
+    "from": "de",
+    "to": "pour",
+    "in_title": "qu'on vous offre",
+    "out_title": "que vous offrez",
+    "pay_back": "renvoyer {{price}} QORT",
+    "paying": "renvoi du prix…",
+    "paid": "paiement envoyé",
+    "pay_failed": "le paiement n'a pas pu être envoyé",
+    "in": {
+      "open": "{{price}} QORT · jusqu'à {{until}}",
+      "listed": "en vente pour vous à {{price}} QORT : achetez-le maintenant",
+      "given": "il est à vous",
+      "expired": "l'offre a expiré",
+      "taken": "quelqu'un d'autre le détient maintenant",
+      "elsewhere": "en vente à un autre prix : l'offre ne peut pas aboutir",
+      "unknown": "impossible à vérifier"
+    },
+    "out": {
+      "open": "en attente d'acceptation · {{price}} QORT · jusqu'à {{until}}",
+      "listed": "en vente à {{price}} QORT, prêt à être acheté",
+      "given": "il lui appartient maintenant",
+      "given_unpaid": "il lui appartient : vous avez reçu {{price}} QORT",
+      "given_paid": "il lui appartient : vous avez renvoyé les {{price}} QORT",
+      "expired": "pas accepté à temps",
+      "taken": "quelqu'un d'autre le détient maintenant",
+      "elsewhere": "en vente à un autre prix : l'offre ne peut pas aboutir",
+      "unknown": "impossible à vérifier"
+    },
+    "give": {
+      "title": "offrir {{name}}",
+      "intro": "ainsi, {{name}} va au compte que vous choisissez. Qortal n'a pas de transaction de don, il faut donc une vente et un achat : vous signez une vente de {{name}} au prix que vous fixez, et le destinataire l'achète à ce prix. Une fois son achat passé, Names vous propose de lui renvoyer le prix.",
+      "to": "offrir à",
+      "to_hint": "un nom ou une adresse Qortal",
+      "looking": "recherche…",
+      "unknown": "aucun compte n'a ce nom ou cette adresse",
+      "lookup_error": "votre nœud n'a pas pu le trouver. Réessayez",
+      "self": "c'est votre propre compte",
+      "no_key": "ce compte n'a encore fait aucune transaction, rien ne peut donc être chiffré pour lui. Il pourra recevoir le nom après en avoir envoyé une",
+      "price": "prix",
+      "price_hint": "le destinataire a besoin de ce montant, plus de petits frais, pour accepter",
+      "price_invalid": "un prix supérieur à 0 et jusqu'à {{max}} QORT, avec 8 décimales au plus",
+      "open_sale": "pendant que le destinataire accepte, {{name}} est en vente libre à ce prix pendant environ une minute. Le premier qui l'achète l'obtient, et vous recevez le prix",
+      "step_pay": "vous recevez le prix de {{recipient}} quand il accepte, et Names vous propose de le lui renvoyer",
+      "step_until": "l'offre est valable 24 heures et ne peut pas être retirée avant",
+      "step_hub": "Qortal vous demandera deux fois : pour signer la vente, puis pour la publier sous {{primary}}, chiffrée pour vous deux",
+      "fees": "frais : {{publish}} QORT pour la publier maintenant, {{sale}} QORT pour la vente quand il accepte",
+      "short": "il vous faut {{fees}} QORT pour les frais",
+      "submit": "signer et envoyer",
+      "signing": "en attente de Qortal…",
+      "sent": "offert à {{recipient}} jusqu'à {{until}}. Il peut l'accepter dans Names ou dans Q-Assets",
+      "sign_failed": "rien n'a été signé ni envoyé{{reason}}",
+      "publish_failed": "la vente signée n'a pas été publiée, donc rien n'a été envoyé{{reason}}"
+    },
+    "accept": {
+      "offered_by": "offert par {{giver}} · jusqu'à {{until}}",
+      "how_title": "comment l'obtenir",
+      "how": "le propriétaire, {{giver}}, a signé une vente de {{name}} à ce prix. Vous la mettez en vente et l'achetez ; ensuite {{giver}} peut vous renvoyer le prix",
+      "open_sale": "pendant environ une minute, le temps d'accepter, {{name}} est en vente libre à {{price}} QORT : quelqu'un d'autre pourrait l'acheter avant vous. Gardez Names ouvert jusqu'à ce qu'il soit à vous ; Qortal vous demandera d'approuver l'achat dès que la vente sera dans un bloc",
+      "submit": "accepter pour {{price}} QORT",
+      "stop": "arrêter d'attendre",
+      "bought": "achat envoyé. {{name}} sera à vous une fois dans un bloc, et {{giver}} pourra alors vous renvoyer le prix",
+      "buy_failed": "le nom est en vente à {{price}} QORT : achetez {{name}} avant quelqu'un d'autre",
+      "steps": {
+        "checking": "vérification de l'offre…",
+        "listing": "mise en vente pour vous…",
+        "waiting": "attente que la vente soit dans un bloc…",
+        "buying": "approuvez l'achat dans Qortal…"
+      },
+      "errors": {
+        "node": "votre nœud n'a pas pu le vérifier. Réessayez",
+        "changed_hands": "le nom n'appartient plus à {{giver}}",
+        "other_price": "le nom est en vente à un autre prix",
+        "expired": "l'offre a expiré : {{giver}} doit la refaire",
+        "not_owner": "la vente signée ne vient pas du propriétaire du nom",
+        "short": "vous n'avez pas assez de QORT pour le prix et les frais",
+        "giver_fee": "le propriétaire n'a pas les QORT pour les frais de la vente pour l'instant. Réessayez plus tard",
+        "refused": "votre nœud a refusé la vente signée",
+        "bought_first": "quelqu'un d'autre a acheté {{name}} en premier",
+        "slow": "la vente met plus de temps que d'habitude à entrer dans un bloc. Dès que {{name}} apparaît en vente pour vous, achetez-le ici"
+      },
+      "status": {
+        "given": "le nom est à vous",
+        "expired": "l'offre a expiré le {{until}} : {{giver}} doit la refaire",
+        "taken": "quelqu'un d'autre détient {{name}} maintenant",
+        "elsewhere": "le propriétaire a mis {{name}} en vente à un autre prix : cette offre ne peut pas aboutir",
+        "unknown": "votre nœud n'a pas pu lire {{name}}. Réessayez plus tard"
+      }
+    }
   }
 }

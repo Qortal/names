@@ -206,7 +206,7 @@
     "theme_black": "纯黑背景、蓝色强调、灰色边框",
     "theme_white_name": "白色",
     "theme_white": "简洁白色界面与黑色文字",
-    "about_blurb": "在 Qortal 上注册、重命名、出售和购买名称，并设置它们的头像"
+    "about_blurb": "在 Qortal 上注册、重命名、出售、购买和赠送名称，并设置它们的头像"
   },
   "names": {
     "primary": "主名称",
@@ -262,5 +262,99 @@
     "link_copied": "Hub 无法在此打开链接，已复制：请粘贴到 Hub 的地址栏。",
     "link_failed": "无法打开或复制链接",
     "view_sale": "在“待售名称”中查看"
+  },
+  "gift": {
+    "title": "名称赠送",
+    "give_short": "赠送",
+    "accept_short": "接受",
+    "offered_to": "已赠予 {{recipient}}，等待接受",
+    "from": "来自",
+    "to": "给",
+    "in_title": "赠予你的",
+    "out_title": "你赠出的",
+    "pay_back": "退还 {{price}} QORT",
+    "paying": "正在退还价格…",
+    "paid": "付款已发送",
+    "pay_failed": "无法发送付款",
+    "in": {
+      "open": "{{price}} QORT · 截止 {{until}}",
+      "listed": "已以 {{price}} QORT 为你挂出：请立即购买",
+      "given": "现在归你了",
+      "expired": "赠送已过期",
+      "taken": "现在归别人所有",
+      "elsewhere": "正以其他价格出售，因此无法完成赠送",
+      "unknown": "无法检查"
+    },
+    "out": {
+      "open": "等待对方接受 · {{price}} QORT · 截止 {{until}}",
+      "listed": "已以 {{price}} QORT 挂出，等待对方购买",
+      "given": "现在归对方所有",
+      "given_unpaid": "现在归对方所有：对方已付你 {{price}} QORT",
+      "given_paid": "现在归对方所有：你已退还 {{price}} QORT",
+      "expired": "未在期限内接受",
+      "taken": "现在归别人所有",
+      "elsewhere": "正以其他价格出售，因此无法完成赠送",
+      "unknown": "无法检查"
+    },
+    "give": {
+      "title": "赠送 {{name}}",
+      "intro": "将 {{name}} 转给你选择的账户。Qortal 没有赠送交易，所以需要一次出售和一次购买：你按自己设定的价格签署 {{name}} 的出售，对方按该价格购买。对方购买完成后，Names 会提示你把这笔钱退还给对方。",
+      "to": "赠送给",
+      "to_hint": "名称或 Qortal 地址",
+      "looking": "正在查找…",
+      "unknown": "没有账户使用该名称或地址",
+      "lookup_error": "你的节点无法查找。请重试",
+      "self": "这是你自己的账户",
+      "no_key": "该账户还没有发送过交易，因此无法为其加密。它发送一笔交易后才能接收该名称",
+      "price": "价格",
+      "price_hint": "对方需要这笔金额外加少量手续费才能接受",
+      "price_invalid": "价格须大于 0 且不超过 {{max}} QORT，最多 8 位小数",
+      "open_sale": "在对方接受期间，{{name}} 会以该价格公开出售约一分钟。谁先购买就归谁，你会收到这笔钱",
+      "step_pay": "对方 {{recipient}} 接受时你会收到这笔钱，Names 会提示你退还",
+      "step_until": "赠送有效期为 24 小时，期间无法撤回",
+      "step_hub": "Qortal 会询问你两次：先签署出售，再以 {{primary}} 发布，仅你们双方可解密",
+      "fees": "手续费：现在发布需 {{publish}} QORT，对方接受时出售需 {{sale}} QORT",
+      "short": "你需要 {{fees}} QORT 支付手续费",
+      "submit": "签署并发送",
+      "signing": "等待 Qortal…",
+      "sent": "已赠予 {{recipient}}，截止 {{until}}。对方可在 Names 或 Q-Assets 中接受",
+      "sign_failed": "未签署也未发送任何内容{{reason}}",
+      "publish_failed": "已签署的出售未发布，因此未发送任何内容{{reason}}"
+    },
+    "accept": {
+      "offered_by": "由 {{giver}} 赠送 · 截止 {{until}}",
+      "how_title": "如何获得",
+      "how": "所有者 {{giver}} 已按此价格签署了 {{name}} 的出售。你把它挂出并买下，之后 {{giver}} 可以把这笔钱退还给你",
+      "open_sale": "在你接受期间约一分钟内，{{name}} 会以 {{price}} QORT 公开出售：别人可能抢先买下。请保持 Names 打开直到它归你；出售进入区块后，Qortal 会立即请你确认购买",
+      "submit": "以 {{price}} QORT 接受",
+      "stop": "停止等待",
+      "bought": "购买已发送。进入区块后 {{name}} 就归你，届时 {{giver}} 可以把钱退还给你",
+      "buy_failed": "该名称正以 {{price}} QORT 出售：请在别人之前买下 {{name}}",
+      "steps": {
+        "checking": "正在检查赠送…",
+        "listing": "正在为你挂出…",
+        "waiting": "等待出售进入区块…",
+        "buying": "请在 Qortal 中确认购买…"
+      },
+      "errors": {
+        "node": "你的节点无法检查。请重试",
+        "changed_hands": "该名称已不属于 {{giver}}",
+        "other_price": "该名称正以其他价格出售",
+        "expired": "赠送已过期：{{giver}} 需要重新发起",
+        "not_owner": "已签署的出售并非来自该名称的所有者",
+        "short": "你的 QORT 不足以支付价格和手续费",
+        "giver_fee": "所有者目前没有足够的 QORT 支付出售手续费。请稍后重试",
+        "refused": "你的节点拒绝了已签署的出售",
+        "bought_first": "别人抢先买下了 {{name}}",
+        "slow": "出售进入区块的时间比平常长。等 {{name}} 显示为你挂出后，请在这里购买"
+      },
+      "status": {
+        "given": "该名称现在归你了",
+        "expired": "赠送已于 {{until}} 过期：{{giver}} 需要重新发起",
+        "taken": "现在 {{name}} 归别人所有",
+        "elsewhere": "所有者已将 {{name}} 以其他价格出售，因此此赠送无法完成",
+        "unknown": "你的节点无法读取 {{name}}。请稍后重试"
+      }
+    }
   }
 }

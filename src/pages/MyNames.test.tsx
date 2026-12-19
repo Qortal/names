@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { useGlobal } from 'qapp-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
+import { resetGiftCaches } from '../api/gifts';
 import { resetNamesApiCaches } from '../api/names';
 import { HubThemeProvider } from '../hub-theme';
 import { themeConfig, THEME_STORAGE_KEY } from '../theme/hubThemeConfig';
@@ -16,7 +18,20 @@ import {
   namesStatusAtom,
   primaryNameAtom,
 } from '../state/global/names';
-import { mockFetchRoute } from '../test/setup';
+import {
+  giftPackage,
+  GIVER,
+  OTHER,
+  TAKER,
+  TAKER_KEY,
+  toBase64,
+} from '../test/giftFixtures';
+import { makeGlobalMock } from '../test/qappCoreMock';
+import {
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCallsFor,
+} from '../test/setup';
 import type { NameDataActions } from '../hooks/useNameData';
 import { MyNames } from './MyNames';
 
@@ -82,6 +97,10 @@ const rowNames = () =>
 
 beforeEach(() => {
   resetNamesApiCaches();
+  resetGiftCaches();
+  vi.mocked(useGlobal).mockReturnValue(
+    makeGlobalMock() as unknown as ReturnType<typeof useGlobal>
+  );
   mockFetchRoute('/arbitrary/resources/searchsimple', []);
   mockFetchRoute('/transactions/unitfee', '125000000');
 });
@@ -111,5 +130,73 @@ describe('My names', () => {
     const actions = renderPage([], { status: 'error' });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(actions.reloadMyNames).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Name gifts on My names', () => {
+  /** QDN holds one package for the account, published under `publisher`. */
+  function mockGift(publisher: string, publisherOwner: string) {
+    vi.mocked(useGlobal).mockReturnValue(
+      makeGlobalMock({
+        address: TAKER,
+        name: 'Taker',
+        publicKey: TAKER_KEY,
+      }) as unknown as ReturnType<typeof useGlobal>
+    );
+    const pkg = giftPackage('spare', 2.5, { createdAt: Date.now() });
+    mockFetchRoute('/arbitrary/resources/searchsimple', (url) =>
+      url.searchParams.get('service') === 'DOCUMENT_PRIVATE'
+        ? [
+            {
+              name: publisher,
+              identifier: pkg.packageIdentifier,
+              size: 1300,
+              created: pkg.createdAt,
+            },
+          ]
+        : []
+    );
+    mockFetchRoute('/names', (url) => {
+      const name = decodeURIComponent(url.pathname.slice('/names/'.length));
+      if (name === publisher) return { name, owner: publisherOwner };
+      if (name === 'spare') return { name, owner: GIVER, isForSale: false };
+      return { error: 401, message: 'name unknown' };
+    });
+    mockFetchRoute('/names/primary', (url) =>
+      url.pathname.endsWith(GIVER) ? { name: 'Giver' } : {}
+    );
+    mockQortalRequest('FETCH_QDN_RESOURCE', 'ZW5jcnlwdGVk');
+    mockQortalRequest('DECRYPT_DATA', toBase64(pkg));
+    return pkg;
+  }
+
+  it('shows a name offered to the account, read from its package on QDN', async () => {
+    const pkg = mockGift('Giver', GIVER);
+    renderPage(['Taker'], { primary: 'Taker' });
+    const card = await screen.findByRole('region', { name: 'Name gifts' });
+    expect(
+      await within(card).findByText('spare · from Giver')
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByRole('button', { name: 'Accept: spare' })
+    ).toBeEnabled();
+    expect(qortalCallsFor('FETCH_QDN_RESOURCE')).toEqual([
+      {
+        action: 'FETCH_QDN_RESOURCE',
+        name: 'Giver',
+        service: 'DOCUMENT_PRIVATE',
+        identifier: pkg.packageIdentifier,
+        encoding: 'base64',
+      },
+    ]);
+  });
+
+  it("ignores a package published under a name that isn't the giver's", async () => {
+    mockGift('Impostor', OTHER);
+    renderPage(['Taker'], { primary: 'Taker' });
+    await waitFor(() => expect(qortalCallsFor('DECRYPT_DATA')).toHaveLength(1));
+    // Give the page a moment to show the card, if it wrongly would.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('region', { name: 'Name gifts' })).toBeNull();
   });
 });

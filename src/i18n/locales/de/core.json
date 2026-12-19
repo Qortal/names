@@ -206,7 +206,7 @@
     "theme_black": "tiefes Schwarz, blaue Akzente, graue Ränder",
     "theme_white_name": "Weiß",
     "theme_white": "klare weiße Flächen und schwarzer Text",
-    "about_blurb": "Namen auf Qortal registrieren, umbenennen, verkaufen und kaufen und ihre Avatare festlegen"
+    "about_blurb": "Namen auf Qortal registrieren, umbenennen, verkaufen, kaufen und verschenken und ihre Avatare festlegen"
   },
   "names": {
     "primary": "primär",
@@ -262,5 +262,99 @@
     "link_copied": "Hub konnte den Link hier nicht öffnen, daher wurde er kopiert: füge ihn in die Adressleiste von Hub ein.",
     "link_failed": "der Link konnte weder geöffnet noch kopiert werden",
     "view_sale": "unter „Namen zum Verkauf“ ansehen"
+  },
+  "gift": {
+    "title": "Namensgeschenke",
+    "give_short": "verschenken",
+    "accept_short": "annehmen",
+    "offered_to": "Angebot an {{recipient}}",
+    "from": "von",
+    "to": "an",
+    "in_title": "dir angeboten",
+    "out_title": "von dir angeboten",
+    "pay_back": "{{price}} QORT zurücksenden",
+    "paying": "Preis wird zurückgesendet…",
+    "paid": "Zahlung gesendet",
+    "pay_failed": "die Zahlung konnte nicht gesendet werden",
+    "in": {
+      "open": "{{price}} QORT · bis {{until}}",
+      "listed": "für dich zum Verkauf für {{price}} QORT: jetzt kaufen",
+      "given": "gehört jetzt dir",
+      "expired": "das Angebot ist abgelaufen",
+      "taken": "jetzt gehört er jemand anderem",
+      "elsewhere": "zu einem anderen Preis im Verkauf, daher geht das Angebot nicht durch",
+      "unknown": "konnte nicht geprüft werden"
+    },
+    "out": {
+      "open": "wartet auf Annahme · {{price}} QORT · bis {{until}}",
+      "listed": "steht für {{price}} QORT zum Kauf bereit",
+      "given": "gehört jetzt dem Empfänger",
+      "given_unpaid": "gehört jetzt dem Empfänger, der dir {{price}} QORT gezahlt hat",
+      "given_paid": "gehört jetzt dem Empfänger: du hast die {{price}} QORT zurückgesendet",
+      "expired": "nicht rechtzeitig angenommen",
+      "taken": "jetzt gehört er jemand anderem",
+      "elsewhere": "zu einem anderen Preis im Verkauf, daher geht das Angebot nicht durch",
+      "unknown": "konnte nicht geprüft werden"
+    },
+    "give": {
+      "title": "{{name}} verschenken",
+      "intro": "damit geht {{name}} an das Konto, das du wählst. Qortal kennt keine Schenkung, daher braucht es einen Verkauf und einen Kauf: Du unterschreibst einen Verkauf von {{name}} zu einem Preis, den du festlegst, und der Empfänger kauft ihn zu diesem Preis. Sobald der Kauf durch ist, bietet Names an, den Preis zurückzusenden.",
+      "to": "verschenken an",
+      "to_hint": "ein Name oder eine Qortal-Adresse",
+      "looking": "wird gesucht…",
+      "unknown": "kein Konto hat diesen Namen oder diese Adresse",
+      "lookup_error": "dein Knoten konnte es nicht nachschlagen. Versuche es noch einmal",
+      "self": "das ist dein eigenes Konto",
+      "no_key": "dieses Konto hat noch keine Transaktion gemacht, daher kann nichts für es verschlüsselt werden. Es kann den Namen bekommen, sobald es eine gesendet hat",
+      "price": "Preis",
+      "price_hint": "der Empfänger braucht so viel und eine kleine Gebühr, um anzunehmen",
+      "price_invalid": "ein Preis über 0 und bis {{max}} QORT, mit höchstens 8 Nachkommastellen",
+      "open_sale": "während der Empfänger annimmt, steht {{name}} etwa eine Minute lang offen zu diesem Preis zum Verkauf. Wer ihn zuerst kauft, bekommt ihn, und du bekommst den Preis",
+      "step_pay": "du bekommst den Preis von {{recipient}}, wenn angenommen wird, und Names bietet an, ihn zurückzusenden",
+      "step_until": "das Angebot gilt 24 Stunden und kann vorher nicht zurückgenommen werden",
+      "step_hub": "Qortal fragt dich zweimal: um den Verkauf zu unterschreiben und um ihn dann, für euch beide verschlüsselt, unter {{primary}} zu veröffentlichen",
+      "fees": "Gebühren: {{publish}} QORT für die Veröffentlichung jetzt, {{sale}} QORT für den Verkauf bei der Annahme",
+      "short": "du brauchst {{fees}} QORT für die Gebühren",
+      "submit": "unterschreiben und senden",
+      "signing": "warte auf Qortal…",
+      "sent": "an {{recipient}} angeboten, bis {{until}}. Annehmen geht in Names oder in Q-Assets",
+      "sign_failed": "nichts wurde unterschrieben oder gesendet{{reason}}",
+      "publish_failed": "der unterschriebene Verkauf wurde nicht veröffentlicht, also wurde nichts gesendet{{reason}}"
+    },
+    "accept": {
+      "offered_by": "angeboten von {{giver}} · bis {{until}}",
+      "how_title": "so bekommst du ihn",
+      "how": "der Besitzer, {{giver}}, hat einen Verkauf von {{name}} zu diesem Preis unterschrieben. Du stellst ihn zum Verkauf und kaufst ihn; danach kann {{giver}} dir den Preis zurücksenden",
+      "open_sale": "etwa eine Minute lang, während du annimmst, steht {{name}} offen für {{price}} QORT zum Verkauf: Jemand anderes könnte ihn zuerst kaufen. Lass Names offen, bis er dir gehört; Qortal bittet dich, den Kauf zu bestätigen, sobald der Verkauf in einem Block ist",
+      "submit": "für {{price}} QORT annehmen",
+      "stop": "nicht mehr warten",
+      "bought": "Kauf gesendet. {{name}} gehört dir, sobald er in einem Block ist, und {{giver}} kann dir dann den Preis zurücksenden",
+      "buy_failed": "der Name steht jetzt für {{price}} QORT zum Verkauf: Kauf {{name}}, bevor es jemand anderes tut",
+      "steps": {
+        "checking": "prüfe das Angebot…",
+        "listing": "stelle ihn für dich zum Verkauf…",
+        "waiting": "warte, bis der Verkauf in einem Block ist…",
+        "buying": "bestätige den Kauf in Qortal…"
+      },
+      "errors": {
+        "node": "dein Knoten konnte es nicht prüfen. Versuche es noch einmal",
+        "changed_hands": "der Name gehört nicht mehr {{giver}}",
+        "other_price": "der Name steht jetzt zu einem anderen Preis zum Verkauf",
+        "expired": "das Angebot ist abgelaufen: {{giver}} muss es neu machen",
+        "not_owner": "der unterschriebene Verkauf stammt nicht vom Besitzer des Namens",
+        "short": "du hast nicht genug QORT für Preis und Gebühr",
+        "giver_fee": "der Besitzer hat gerade nicht genug QORT für die Verkaufsgebühr. Versuche es später noch einmal",
+        "refused": "dein Knoten hat den unterschriebenen Verkauf abgelehnt",
+        "bought_first": "jemand anderes hat {{name}} zuerst gekauft",
+        "slow": "der Verkauf braucht länger als sonst, um in einen Block zu kommen. Sobald {{name}} für dich zum Verkauf steht, kauf ihn hier"
+      },
+      "status": {
+        "given": "der Name gehört jetzt dir",
+        "expired": "das Angebot ist am {{until}} abgelaufen: {{giver}} muss es neu machen",
+        "taken": "jetzt gehört {{name}} jemand anderem",
+        "elsewhere": "der Besitzer hat {{name}} zu einem anderen Preis zum Verkauf gestellt, daher geht dieses Angebot nicht durch",
+        "unknown": "dein Knoten konnte {{name}} nicht lesen. Versuche es später noch einmal"
+      }
+    }
   }
 }

@@ -13,12 +13,19 @@ import { vi } from 'vitest';
 export interface GlobalMockOverrides {
   address?: string;
   name?: string;
+  publicKey?: string;
 }
 
 export function makeGlobalMock(overrides: GlobalMockOverrides = {}) {
-  const { address = 'QTestAddress', name = 'alice' } = overrides;
+  const { address = 'QTestAddress', name = 'alice', publicKey } = overrides;
   return {
-    auth: { address, name, isLoadingUser: false, balance: 100 },
+    auth: {
+      address,
+      name,
+      isLoadingUser: false,
+      balance: 100,
+      ...(publicKey !== undefined && { publicKey }),
+    },
   };
 }
 

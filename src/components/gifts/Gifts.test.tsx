@@ -1,0 +1,641 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createStore, Provider } from 'jotai';
+import { showError, useGlobal, useQortBalance } from 'qapp-core';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../i18n/i18n';
+import { resetGiftCaches, type Gift, type GiftStatus } from '../../api/gifts';
+import { resetNamesApiCaches } from '../../api/names';
+import type { GiftView } from '../../hooks/useGifts';
+import { pendingTxsAtom, type PendingTxsState } from '../../state/global/names';
+import {
+  fromBase64,
+  GIVER,
+  GIVER_KEY,
+  makeGift,
+  OTHER,
+  REFERENCE,
+  sign,
+  TAKER,
+  TAKER_KEY,
+} from '../../test/giftFixtures';
+import { makeGlobalMock } from '../../test/qappCoreMock';
+import {
+  fetchCallsFor,
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCalls,
+  qortalCallsFor,
+} from '../../test/setup';
+import { base58Decode } from '../../utils/base58';
+import { decodeSellName } from '../../utils/sellNameTx';
+import { AcceptGiftDialog } from './AcceptGiftDialog';
+import { GiftsCard } from './GiftsCard';
+import { GiveNameDialog } from './GiveNameDialog';
+
+vi.mock('qapp-core', () =>
+  import('../../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
+);
+
+/** An account that has received QORT but never sent a transaction. */
+const FRESH = 'QFreshAccountxxxxxxxxxxxxxxxxxxxxx';
+
+function signIn(address: string, publicKey: string, name: string) {
+  vi.mocked(useGlobal).mockReturnValue(
+    makeGlobalMock({ address, name, publicKey }) as unknown as ReturnType<
+      typeof useGlobal
+    >
+  );
+}
+
+function setBalance(value: number) {
+  vi.mocked(useQortBalance).mockReturnValue({
+    value,
+    isLoading: false,
+  } as unknown as ReturnType<typeof useQortBalance>);
+}
+
+/** The node's answers for the gift's name, the accounts and their keys. */
+function mockNode(spare: () => object = () => notForSale) {
+  mockFetchRoute('/names', (url) => {
+    const name = decodeURIComponent(url.pathname.slice('/names/'.length));
+    if (name === 'spare') return spare();
+    if (name === 'Taker') return { name, owner: TAKER, isForSale: false };
+    if (name === 'Fresh') return { name, owner: FRESH, isForSale: false };
+    return { error: 401, message: 'name unknown' };
+  });
+  mockFetchRoute('/names/primary', (url) => {
+    if (url.pathname.endsWith(GIVER)) return { name: 'Giver' };
+    if (url.pathname.endsWith(TAKER)) return { name: 'Taker' };
+    return {};
+  });
+  mockFetchRoute('/addresses', (url) => {
+    const address = url.pathname.slice('/addresses/'.length);
+    if (address === GIVER)
+      return { address, reference: REFERENCE, publicKey: GIVER_KEY };
+    if (address === TAKER)
+      return { address, reference: REFERENCE, publicKey: TAKER_KEY };
+    if (address === FRESH) return { address, reference: null };
+    return { error: 124, message: 'address unknown' };
+  });
+  mockFetchRoute('/addresses/balance', (url) =>
+    url.pathname.endsWith(GIVER) ? '1' : '10'
+  );
+  mockFetchRoute('/transactions/unitfee', '1000000');
+  mockFetchRoute('/arbitrary/resources/search', []);
+  mockFetchRoute('/arbitrary/resources/searchsimple', []);
+}
+
+const notForSale = { name: 'spare', owner: GIVER, isForSale: false };
+const onSale = {
+  name: 'spare',
+  owner: GIVER,
+  isForSale: true,
+  salePrice: '2.5',
+};
+
+const view = (
+  gift: Gift,
+  status: GiftStatus,
+  extra: Partial<GiftView> = {}
+): GiftView => ({ gift, status, purchase: null, payback: null, ...extra });
+
+/** A gift of `name` from Giver to Friend, made by the signed-in giver. */
+function outgoing(name: string, amount: number): Gift {
+  return makeGift(name, amount, {
+    transferee: { address: OTHER, name: 'Friend', publicKey: TAKER_KEY },
+  });
+}
+
+/** The buttons wait for the purchase fee before they can be pressed. */
+async function clickWhenEnabled(
+  user: ReturnType<typeof userEvent.setup>,
+  button: HTMLElement
+) {
+  await waitFor(() => expect(button).toBeEnabled());
+  await user.click(button);
+}
+
+function withStore(ui: ReactNode, pending: PendingTxsState = {}) {
+  const store = createStore();
+  store.set(pendingTxsAtom, pending);
+  render(<Provider store={store}>{ui}</Provider>);
+  return store;
+}
+
+beforeEach(() => {
+  resetGiftCaches();
+  resetNamesApiCaches();
+  setBalance(100);
+});
+
+describe('Giving a name', () => {
+  beforeEach(() => {
+    signIn(GIVER, GIVER_KEY, 'Giver');
+    mockNode();
+  });
+
+  function renderGive() {
+    const onSent = vi.fn();
+    withStore(
+      <GiveNameDialog
+        name="spare"
+        primaryName="Giver"
+        onClose={() => {}}
+        onSent={onSent}
+      />
+    );
+    return onSent;
+  }
+
+  const toField = () => screen.getByRole('textbox', { name: 'Give it to' });
+  const priceField = () => screen.getByRole('textbox', { name: 'Price' });
+  const send = () => screen.getByRole('button', { name: 'Sign and send' });
+
+  it('looks up who it goes to, and only goes on for an account it can encrypt for', async () => {
+    renderGive();
+    const user = userEvent.setup();
+    expect(
+      screen.getByRole('dialog', { name: 'Give spare' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/is on open sale at this price for about a minute/)
+    ).toBeInTheDocument();
+    await user.type(priceField(), '2.5');
+
+    await user.type(toField(), 'Nobody');
+    expect(
+      await screen.findByText('No account has that name or address')
+    ).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+
+    await user.clear(toField());
+    await user.type(toField(), GIVER);
+    expect(
+      await screen.findByText("That's your own account")
+    ).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+
+    await user.clear(toField());
+    await user.type(toField(), 'Fresh');
+    expect(
+      await screen.findByText(/this account hasn't made a transaction yet/i)
+    ).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+
+    await user.clear(toField());
+    await user.type(toField(), 'Taker');
+    expect(
+      await screen.findByText(`Taker · QRecipi…xxxxxx`)
+    ).toBeInTheDocument();
+    expect(send()).toBeEnabled();
+  });
+
+  it('takes a price above 0 with at most 8 decimals', async () => {
+    renderGive();
+    const user = userEvent.setup();
+    await user.type(toField(), 'Taker');
+    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    const invalid =
+      'A price above 0 and up to 1,000,000 QORT, with at most 8 decimals';
+
+    await user.type(priceField(), '0');
+    expect(screen.getByText(invalid)).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+    await user.clear(priceField());
+    await user.type(priceField(), '1.123456789');
+    expect(screen.getByText(invalid)).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+    await user.clear(priceField());
+    await user.type(priceField(), '1,5');
+    expect(priceField()).toHaveValue('1.5');
+    expect(screen.queryByText(invalid)).toBeNull();
+    expect(send()).toBeEnabled();
+  });
+
+  it('signs the sale, then publishes it encrypted for both under the primary name', async () => {
+    const onSent = renderGive();
+    const user = userEvent.setup();
+    mockQortalRequest('SIGN_TRANSACTION', (request) =>
+      sign(String(request.unsignedBytes))
+    );
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    await user.type(toField(), 'Taker');
+    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    await user.type(priceField(), '2.5');
+    expect(
+      screen.getByText(
+        'Fees: 0.01 QORT to publish it now, 0.01 QORT for the sale when they accept'
+      )
+    ).toBeInTheDocument();
+    await user.click(send());
+
+    expect(
+      await screen.findByText(
+        /^Offered to Taker until .+\. They can accept it in Names or in Q-Assets$/
+      )
+    ).toBeInTheDocument();
+    expect(onSent).toHaveBeenCalledOnce();
+    expect(qortalCalls.map((call) => call.action)).toEqual([
+      'SIGN_TRANSACTION',
+      'PUBLISH_QDN_RESOURCE',
+    ]);
+
+    const [signRequest] = qortalCallsFor('SIGN_TRANSACTION');
+    expect(signRequest.process).toBe(false);
+    const tx = decodeSellName(
+      base58Decode(String(signRequest.unsignedBytes))!
+    )!;
+    expect(tx.name).toBe('spare');
+    expect(tx.amount).toBe(250_000_000n);
+    expect(tx.ownerPublicKey).toEqual(base58Decode(GIVER_KEY));
+
+    const [publish] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    expect(publish).toMatchObject({
+      name: 'Giver',
+      service: 'DOCUMENT_PRIVATE',
+      encrypt: true,
+      publicKeys: [TAKER_KEY, GIVER_KEY],
+    });
+    expect(publish.identifier).toMatch(
+      /^nba-transfer-qgixxxx-qrexxxx-\d{8}-[a-z0-9]{6}$/
+    );
+    const pkg = fromBase64(String(publish.data64));
+    expect(pkg).toMatchObject({
+      transferName: 'spare',
+      amount: 2.5,
+      transferor: { address: GIVER, name: 'Giver', publicKey: GIVER_KEY },
+      transferee: { address: TAKER, name: 'Taker', publicKey: TAKER_KEY },
+    });
+  });
+
+  it('says nothing was sent when Hub declines the signature', async () => {
+    const onSent = renderGive();
+    const user = userEvent.setup();
+    mockQortalRequest('SIGN_TRANSACTION', () => {
+      throw new Error('User declined request');
+    });
+    await user.type(toField(), 'Taker');
+    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    await user.type(priceField(), '2.5');
+    await user.click(send());
+
+    expect(
+      await screen.findByText(
+        'Nothing was signed or sent (User declined request)'
+      )
+    ).toBeInTheDocument();
+    expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toHaveLength(0);
+    expect(onSent).not.toHaveBeenCalled();
+    expect(send()).toBeEnabled();
+  });
+
+  it("won't start without the QORT for both fees", async () => {
+    setBalance(0.015);
+    renderGive();
+    const user = userEvent.setup();
+    await user.type(toField(), 'Taker');
+    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    await user.type(priceField(), '2.5');
+    expect(
+      screen.getByText('You need 0.02 QORT for the fees')
+    ).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+  });
+});
+
+describe('The gifts card', () => {
+  beforeEach(() => mockNode());
+
+  it('shows where each gift stands, both ways', async () => {
+    signIn(GIVER, GIVER_KEY, 'Giver');
+    const incoming = makeGift('spare', 2.5);
+    withStore(
+      <GiftsCard
+        incoming={[view(incoming, 'open')]}
+        outgoing={[
+          view(outgoing('extra', 1), 'open'),
+          view(outgoing('late', 1), 'expired'),
+          view(outgoing('sold', 3), 'taken'),
+        ]}
+        primaryForSale={false}
+        onChanged={() => {}}
+      />
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Name gifts' })
+    ).toBeInTheDocument();
+    const offered = screen.getByRole('list', { name: 'Offered to you' });
+    expect(
+      await within(offered).findByText('spare · from Giver')
+    ).toBeInTheDocument();
+    expect(
+      within(offered).getByText(/^2\.5 QORT · until .+/)
+    ).toBeInTheDocument();
+    expect(
+      within(offered).getByRole('button', { name: 'Accept: spare' })
+    ).toBeEnabled();
+
+    const mine = screen.getByRole('list', { name: 'You offered' });
+    expect(within(mine).getByText('extra · to Friend')).toBeInTheDocument();
+    expect(
+      within(mine).getByText(/^Waiting for them · 1 QORT · until .+/)
+    ).toBeInTheDocument();
+    expect(within(mine).getByText('Not accepted in time')).toBeInTheDocument();
+    expect(
+      within(mine).getByText('Someone else holds it now')
+    ).toBeInTheDocument();
+    expect(within(mine).queryByRole('button')).toBeNull();
+  });
+
+  it('shows nothing when there are no gifts', () => {
+    withStore(
+      <GiftsCard
+        incoming={[]}
+        outgoing={[]}
+        primaryForSale={false}
+        onChanged={() => {}}
+      />
+    );
+    expect(screen.queryByRole('heading', { name: 'Name gifts' })).toBeNull();
+  });
+
+  it('sends the price back once, to the account that bought it', async () => {
+    signIn(GIVER, GIVER_KEY, 'Giver');
+    const onChanged = vi.fn();
+    const given = view(makeGift('spare', 2.5), 'given', {
+      purchase: { signature: 'bought', timestamp: 1, confirmed: true },
+    });
+    mockQortalRequest('SEND_COIN', { signature: 'paid' });
+    withStore(
+      <GiftsCard
+        incoming={[]}
+        outgoing={[given]}
+        primaryForSale={false}
+        onChanged={onChanged}
+      />
+    );
+    expect(
+      screen.getByText('Theirs now: they paid you 2.5 QORT')
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Send 2.5 QORT back' })
+    );
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+    expect(qortalCallsFor('SEND_COIN')).toEqual([
+      { action: 'SEND_COIN', coin: 'QORT', recipient: TAKER, amount: 2.5 },
+    ]);
+    // The payment may not show in a search yet: the button stays gone.
+    expect(
+      screen.getByText('Theirs now: you sent the 2.5 QORT back')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /back/ })).toBeNull();
+  });
+
+  it('keeps the payback button when Hub declines it', async () => {
+    signIn(GIVER, GIVER_KEY, 'Giver');
+    mockQortalRequest('SEND_COIN', () => {
+      throw new Error('User declined request');
+    });
+    withStore(
+      <GiftsCard
+        incoming={[]}
+        outgoing={[
+          view(makeGift('spare', 2.5), 'given', {
+            purchase: { signature: 'bought', timestamp: 1, confirmed: true },
+          }),
+        ]}
+        primaryForSale={false}
+        onChanged={() => {}}
+      />
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Send 2.5 QORT back' })
+    );
+    await waitFor(() =>
+      expect(showError).toHaveBeenCalledWith('User declined request')
+    );
+    expect(
+      screen.getByRole('button', { name: 'Send 2.5 QORT back' })
+    ).toBeEnabled();
+  });
+
+  it('offers no payback before their purchase is found, or after one was sent', () => {
+    signIn(GIVER, GIVER_KEY, 'Giver');
+    withStore(
+      <GiftsCard
+        incoming={[]}
+        outgoing={[
+          view(outgoing('spare', 2.5), 'given'),
+          view(outgoing('extra', 1), 'given', {
+            purchase: { signature: 'b', timestamp: 1, confirmed: true },
+            payback: { signature: 'p', timestamp: 2, confirmed: false },
+          }),
+        ]}
+        primaryForSale={false}
+        onChanged={() => {}}
+      />
+    );
+    expect(screen.getByText('Theirs now')).toBeInTheDocument();
+    expect(
+      screen.getByText('Theirs now: you sent the 1 QORT back')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('Accepting a gift', () => {
+  beforeEach(() => signIn(TAKER, TAKER_KEY, 'Taker'));
+
+  /** A gift made just now, so it is still in time. */
+  const fresh = () => makeGift('spare', 2.5, { createdAt: Date.now() });
+
+  function renderCard(gift: Gift, status: GiftStatus, primaryForSale = false) {
+    const onChanged = vi.fn();
+    const store = withStore(
+      <GiftsCard
+        incoming={[view(gift, status)]}
+        outgoing={[]}
+        primaryForSale={primaryForSale}
+        onChanged={onChanged}
+      />
+    );
+    return { onChanged, store };
+  }
+
+  it("sends the giver's signed sale, then buys the name at its price", async () => {
+    let listed = false;
+    mockNode(() => (listed ? onSale : notForSale));
+    let body: unknown = null;
+    let headers: unknown = null;
+    mockFetchRoute('/transactions/process', (_url, init) => {
+      body = init?.body;
+      headers = init?.headers;
+      listed = true;
+      return 'true';
+    });
+    mockQortalRequest('BUY_NAME', {
+      signature: 'buy-sig',
+      name: 'spare',
+      creatorAddress: TAKER,
+    });
+    const gift = fresh();
+    const { onChanged } = renderCard(gift, 'open');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Accept: spare' }));
+    const dialog = screen.getByRole('dialog', { name: 'spare' });
+    expect(within(dialog).getByText('How you get it')).toBeInTheDocument();
+    expect(within(dialog).getByText('2.5 QORT')).toBeInTheDocument();
+    expect(await within(dialog).findByText('2.51 QORT')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/is on open sale at 2\.5 QORT/)
+    ).toBeInTheDocument();
+    await clickWhenEnabled(
+      user,
+      within(dialog).getByRole('button', { name: 'Accept for 2.5 QORT' })
+    );
+
+    expect(
+      await within(dialog).findByText(
+        "Purchase sent. spare is yours once it's in a block, and Giver can then send you the price back"
+      )
+    ).toBeInTheDocument();
+    expect(body).toBe(gift.pkg.sellerSignedTransaction);
+    expect(headers).toMatchObject({ 'X-API-VERSION': '2' });
+    expect(qortalCallsFor('BUY_NAME')).toEqual([
+      { action: 'BUY_NAME', nameForSale: 'spare' },
+    ]);
+    expect(onChanged).toHaveBeenCalled();
+
+    // Until the purchase is in a block, the name can't be bought again.
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      screen.getByRole('button', { name: 'Accept: spare' })
+    ).toBeDisabled();
+  });
+
+  it("stops before putting it on sale when the giver can't pay the sale's fee", async () => {
+    mockNode();
+    mockFetchRoute('/addresses/balance', (url) =>
+      url.pathname.endsWith(GIVER) ? '0.001' : '10'
+    );
+    renderCard(fresh(), 'open');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Accept: spare' }));
+    await clickWhenEnabled(
+      user,
+      screen.getByRole('button', { name: 'Accept for 2.5 QORT' })
+    );
+    expect(
+      await screen.findByText(
+        "The owner doesn't have the QORT for the sale's fee right now. Try again later"
+      )
+    ).toBeInTheDocument();
+    expect(fetchCallsFor('/transactions/process')).toHaveLength(0);
+    expect(qortalCallsFor('BUY_NAME')).toHaveLength(0);
+  });
+
+  it('buys a gift already on sale for the account without sending the sale again', async () => {
+    mockNode(() => onSale);
+    mockQortalRequest('BUY_NAME', {
+      signature: 'buy-sig',
+      name: 'spare',
+      creatorAddress: TAKER,
+    });
+    renderCard(fresh(), 'listed');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Buy: spare' }));
+    await clickWhenEnabled(
+      user,
+      screen.getByRole('button', { name: 'Buy for 2.5 QORT' })
+    );
+    await screen.findByText(/^Purchase sent\./);
+    expect(fetchCallsFor('/transactions/process')).toHaveLength(0);
+    expect(qortalCallsFor('BUY_NAME')).toHaveLength(1);
+  });
+
+  it("can't start while the primary name is for sale", async () => {
+    mockNode();
+    renderCard(fresh(), 'open', true);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Accept: spare' })
+    );
+    expect(
+      screen.getByText(
+        "You can't buy a name while your primary name is for sale"
+      )
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Accept for 2.5 QORT' })
+    ).toBeDisabled();
+  });
+
+  it("can't start without the price and the fee", async () => {
+    mockNode();
+    setBalance(2.505);
+    renderCard(fresh(), 'open');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Accept: spare' })
+    );
+    expect(
+      await screen.findByText('Not enough QORT for this purchase')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Accept for 2.5 QORT' })
+    ).toBeDisabled();
+  });
+
+  it('says why an offer can no longer be taken', async () => {
+    mockNode();
+    const gift = makeGift('spare', 2.5);
+    const statuses: Array<[GiftStatus, RegExp]> = [
+      ['expired', /^The offer ran out on .+: Giver has to make it again$/],
+      ['taken', /^Someone else holds spare now$/],
+      ['elsewhere', /^The owner has spare on sale at another price/],
+      ['given', /^The name is yours now$/],
+    ];
+    for (const [status, text] of statuses) {
+      const { unmount } = render(
+        <Provider store={createStore()}>
+          <AcceptGiftDialog
+            view={view(gift, status)}
+            primaryForSale={false}
+            pending={false}
+            onClose={() => {}}
+            onChanged={() => {}}
+          />
+        </Provider>
+      );
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Accept for|Buy for/ })
+      ).toBeNull();
+      unmount();
+    }
+  });
+
+  it('waits for a pending purchase of the name', () => {
+    mockNode();
+    render(
+      <Provider store={createStore()}>
+        <AcceptGiftDialog
+          view={view(fresh(), 'listed')}
+          primaryForSale={false}
+          pending
+          onClose={() => {}}
+          onChanged={() => {}}
+        />
+      </Provider>
+    );
+    expect(
+      screen.getByText('Your purchase is waiting for the next block')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Buy for 2.5 QORT' })
+    ).toBeDisabled();
+  });
+});

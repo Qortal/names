@@ -1,0 +1,611 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  fetchCallsFor,
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCallsFor,
+} from '../test/setup';
+import { base58Decode, base58Encode } from '../utils/base58';
+import { decodeSellName, TX_EXPIRY_MS } from '../utils/sellNameTx';
+import {
+  abbreviateAddress,
+  findGiftPurchase,
+  findPayback,
+  GIFT_MARGIN_MS,
+  giftFromPackage,
+  giftIdentifier,
+  giftStatus,
+  giveName,
+  listGift,
+  loadGifts,
+  lookupRecipient,
+  resetGiftCaches,
+  type Gift,
+  type GiftPackage,
+  type ListStep,
+} from './gifts';
+import { resetNamesApiCaches, type NameState } from './names';
+import {
+  fromBase64,
+  GIFT_ROW,
+  giftPackage,
+  GIVER,
+  GIVER_KEY,
+  makeGift,
+  NOW,
+  OTHER,
+  REFERENCE,
+  sign,
+  signedSale,
+  TAKER,
+  TAKER_KEY,
+  toBase64,
+} from '../test/giftFixtures';
+
+function gift(name = 'spare', amount = 2.5): Gift {
+  return makeGift(name, amount);
+}
+
+const ROW = GIFT_ROW;
+
+const state = (
+  owner: string,
+  forSale = false,
+  price: number | null = null
+): NameState => ({ name: 'spare', owner, forSale, price });
+
+beforeEach(() => {
+  resetGiftCaches();
+  resetNamesApiCaches();
+});
+
+describe("a gift package, in Q-Assets' format", () => {
+  it('is named after both addresses and the day', () => {
+    expect(abbreviateAddress('QXiHHZprervqeo5wv7cf1cHnD4MUU1onrq')).toBe(
+      'qxionrq'
+    );
+    expect(abbreviateAddress('')).toBe('unk0000');
+    expect(giftIdentifier(GIVER, TAKER, new Date(2026, 3, 1), 'ab12cd')).toBe(
+      'nba-transfer-qgixxxx-qrexxxx-20260401-ab12cd'
+    );
+    expect(giftIdentifier(GIVER, TAKER)).toMatch(
+      /^nba-transfer-qgixxxx-qrexxxx-\d{8}-[a-z0-9]{6}$/
+    );
+  });
+
+  it('counts only when its signed sale is the name at the amount, from the giver', () => {
+    expect(gift().until).toBe(NOW + TX_EXPIRY_MS - GIFT_MARGIN_MS);
+    expect(gift().tx.amount).toBe(250_000_000n);
+    const bad: Array<Partial<GiftPackage>> = [
+      { version: 2 as 1 },
+      { type: 'other' as 'qassets-nba-transfer' },
+      { amount: 3 },
+      { amount: 0 },
+      { transferName: 'other' },
+      { sellerSignedTransaction: 'not base58 0OIl' },
+      // Unsigned.
+      {
+        sellerSignedTransaction: base58Encode(
+          base58Decode(signedSale('spare', 2.5))!.slice(0, -64)
+        ),
+      },
+      { transferor: { address: GIVER, publicKey: TAKER_KEY } },
+    ];
+    for (const overrides of bad) {
+      expect(
+        giftFromPackage(ROW, giftPackage('spare', 2.5, overrides))
+      ).toBeNull();
+    }
+    expect(giftFromPackage(ROW, null)).toBeNull();
+  });
+
+  it('stands where the name stands', () => {
+    const g = gift();
+    expect(giftStatus(g, state(GIVER), NOW)).toBe('open');
+    expect(giftStatus(g, state(GIVER), g.until)).toBe('expired');
+    expect(giftStatus(g, state(GIVER, true, 2.5), g.until + 1)).toBe('listed');
+    expect(giftStatus(g, state(GIVER, true, 9), NOW)).toBe('elsewhere');
+    expect(giftStatus(g, state(TAKER), NOW)).toBe('given');
+    expect(giftStatus(g, state(OTHER), NOW)).toBe('taken');
+    expect(giftStatus(g, null, NOW)).toBe('unknown');
+  });
+});
+
+describe('giving a name', () => {
+  const recipient = { address: TAKER, name: 'Taker', publicKey: TAKER_KEY };
+  const giver = { address: GIVER, publicKey: GIVER_KEY, primaryName: 'Giver' };
+
+  beforeEach(() => {
+    mockFetchRoute('/transactions/unitfee', '1000000');
+    mockFetchRoute(`/addresses/${GIVER}`, {
+      address: GIVER,
+      reference: REFERENCE,
+      publicKey: GIVER_KEY,
+    });
+  });
+
+  it("signs a sale at the giver's price and publishes it encrypted for both", async () => {
+    mockQortalRequest('SIGN_TRANSACTION', (request) =>
+      sign(String(request.unsignedBytes))
+    );
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'pub' });
+    const result = await giveName({
+      name: 'spare',
+      amount: 2.5,
+      giver,
+      recipient,
+      now: () => NOW,
+    });
+    expect(result.kind).toBe('sent');
+
+    const [signRequest] = qortalCallsFor('SIGN_TRANSACTION');
+    // Signed, never sent: Hub would put the name on open sale at once.
+    expect(signRequest.process).toBe(false);
+    const unsigned = decodeSellName(
+      base58Decode(String(signRequest.unsignedBytes))!
+    )!;
+    expect(unsigned).toEqual({
+      timestamp: NOW,
+      txGroupId: 0,
+      reference: base58Decode(REFERENCE),
+      ownerPublicKey: base58Decode(GIVER_KEY),
+      name: 'spare',
+      amount: 250_000_000n,
+      fee: 1_000_000n,
+    });
+
+    const [publish] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    const { data64, ...request } = publish;
+    expect(request).toEqual({
+      action: 'PUBLISH_QDN_RESOURCE',
+      name: 'Giver',
+      service: 'DOCUMENT_PRIVATE',
+      identifier: expect.stringMatching(
+        /^nba-transfer-qgixxxx-qrexxxx-20261219-[a-z0-9]{6}$/
+      ),
+      title: 'NBA transfer package for spare',
+      description:
+        'Signed name-transfer package prepared by Names for the intended transferee.',
+      tags: ['qassets-nba', 'qassets-nba-transfer', 'encryption - direct'],
+      encrypt: true,
+      publicKeys: [TAKER_KEY, GIVER_KEY],
+    });
+    const pkg = fromBase64(String(data64));
+    // Every field Q-Assets writes, and nothing else.
+    expect(Object.keys(pkg).sort()).toEqual(
+      [
+        'version',
+        'type',
+        'createdAt',
+        'packageIdentifier',
+        'transferName',
+        'amount',
+        'note',
+        'transferor',
+        'transferee',
+        'sellerSignedTransaction',
+        'reencryptedResources',
+      ].sort()
+    );
+    expect(pkg).toMatchObject({
+      version: 1,
+      type: 'qassets-nba-transfer',
+      createdAt: NOW,
+      packageIdentifier: request.identifier,
+      transferName: 'spare',
+      amount: 2.5,
+      transferor: { address: GIVER, name: 'Giver', publicKey: GIVER_KEY },
+      transferee: { address: TAKER, name: 'Taker', publicKey: TAKER_KEY },
+      reencryptedResources: [],
+    });
+    expect(pkg.sellerSignedTransaction).toBe(
+      sign(String(signRequest.unsignedBytes))
+    );
+  });
+
+  it('publishes nothing when Hub signs nothing, or something else', async () => {
+    mockQortalRequest('SIGN_TRANSACTION', () => {
+      throw new Error('User declined request');
+    });
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'pub' });
+    expect(
+      await giveName({ name: 'spare', amount: 2.5, giver, recipient })
+    ).toEqual({
+      kind: 'failed',
+      step: 'sign',
+      message: 'User declined request',
+    });
+    mockQortalRequest('SIGN_TRANSACTION', () => signedSale('spare', 9));
+    expect(
+      (await giveName({ name: 'spare', amount: 2.5, giver, recipient })).kind
+    ).toBe('failed');
+    expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toEqual([]);
+  });
+
+  it('says when the publish is refused', async () => {
+    mockQortalRequest('SIGN_TRANSACTION', (request) =>
+      sign(String(request.unsignedBytes))
+    );
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', () => {
+      throw new Error('Insufficient balance');
+    });
+    expect(
+      await giveName({ name: 'spare', amount: 2.5, giver, recipient })
+    ).toEqual({
+      kind: 'failed',
+      step: 'publish',
+      message: 'Insufficient balance',
+    });
+  });
+});
+
+describe('finding the recipient', () => {
+  it('reads a name or an address, with the public key to encrypt for', async () => {
+    mockFetchRoute('/names/Taker', { name: 'Taker', owner: TAKER });
+    mockFetchRoute('/names/primary', { name: 'Taker' });
+    mockFetchRoute(`/addresses/${TAKER}`, {
+      address: TAKER,
+      publicKey: TAKER_KEY,
+    });
+    expect(await lookupRecipient(' Taker ')).toEqual({
+      kind: 'found',
+      recipient: { address: TAKER, name: 'Taker', publicKey: TAKER_KEY },
+    });
+    expect(await lookupRecipient(TAKER)).toEqual({
+      kind: 'found',
+      recipient: { address: TAKER, name: 'Taker', publicKey: TAKER_KEY },
+    });
+  });
+
+  it('says when nobody has the name, or the account has no key yet', async () => {
+    mockFetchRoute('/names/', { error: 401, message: 'name unknown' });
+    mockFetchRoute('/names/primary', {});
+    mockFetchRoute(`/addresses/${OTHER}`, { address: OTHER, publicKey: null });
+    mockFetchRoute(
+      `/addresses/${GIVER}`,
+      () =>
+        new Response(
+          JSON.stringify({ error: 124, message: 'address unknown' }),
+          { status: 400 }
+        )
+    );
+    expect(await lookupRecipient('nobody')).toEqual({ kind: 'unknown' });
+    expect(await lookupRecipient(GIVER)).toEqual({ kind: 'unknown' });
+    expect(await lookupRecipient(OTHER)).toEqual({
+      kind: 'found',
+      recipient: { address: OTHER, name: null, publicKey: null },
+    });
+  });
+});
+
+describe("reading an account's gifts", () => {
+  const forMe = giftPackage('spare', 2.5);
+  const fromMe = giftPackage('extra', 1, {
+    packageIdentifier: 'nba-transfer-qrexxxx-qsoxxxx-20261219-extra1',
+    transferor: { address: TAKER, name: 'Taker', publicKey: GIVER_KEY },
+    transferee: { address: OTHER, name: null, publicKey: TAKER_KEY },
+  });
+  // Made to look like the giver's, published under someone else's name.
+  const forged = giftPackage('forged', 1, {
+    packageIdentifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-forged',
+  });
+  const packages: Record<string, GiftPackage> = {
+    'nba-transfer-qgixxxx-qrexxxx-20261219-spare': forMe,
+    'nba-transfer-qrexxxx-qsoxxxx-20261219-extra1': fromMe,
+    'nba-transfer-qgixxxx-qrexxxx-20261219-forged': forged,
+  };
+
+  beforeEach(() => {
+    mockFetchRoute('/arbitrary/resources/searchsimple', [
+      {
+        name: 'Giver',
+        identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-spare',
+        size: 1300,
+        created: NOW,
+      },
+      {
+        name: 'Taker',
+        identifier: 'nba-transfer-qrexxxx-qsoxxxx-20261219-extra1',
+        size: 1300,
+        created: NOW - 1,
+      },
+      {
+        name: 'Mallory',
+        identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-forged',
+        size: 1300,
+        created: NOW - 2,
+      },
+      // Withdrawn in Q-Assets.
+      {
+        name: 'Giver',
+        identifier: 'nba-transfer-qgixxxx-qrexxxx-20261218-gone00',
+        size: 1,
+        created: NOW - 3,
+      },
+      // Between two other accounts.
+      {
+        name: 'Else',
+        identifier: 'nba-transfer-qsoxxxx-qgixxxx-20261219-theirs',
+        size: 1300,
+        created: NOW - 4,
+      },
+    ]);
+    mockFetchRoute('/names/Giver', { name: 'Giver', owner: GIVER });
+    mockFetchRoute('/names/Taker', { name: 'Taker', owner: TAKER });
+    mockFetchRoute('/names/Mallory', { name: 'Mallory', owner: OTHER });
+    mockQortalRequest(
+      'FETCH_QDN_RESOURCE',
+      (request) => `enc:${String(request.identifier)}`
+    );
+    mockQortalRequest('DECRYPT_DATA', (request) =>
+      toBase64(packages[String(request.encryptedData).slice(4)])
+    );
+  });
+
+  it('opens only packages naming the address, and keeps those from their giver', async () => {
+    const { incoming, outgoing } = await loadGifts(TAKER);
+    expect(incoming.map((g) => g.pkg.transferName)).toEqual(['spare']);
+    expect(outgoing.map((g) => g.pkg.transferName)).toEqual(['extra']);
+    expect(
+      qortalCallsFor('FETCH_QDN_RESOURCE').map((call) => call.identifier)
+    ).toEqual([
+      'nba-transfer-qgixxxx-qrexxxx-20261219-spare',
+      'nba-transfer-qrexxxx-qsoxxxx-20261219-extra1',
+      'nba-transfer-qgixxxx-qrexxxx-20261219-forged',
+    ]);
+    // A package is opened once a session.
+    await loadGifts(TAKER);
+    expect(qortalCallsFor('FETCH_QDN_RESOURCE')).toHaveLength(3);
+    expect(fetchCallsFor('/arbitrary/resources/searchsimple')[0]).toBe(
+      '/arbitrary/resources/searchsimple?service=DOCUMENT_PRIVATE&identifier=nba-transfer-&prefix=true&limit=100&offset=0&reverse=true'
+    );
+  });
+});
+
+describe('purchase and payment back', () => {
+  it('finds the recipient buying it from the giver at the price', async () => {
+    const g = gift();
+    mockFetchRoute('/transactions/search', (url) =>
+      url.searchParams.get('txType') === 'BUY_NAME'
+        ? [
+            {
+              signature: 'other-price',
+              timestamp: NOW + 10,
+              blockHeight: 5,
+              creatorAddress: TAKER,
+              seller: GIVER,
+              name: 'spare',
+              amount: '3.00000000',
+            },
+            {
+              signature: 'bought',
+              timestamp: NOW + 20,
+              blockHeight: 6,
+              creatorAddress: TAKER,
+              seller: GIVER,
+              name: 'spare',
+              amount: '2.50000000',
+            },
+          ]
+        : [
+            {
+              signature: 'old',
+              timestamp: NOW,
+              blockHeight: 1,
+              creatorAddress: GIVER,
+              recipient: TAKER,
+              amount: '2.50000000',
+            },
+            {
+              signature: 'back',
+              timestamp: NOW + 30,
+              creatorAddress: GIVER,
+              recipient: TAKER,
+              amount: '2.50000000',
+            },
+          ]
+    );
+    expect(await findGiftPurchase(g)).toEqual({
+      signature: 'bought',
+      timestamp: NOW + 20,
+      confirmed: true,
+    });
+    expect(await findPayback(g, NOW + 20)).toEqual({
+      signature: 'back',
+      timestamp: NOW + 30,
+      confirmed: false,
+    });
+    expect(await findPayback(g, NOW + 31)).toBeNull();
+    expect(fetchCallsFor('/transactions/search')).toEqual([
+      `/transactions/search?txType=BUY_NAME&address=${TAKER}&confirmationStatus=CONFIRMED&limit=50&reverse=true`,
+      `/transactions/search?txType=PAYMENT&address=${GIVER}&confirmationStatus=BOTH&limit=50&reverse=true`,
+      `/transactions/search?txType=PAYMENT&address=${GIVER}&confirmationStatus=BOTH&limit=50&reverse=true`,
+    ]);
+  });
+});
+
+describe("the recipient's side", () => {
+  let processed: string[];
+  let listedAt: number | null;
+
+  beforeEach(() => {
+    processed = [];
+    listedAt = null;
+    mockFetchRoute('/names/spare', () =>
+      listedAt === null
+        ? { name: 'spare', owner: GIVER, isForSale: false }
+        : {
+            name: 'spare',
+            owner: GIVER,
+            isForSale: true,
+            salePrice: String(listedAt),
+          }
+    );
+    mockFetchRoute(`/addresses/${GIVER}`, {
+      address: GIVER,
+      publicKey: GIVER_KEY,
+    });
+    mockFetchRoute('/transactions/unitfee', '1000000');
+    mockFetchRoute(`/addresses/balance/${TAKER}`, '2.51');
+    mockFetchRoute(`/addresses/balance/${GIVER}`, '0.01');
+    mockFetchRoute('/transactions/process', (_url, init) => {
+      processed.push(String(init?.body));
+      listedAt = 2.5;
+      return { type: 'SELL_NAME' };
+    });
+  });
+
+  async function run(
+    g = gift(),
+    extra: Partial<Parameters<typeof listGift>[0]> = {}
+  ) {
+    const steps: ListStep[] = [];
+    const result = await listGift({
+      gift: g,
+      buyerAddress: TAKER,
+      onStep: (step) => steps.push(step),
+      now: () => NOW,
+      sleep: async () => {},
+      ...extra,
+    });
+    return { result, steps };
+  }
+
+  it("sends the giver's signed sale and waits for it to be on sale", async () => {
+    const { result, steps } = await run();
+    expect(result).toEqual({ kind: 'listed' });
+    expect(steps).toEqual(['checking', 'listing', 'waiting']);
+    expect(processed).toEqual([gift().pkg.sellerSignedTransaction]);
+  });
+
+  it('goes straight to buying when it is already on sale at the price', async () => {
+    listedAt = 2.5;
+    expect((await run()).result).toEqual({ kind: 'listed' });
+    expect(processed).toEqual([]);
+  });
+
+  it("puts nothing on sale that can't end with the purchase", async () => {
+    const cases: Array<[() => void, string]> = [
+      [() => (listedAt = 9), 'other_price'],
+      [
+        () => mockFetchRoute('/names/spare', { name: 'spare', owner: OTHER }),
+        'changed_hands',
+      ],
+      [() => mockFetchRoute(`/addresses/balance/${TAKER}`, '2.5'), 'short'],
+      [
+        () => mockFetchRoute(`/addresses/balance/${GIVER}`, '0.009'),
+        'giver_fee',
+      ],
+      [
+        () =>
+          mockFetchRoute(`/addresses/${GIVER}`, {
+            address: GIVER,
+            publicKey: TAKER_KEY,
+          }),
+        'not_owner',
+      ],
+      [
+        () =>
+          mockFetchRoute('/names/spare', {
+            error: 401,
+            message: 'name unknown',
+          }),
+        'node',
+      ],
+    ];
+    for (const [arrange, reason] of cases) {
+      arrange();
+      expect((await run()).result).toEqual({ kind: 'failed', reason });
+      listedAt = null;
+      mockFetchRoute('/names/spare', () =>
+        listedAt === null
+          ? { name: 'spare', owner: GIVER, isForSale: false }
+          : {
+              name: 'spare',
+              owner: GIVER,
+              isForSale: true,
+              salePrice: String(listedAt),
+            }
+      );
+      mockFetchRoute(`/addresses/balance/${TAKER}`, '2.51');
+      mockFetchRoute(`/addresses/balance/${GIVER}`, '0.01');
+      mockFetchRoute(`/addresses/${GIVER}`, {
+        address: GIVER,
+        publicKey: GIVER_KEY,
+      });
+    }
+    const late = gift();
+    expect((await run(late, { now: () => late.until })).result).toEqual({
+      kind: 'failed',
+      reason: 'expired',
+    });
+    expect(processed).toEqual([]);
+  });
+
+  it('says what Core refused, and goes on when it was sent before', async () => {
+    mockFetchRoute(
+      '/transactions/process',
+      () =>
+        new Response(
+          JSON.stringify({
+            error: 1203,
+            message: 'transaction invalid: NAME_ALREADY_FOR_SALE',
+          }),
+          { status: 400 }
+        )
+    );
+    expect((await run()).result).toEqual({
+      kind: 'failed',
+      reason: 'refused',
+      detail: 'transaction invalid: NAME_ALREADY_FOR_SALE',
+    });
+    mockFetchRoute('/transactions/process', () => {
+      listedAt = 2.5;
+      return new Response(
+        '{"error":1203,"message":"transaction invalid: TRANSACTION_ALREADY_EXISTS"}',
+        { status: 400 }
+      );
+    });
+    expect((await run()).result).toEqual({ kind: 'listed' });
+  });
+
+  it('stops when someone else buys it first, or the block is late', async () => {
+    mockFetchRoute('/transactions/process', () => {
+      mockFetchRoute('/names/spare', { name: 'spare', owner: OTHER });
+      return {};
+    });
+    expect((await run()).result).toEqual({
+      kind: 'failed',
+      reason: 'bought_first',
+    });
+
+    mockFetchRoute('/names/spare', {
+      name: 'spare',
+      owner: GIVER,
+      isForSale: false,
+    });
+    mockFetchRoute('/transactions/process', {});
+    let clock = NOW;
+    let naps = 0;
+    const { result } = await run(gift(), {
+      now: () => clock,
+      sleep: async (ms) => {
+        naps++;
+        clock += ms;
+      },
+    });
+    expect(result).toEqual({ kind: 'failed', reason: 'slow' });
+    expect(naps).toBe(150);
+  });
+
+  it('stops when the dialog closes', async () => {
+    let alive = true;
+    mockFetchRoute('/transactions/process', () => {
+      alive = false;
+      return {};
+    });
+    expect((await run(gift(), { isAlive: () => alive })).result).toEqual({
+      kind: 'stopped',
+    });
+  });
+});
