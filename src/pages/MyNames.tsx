@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { styled } from '@mui/material/styles';
 import { useAtom, useAtomValue } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import { useTranslation } from 'react-i18next';
@@ -17,11 +18,28 @@ import { AccountOverview } from '../components/AccountOverview';
 import { GiftsCard } from '../components/gifts/GiftsCard';
 import { NamesToolbar } from '../components/names/NamesToolbar';
 import { useCompactOnScroll } from '../hooks/useCompactOnScroll';
+import { useStickyHeights } from '../hooks/useStickyHeights';
 import { useGifts } from '../hooks/useGifts';
 import { useNameData } from '../hooks/useNameData';
 import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
 import { shortAddress } from '../utils/format';
+import { scrollParent } from '../utils/scrollParent';
 import { strikeNames } from '../utils/strikeNames';
+
+/**
+ * The account card, kept at the top while the page scrolls under it, with
+ * the page's own colour just above and below it, so the names scrolling
+ * under it never show around it.
+ */
+const StickyCard = styled('div')(({ theme }) => ({
+  position: 'sticky',
+  top: 0,
+  zIndex: 3,
+  margin: theme.spacing(-1, 0),
+  padding: theme.spacing(1, 0),
+  paddingTop: `calc(${theme.spacing(1)} + var(--hub-safe-top))`,
+  backgroundColor: theme.palette.background.default,
+}));
 
 export const MyNames = () => {
   const { t } = useTranslation(['core']);
@@ -48,9 +66,26 @@ export const MyNames = () => {
   const [value, setValue] = useState('');
   const [filterValue, setFilterValue] = useState('');
   const [sort, setSort] = useAtom(myNamesSortAtom);
-  // The account card folds to a slim bar while the names scroll, and the
+  // The page scrolls as one, from anywhere on it: the account card, then the
+  // primary name and the search under it stay at the top, and the names
+  // scroll under them. Undefined until the page has looked for its scroller.
+  const [scroller, setScroller] = useState<HTMLElement | null>();
+  const findScroller = useCallback((el: HTMLDivElement | null) => {
+    if (el) setScroller(scrollParent(el));
+  }, []);
+  // The card folds to a slim bar while the page is scrolled down, and the
   // primary name's row into it.
-  const fold = useCompactOnScroll();
+  const fold = useCompactOnScroll(scroller ?? null);
+  const sticky = useStickyHeights(scroller ?? null);
+  // The page opens at its top, and leaves the next one at its top too: the
+  // app's main area stays the same while pages come and go in it.
+  useEffect(() => {
+    if (!scroller) return;
+    scroller.scrollTop = 0;
+    return () => {
+      scroller.scrollTop = 0;
+    };
+  }, [scroller]);
 
   useEffect(() => {
     const handler = setTimeout(() => setFilterValue(value), 300);
@@ -84,11 +119,24 @@ export const MyNames = () => {
   return (
     <>
       <PageHeader
+        // The slim card takes its place at the top, with the name in it.
+        sticky={false}
         title={t('core:header.my_names', cap)}
         subtitle={subtitle && strikeNames(subtitle, [primaryName])}
       />
-      <PageBody $maxWidth={880} sx={{ flex: 1, minHeight: 0 }}>
-        <AccountOverview compact={fold.compact} />
+      <PageBody
+        ref={findScroller}
+        $maxWidth={880}
+        // The card folding moves what is under it; the page keeps its scroll
+        // position rather than chasing a name on screen.
+        sx={{ flex: '1 0 auto', overflowAnchor: 'none' }}
+      >
+        {/* Signed out, there is no card, and no room is kept for one. */}
+        {signedIn ? (
+          <StickyCard ref={sticky.cardRef}>
+            <AccountOverview compact={fold.compact} />
+          </StickyCard>
+        ) : null}
         <PendingTxsList />
         <GiftsCard
           incoming={gifts.incoming}
@@ -117,7 +165,8 @@ export const MyNames = () => {
             />
           }
           sort={sort}
-          scrollerRef={fold.scrollerRef}
+          scrollParent={scroller}
+          headRef={sticky.headRef}
           compact={fold.compact}
           giftOffers={giftOffers}
           onGiftSent={() => void gifts.reload()}

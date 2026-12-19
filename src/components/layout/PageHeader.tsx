@@ -8,8 +8,11 @@ const SEARCH_WIDTH = 420;
 /** From this header width the search fits in the middle of the title row. */
 const WIDE_HEADER = 880;
 
-const Header = styled('header')(({ theme }) => ({
-  position: 'sticky',
+const Header = styled('header', {
+  shouldForwardProp: (prop) => prop !== '$sticky',
+})<{ $sticky: boolean }>(({ theme, $sticky }) => ({
+  // Not sticky, it still stacks above what scrolls under it.
+  position: $sticky ? 'sticky' : 'relative',
   top: 0,
   zIndex: theme.zIndex.appBar - 1,
   // The layout follows the header's own width, whatever the navigation takes.
@@ -63,6 +66,11 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** The page's search (PageSearch), in the same place on every page. */
   search?: ReactNode;
+  /**
+   * Whether it stays at the top while the page scrolls (the default), or
+   * scrolls away, for a page that keeps its own bar at the top.
+   */
+  sticky?: boolean;
 }
 
 export function PageHeader({
@@ -70,9 +78,10 @@ export function PageHeader({
   subtitle,
   actions,
   search,
+  sticky = true,
 }: PageHeaderProps) {
   return (
-    <Header>
+    <Header $sticky={sticky}>
       <Row $search={Boolean(search)}>
         <div style={{ gridArea: 'title', minWidth: 0 }}>
           <Typography
