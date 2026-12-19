@@ -77,6 +77,8 @@ import {
   RowSkeletons,
   RowTitle,
 } from '../names/ListStates';
+import { strikeNames } from '../../utils/strikeNames';
+import { NameText } from '../names/NameText';
 
 interface NameRow {
   name: string;
@@ -313,7 +315,9 @@ export const NameTable = ({
             flexWrap: 'wrap',
           }}
         >
-          <RowTitle>{row.name}</RowTitle>
+          <RowTitle>
+            <NameText name={row.name} />
+          </RowTitle>
           {row.isPrimary ? (
             <Tooltip title={t('core:tooltips.primary_name', cap)} arrow>
               <Chip
@@ -349,10 +353,13 @@ export const NameTable = ({
         ) : null}
         {giftOffers[row.name] !== undefined ? (
           <RowMeta>
-            {t('core:gift.offered_to', {
-              recipient: giftOffers[row.name],
-              ...cap,
-            })}
+            {strikeNames(
+              t('core:gift.offered_to', {
+                recipient: giftOffers[row.name],
+                ...cap,
+              }),
+              [giftOffers[row.name]]
+            )}
           </RowMeta>
         ) : null}
       </RowMain>
@@ -679,10 +686,13 @@ const UpdateNameModal = ({
           }}
         >
           <DialogTitle id="alert-dialog-title">
-            {t('core:update_name.new_title', {
-              name: modalFunctionsUpdateName.data?.name,
-              postProcess: 'capitalizeFirstChar',
-            })}
+            {strikeNames(
+              t('core:update_name.new_title', {
+                name: modalFunctionsUpdateName.data?.name,
+                postProcess: 'capitalizeFirstChar',
+              }),
+              [modalFunctionsUpdateName.data?.name]
+            )}
           </DialogTitle>
           <DialogContent
             sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}

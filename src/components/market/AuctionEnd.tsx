@@ -24,13 +24,14 @@ import { auctionsVersionAtom } from '../../state/global/names';
 import type { Bid } from '../../utils/auctionRules';
 import { formatDateTime, formatQort } from '../../utils/format';
 import { toAtomic } from '../../utils/sellNameTx';
+import { strikeNames } from '../../utils/strikeNames';
 
 /** While the winner waits for the seller to sign, the sale is looked for again this often. */
 const NAME_SALE_POLL_MS = 60_000;
 
 type Notice = {
   severity: 'success' | 'info' | 'warning' | 'error';
-  text: string;
+  text: ReactNode;
 };
 
 /** The auction's signed sale as its search row says: read once, then every minute while `poll`. */
@@ -157,10 +158,10 @@ export function AuctionEnd({
     if (result.kind === 'sent') {
       setNotice({
         severity: 'success',
-        text: t('core:auction.end.signed_sent', {
-          winner: winner.bidder,
-          ...cap,
-        }),
+        text: strikeNames(
+          t('core:auction.end.signed_sent', { winner: winner.bidder, ...cap }),
+          [winner.bidder]
+        ),
       });
       sale.refresh();
       bump((n) => n + 1);
@@ -169,11 +170,14 @@ export function AuctionEnd({
     } else {
       setNotice({
         severity: 'error',
-        text: t(`core:auction.end.sign_errors.${result.reason}`, {
-          winner: winner.bidder,
-          reason: result.message ? `: ${result.message}` : '',
-          ...cap,
-        }),
+        text: strikeNames(
+          t(`core:auction.end.sign_errors.${result.reason}`, {
+            winner: winner.bidder,
+            reason: result.message ? `: ${result.message}` : '',
+            ...cap,
+          }),
+          [winner.bidder]
+        ),
       });
     }
   };
@@ -188,10 +192,10 @@ export function AuctionEnd({
     if (sent) {
       setNotice({
         severity: 'success',
-        text: t('core:auction.end.list_sent', {
-          winner: winner.bidder,
-          ...cap,
-        }),
+        text: strikeNames(
+          t('core:auction.end.list_sent', { winner: winner.bidder, ...cap }),
+          [winner.bidder]
+        ),
       });
       bump((n) => n + 1);
     }
@@ -216,19 +220,22 @@ export function AuctionEnd({
       if (!bought)
         setNotice({
           severity: 'warning',
-          text: t('core:auction.end.buy_failed', {
-            name: auction.name,
-            ...cap,
-          }),
+          text: strikeNames(
+            t('core:auction.end.buy_failed', { name: auction.name, ...cap }),
+            [auction.name]
+          ),
         });
     } else {
       setNotice({
         severity: 'error',
-        text: t(`core:auction.end.errors.${result.reason}`, {
-          name: auction.name,
-          seller,
-          ...cap,
-        }),
+        text: strikeNames(
+          t(`core:auction.end.errors.${result.reason}`, {
+            name: auction.name,
+            seller,
+            ...cap,
+          }),
+          [auction.name, seller]
+        ),
       });
     }
     setRunning(null);
@@ -273,21 +280,27 @@ export function AuctionEnd({
     if (listed)
       next = (
         <Alert severity="info">
-          {t('core:auction.end.listed', {
-            price,
-            winner: winner.bidder,
-            ...cap,
-          })}
+          {strikeNames(
+            t('core:auction.end.listed', {
+              price,
+              winner: winner.bidder,
+              ...cap,
+            }),
+            [winner.bidder]
+          )}
         </Alert>
       );
     else if (primaryLocked)
       next = (
         <Alert severity="warning">
-          {t('core:auction.end.primary_locked', {
-            winner: winner.bidder,
-            price,
-            ...cap,
-          })}
+          {strikeNames(
+            t('core:auction.end.primary_locked', {
+              winner: winner.bidder,
+              price,
+              ...cap,
+            }),
+            [winner.bidder]
+          )}
         </Alert>
       );
     else if (sale.loading)
@@ -297,44 +310,61 @@ export function AuctionEnd({
     else if (live && note)
       next = (
         <Alert severity="info">
-          {t('core:auction.end.signed', {
-            winner: winner.bidder,
-            price,
-            until: formatDateTime(note.until),
-            ...cap,
-          })}
+          {strikeNames(
+            t('core:auction.end.signed', {
+              winner: winner.bidder,
+              price,
+              until: formatDateTime(note.until),
+              ...cap,
+            }),
+            [winner.bidder]
+          )}
         </Alert>
       );
     else if (forWinner)
       next = (
         <Alert severity="warning">
-          {t('core:auction.end.expired', { winner: winner.bidder, ...cap })}
+          {strikeNames(
+            t('core:auction.end.expired', { winner: winner.bidder, ...cap }),
+            [winner.bidder]
+          )}
           {signButtons(true)}
         </Alert>
       );
     else
       next = (
         <Alert severity="success">
-          {t('core:auction.end.won', { winner: winner.bidder, price, ...cap })}
+          {strikeNames(
+            t('core:auction.end.won', { winner: winner.bidder, price, ...cap }),
+            [winner.bidder]
+          )}
           {signButtons(false)}
         </Alert>
       );
   } else if (listed && running !== 'buy') {
     next = (
       <Alert severity="success">
-        {t('core:auction.end.you_listed', { seller, ...cap })}
+        {strikeNames(t('core:auction.end.you_listed', { seller, ...cap }), [
+          seller,
+        ])}
       </Alert>
     );
   } else if (live || running === 'buy') {
     next = (
       <Alert severity="success">
         {note
-          ? t('core:auction.end.you_signed', {
-              seller,
-              until: formatDateTime(note.until),
-              ...cap,
-            })
-          : t('core:auction.end.you_buying', { name: auction.name, ...cap })}
+          ? strikeNames(
+              t('core:auction.end.you_signed', {
+                seller,
+                until: formatDateTime(note.until),
+                ...cap,
+              }),
+              [seller]
+            )
+          : strikeNames(
+              t('core:auction.end.you_buying', { name: auction.name, ...cap }),
+              [auction.name]
+            )}
         {primaryForSale ? (
           <Box sx={{ mt: 1 }}>{t('core:market.primary_for_sale', cap)}</Box>
         ) : null}
@@ -352,19 +382,28 @@ export function AuctionEnd({
   } else if (sale.loading) {
     next = (
       <Alert severity="success">
-        {t('core:auction.end.you_checking', { price, seller, ...cap })}
+        {strikeNames(
+          t('core:auction.end.you_checking', { price, seller, ...cap }),
+          [seller]
+        )}
       </Alert>
     );
   } else if (forWinner) {
     next = (
       <Alert severity="success">
-        {t('core:auction.end.you_expired', { price, seller, ...cap })}
+        {strikeNames(
+          t('core:auction.end.you_expired', { price, seller, ...cap }),
+          [seller]
+        )}
       </Alert>
     );
   } else {
     next = (
       <Alert severity="success">
-        {t('core:auction.end.you_waiting', { price, seller, ...cap })}
+        {strikeNames(
+          t('core:auction.end.you_waiting', { price, seller, ...cap }),
+          [seller]
+        )}
       </Alert>
     );
   }

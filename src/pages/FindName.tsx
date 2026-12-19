@@ -33,6 +33,7 @@ import { useOpenLink } from '../hooks/useOpenLink';
 import { usePagedNames } from '../hooks/usePagedNames';
 import { formatDate, formatQort } from '../utils/format';
 import { explorerNameLink } from '../utils/openQortalLink';
+import { NameText } from '../components/names/NameText';
 
 export const FindName = () => {
   const { t } = useTranslation(['core']);
@@ -83,7 +84,7 @@ export const FindName = () => {
                   },
                 }}
               >
-                {info.name}
+                <NameText name={info.name} />
               </ButtonBase>
             </RowTitle>
             {mine ? (

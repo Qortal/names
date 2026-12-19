@@ -25,6 +25,8 @@ import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { NameAvatar } from '../names/NameAvatar';
+import { strikeNames } from '../../utils/strikeNames';
+import { NameText } from '../names/NameText';
 
 /** Prices up to here stay exact to 8 decimals in a number. */
 export const MAX_GIFT_PRICE = 1_000_000;
@@ -172,9 +174,14 @@ export function GiveNameDialog({
               <NameAvatar name={lookup.recipient.name} size={20} />
             ) : null}
             <span>
-              {lookup.recipient.name
-                ? `${lookup.recipient.name} · ${shortAddress(lookup.recipient.address)}`
-                : lookup.recipient.address}
+              {lookup.recipient.name ? (
+                <>
+                  <NameText name={lookup.recipient.name} />
+                  {` · ${shortAddress(lookup.recipient.address)}`}
+                </>
+              ) : (
+                lookup.recipient.address
+              )}
             </span>
           </Stack>
         );
@@ -211,25 +218,31 @@ export function GiveNameDialog({
         {name ? <NameAvatar name={name} size={40} /> : null}
         {/* The dialog is named by the title's words, not the avatar's button. */}
         <span id="give-name-title">
-          {t('core:gift.give.title', { name: name ?? '', ...cap })}
+          {strikeNames(
+            t('core:gift.give.title', { name: name ?? '', ...cap }),
+            [name]
+          )}
         </span>
       </DialogTitle>
       <DialogContent>
         {sent ? (
           <Alert severity="success" role="status">
-            {t('core:gift.give.sent', {
-              name,
-              recipient:
-                sent.pkg.transferee.name ??
-                shortAddress(sent.pkg.transferee.address),
-              until: formatDateTime(sent.until),
-              ...cap,
-            })}
+            {strikeNames(
+              t('core:gift.give.sent', {
+                name,
+                recipient:
+                  sent.pkg.transferee.name ??
+                  shortAddress(sent.pkg.transferee.address),
+                until: formatDateTime(sent.until),
+                ...cap,
+              }),
+              [name, sent.pkg.transferee.name]
+            )}
           </Alert>
         ) : (
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
-              {t('core:gift.give.intro', { name, ...cap })}
+              {strikeNames(t('core:gift.give.intro', { name, ...cap }), [name])}
             </Typography>
             <TextField
               label={t('core:gift.give.to', cap)}
@@ -273,14 +286,19 @@ export function GiveNameDialog({
               }}
             />
             <Alert severity="warning">
-              {t('core:gift.give.open_sale', { name, ...cap })}
+              {strikeNames(t('core:gift.give.open_sale', { name, ...cap }), [
+                name,
+              ])}
             </Alert>
             <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
               <Typography component="li" variant="body2">
-                {t('core:gift.give.step_pay', {
-                  recipient: recipientLabel || '…',
-                  ...cap,
-                })}
+                {strikeNames(
+                  t('core:gift.give.step_pay', {
+                    recipient: recipientLabel || '…',
+                    ...cap,
+                  }),
+                  [recipientLabel]
+                )}
               </Typography>
               <Typography component="li" variant="body2">
                 {t('core:gift.give.step_until', cap)}

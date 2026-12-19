@@ -80,6 +80,11 @@ describe('avatar helpers', () => {
     expect(nameInitial('éva')).toBe('É');
     expect(nameInitial('🙂smile')).toBe('🙂');
     expect(nameInitial('')).toBe('');
+    // Not a blank for a name that starts with an invisible character.
+    expect(nameInitial(`${String.fromCodePoint(0x2800)}alice`)).toBe('A');
+    expect(nameInitial(String.fromCodePoint(0x2800))).toBe(
+      String.fromCodePoint(0x2800)
+    );
   });
 
   it('shows an avatar full screen when it is clicked', async () => {

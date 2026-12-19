@@ -11,6 +11,7 @@ import { CopyAddressButton } from '../components/names/CopyAddressButton';
 import { NameAvatar } from '../components/names/NameAvatar';
 import { nameInitial } from '../utils/avatar';
 import { shortAddress } from '../utils/format';
+import { NameText } from '../components/names/NameText';
 
 const Section = styled('section')(({ theme }) => ({
   display: 'flex',
@@ -85,7 +86,11 @@ export const Settings = () => {
               )}
               <Copy>
                 <Typography sx={{ fontWeight: 700 }} noWrap>
-                  {primaryName || t('core:settings.no_primary_name', cap)}
+                  {primaryName ? (
+                    <NameText name={primaryName} />
+                  ) : (
+                    t('core:settings.no_primary_name', cap)
+                  )}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" noWrap>
                   {address

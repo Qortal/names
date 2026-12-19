@@ -9,6 +9,8 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { avatarUrl } from '../../utils/avatar';
+import { useSpokenName } from '../../hooks/useSpokenName';
+import { strikeNames } from '../../utils/strikeNames';
 
 interface AvatarViewerProps {
   name: string;
@@ -25,6 +27,7 @@ export function AvatarViewer({ name, version, onClose }: AvatarViewerProps) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const spoken = useSpokenName();
   // It starts with the name, which keeps its case.
   const label = t('core:avatar.of', { name });
   const titleId = useId();
@@ -75,7 +78,7 @@ export function AvatarViewer({ name, version, onClose }: AvatarViewerProps) {
             whiteSpace: 'nowrap',
           }}
         >
-          {label}
+          {strikeNames(label, [name])}
         </Typography>
         <IconButton
           aria-label={t('core:actions.close', cap)}
@@ -105,7 +108,7 @@ export function AvatarViewer({ name, version, onClose }: AvatarViewerProps) {
           <Box
             component="img"
             src={avatarUrl(name, version)}
-            alt={label}
+            alt={spoken(label, [name])}
             onLoad={() => setState('ready')}
             onError={() => setState('error')}
             sx={{

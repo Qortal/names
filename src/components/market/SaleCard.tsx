@@ -9,6 +9,8 @@ import { scheduledPhase } from '../../utils/auctionRules';
 import type { MarketItem } from '../../utils/market';
 import { NameAvatar } from '../names/NameAvatar';
 import { Amount, SellerLine } from './parts';
+import { NameText } from '../names/NameText';
+import { useSpokenName } from '../../hooks/useSpokenName';
 
 interface SaleCardProps {
   item: MarketItem;
@@ -23,6 +25,7 @@ interface SaleCardProps {
 /** One name for sale: avatar, name, seller, and its price or auction. */
 export function SaleCard({ item, now, mine, pending, onOpen }: SaleCardProps) {
   const { t } = useTranslation(['core']);
+  const spoken = useSpokenName();
   const cap = { postProcess: 'capitalizeFirstChar' };
   const auction = item.auction;
   const standing = useAuctionStanding(auction, now);
@@ -40,7 +43,7 @@ export function SaleCard({ item, now, mine, pending, onOpen }: SaleCardProps) {
     <Paper
       component="article"
       variant="outlined"
-      aria-label={item.name}
+      aria-label={spoken(item.name)}
       sx={{
         p: 2,
         borderRadius: 2,
@@ -66,7 +69,7 @@ export function SaleCard({ item, now, mine, pending, onOpen }: SaleCardProps) {
               overflowWrap: 'anywhere',
             }}
           >
-            {item.name}
+            <NameText name={item.name} />
           </Typography>
           {mine ? (
             <Typography variant="body2" color="text.secondary">
@@ -137,7 +140,7 @@ export function SaleCard({ item, now, mine, pending, onOpen }: SaleCardProps) {
           variant={mine || pending ? 'outlined' : 'contained'}
           onClick={() => onOpen(item)}
           aria-haspopup="dialog"
-          aria-label={`${label}: ${item.name}`}
+          aria-label={`${label}: ${spoken(item.name)}`}
           sx={{ minHeight: 40, flexShrink: 0, ml: 'auto' }}
         >
           {label}

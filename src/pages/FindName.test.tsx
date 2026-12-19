@@ -194,6 +194,28 @@ describe('Find a name', () => {
     );
     expect(await screen.findByText('market ?name=bob')).toBeInTheDocument();
   });
+
+  it('strikes a name that hides characters, as Qortal Hub does', async () => {
+    const fake = `bob${String.fromCodePoint(0x2800)}`;
+    mockFetchRoute('/names', [
+      ...NAMES,
+      {
+        name: fake,
+        owner: 'QImpostorAddressXXXXXXXXXXXXXXXXX',
+        registered: Date.UTC(2025, 0, 1),
+      },
+    ]);
+    renderPage();
+    const impostor = await screen.findByRole('button', {
+      name: `${fake}, name has hidden characters`,
+    });
+    expect(impostor.querySelector('[data-hidden-characters]')).not.toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'bob' })
+        .querySelector('[data-hidden-characters]')
+    ).toBeNull();
+  });
 });
 
 describe('countByService', () => {

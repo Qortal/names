@@ -12,6 +12,8 @@ import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { fromAtomic } from '../../utils/sellNameTx';
 import { NameAvatar } from '../names/NameAvatar';
 import { AcceptGiftDialog } from './AcceptGiftDialog';
+import { NameText } from '../names/NameText';
+import { useSpokenName } from '../../hooks/useSpokenName';
 
 const Card = styled('section')(({ theme }) => ({
   flexShrink: 0,
@@ -40,8 +42,8 @@ const Lines = styled('ul')({
 });
 
 function Party({ address, name }: { address: string; name?: string | null }) {
-  const primary = useSellerName(address);
-  return <>{primary ?? name ?? shortAddress(address)}</>;
+  const known = useSellerName(address) ?? name;
+  return known ? <NameText name={known} /> : <>{shortAddress(address)}</>;
 }
 
 function GiftLine({
@@ -61,6 +63,7 @@ function GiftLine({
   pending: boolean;
 }) {
   const { t } = useTranslation(['core']);
+  const spoken = useSpokenName();
   const cap = { postProcess: 'capitalizeFirstChar' };
   const { gift, status } = view;
   const name = gift.pkg.transferName;
@@ -91,7 +94,7 @@ function GiftLine({
         disabled={pending}
         onClick={onOpen}
         aria-haspopup="dialog"
-        aria-label={`${t(status === 'open' ? 'core:gift.accept_short' : 'core:actions.buy', cap)}: ${name}`}
+        aria-label={`${t(status === 'open' ? 'core:gift.accept_short' : 'core:actions.buy', cap)}: ${spoken(name)}`}
       >
         {t(
           status === 'open' ? 'core:gift.accept_short' : 'core:actions.buy',
@@ -122,11 +125,12 @@ function GiftLine({
         >
           {incoming ? (
             <>
-              {name} · {t('core:gift.from')} <Party address={party.address} />
+              <NameText name={name} /> · {t('core:gift.from')}{' '}
+              <Party address={party.address} />
             </>
           ) : (
             <>
-              {name} · {t('core:gift.to')}{' '}
+              <NameText name={name} /> · {t('core:gift.to')}{' '}
               <Party address={party.address} name={partyName} />
             </>
           )}

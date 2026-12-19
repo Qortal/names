@@ -25,6 +25,8 @@ import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { PublishedSummary } from '../names/PublishedSummary';
 import { AuctionBox } from './AuctionBox';
 import { SellerLine } from './parts';
+import { strikeNames } from '../../utils/strikeNames';
+import { NameText } from '../names/NameText';
 
 export interface SaleDialogProps {
   item: MarketItem;
@@ -166,7 +168,7 @@ export function SaleDialog({
             component="h2"
             sx={{ fontWeight: 700, fontSize: 22, overflowWrap: 'anywhere' }}
           >
-            {item.name}
+            <NameText name={item.name} />
           </Typography>
           {mine ? (
             <Typography variant="body2" color="text.secondary">
@@ -192,7 +194,10 @@ export function SaleDialog({
             title={t('core:market.comes_with', cap)}
           >
             <Typography variant="body2" color="text.secondary">
-              {t('core:market.comes_with_hint', { name: item.name, ...cap })}
+              {strikeNames(
+                t('core:market.comes_with_hint', { name: item.name, ...cap }),
+                [item.name]
+              )}
             </Typography>
             <PublishedSummary name={item.name} />
           </Section>

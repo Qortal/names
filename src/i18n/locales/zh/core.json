@@ -351,7 +351,9 @@
     "more_actions": "更多操作",
     "sign_in": "登录 Qortal 以查看您的名称",
     "in_auction": "拍卖中",
-    "auction_ended": "拍卖已结束"
+    "auction_ended": "拍卖已结束",
+    "hidden_characters": "此名称包含隐藏字符，可能在冒充另一个名称",
+    "hidden_characters_note": "名称包含隐藏字符"
   },
   "costs": {
     "fee": "交易手续费",

@@ -1,6 +1,7 @@
 import { Box, Button, Typography, useTheme } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import ErrorIcon from '@mui/icons-material/Error';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Availability } from '../interfaces';
 import { BarSpinner } from '../common/Spinners/BarSpinner/BarSpinner';
@@ -10,6 +11,7 @@ import {
   NAME_MIN_BYTES,
   nameByteLength,
 } from '../utils/nameRules';
+import { strikeNames } from '../utils/strikeNames';
 
 interface NameCheckMessageProps {
   name: string;
@@ -31,7 +33,7 @@ export const NameCheckMessage = ({
   const theme = useTheme();
   const typed = name.trim();
   const iconSx = { color: theme.palette.text.primary };
-  const line = (icon: React.ReactNode, text: string) => (
+  const line = (icon: ReactNode, text: ReactNode) => (
     <Box sx={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
       {icon}
       <Typography>{text}</Typography>
@@ -48,17 +50,20 @@ export const NameCheckMessage = ({
     case Availability.AVAILABLE:
       return line(
         <CheckIcon sx={iconSx} />,
-        t(`core:${scope}.name_available`, { name: typed })
+        strikeNames(t(`core:${scope}.name_available`, { name: typed }), [typed])
       );
     case Availability.NOT_AVAILABLE:
       return line(
         <ErrorIcon sx={iconSx} />,
-        check.takenBy && check.takenBy !== typed
-          ? t('core:new_name.name_looks_like', {
-              name: typed,
-              taken: check.takenBy,
-            })
-          : t(`core:${scope}.name_unavailable`, { name: typed })
+        strikeNames(
+          check.takenBy && check.takenBy !== typed
+            ? t('core:new_name.name_looks_like', {
+                name: typed,
+                taken: check.takenBy,
+              })
+            : t(`core:${scope}.name_unavailable`, { name: typed }),
+          [typed, check.takenBy]
+        )
       );
     case Availability.INVALID: {
       if (check.problem === 'short' || check.problem === 'long') {

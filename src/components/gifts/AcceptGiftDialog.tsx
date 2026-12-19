@@ -24,6 +24,8 @@ import { fromAtomic } from '../../utils/sellNameTx';
 import { DialogSection, Facts } from '../names/DialogParts';
 import { NameAvatar } from '../names/NameAvatar';
 import { PublishedSummary } from '../names/PublishedSummary';
+import { strikeNames } from '../../utils/strikeNames';
+import { NameText } from '../names/NameText';
 
 type Phase =
   | { kind: 'idle' }
@@ -148,7 +150,10 @@ export function AcceptGiftDialog({
   if (phase.kind === 'bought') {
     state = (
       <Alert severity="success" role="status">
-        {t('core:gift.accept.bought', { name, giver, ...cap })}
+        {strikeNames(t('core:gift.accept.bought', { name, giver, ...cap }), [
+          name,
+          giver,
+        ])}
       </Alert>
     );
   } else if (phase.kind === 'running') {
@@ -164,33 +169,42 @@ export function AcceptGiftDialog({
   } else if (phase.kind === 'failed') {
     state = (
       <Alert severity="error">
-        {t(`core:gift.accept.errors.${phase.reason}`, {
-          name,
-          giver,
-          ...cap,
-        })}
+        {strikeNames(
+          t(`core:gift.accept.errors.${phase.reason}`, {
+            name,
+            giver,
+            ...cap,
+          }),
+          [name, giver]
+        )}
         {phase.detail ? ` (${phase.detail})` : ''}
       </Alert>
     );
   } else if (phase.kind === 'buy_failed') {
     state = (
       <Alert severity="warning">
-        {t('core:gift.accept.buy_failed', {
-          name,
-          price: formatQort(price),
-          ...cap,
-        })}
+        {strikeNames(
+          t('core:gift.accept.buy_failed', {
+            name,
+            price: formatQort(price),
+            ...cap,
+          }),
+          [name]
+        )}
       </Alert>
     );
   } else if (view.status !== 'open' && view.status !== 'listed') {
     state = (
       <Alert severity={view.status === 'given' ? 'success' : 'info'}>
-        {t(`core:gift.accept.status.${view.status}`, {
-          name,
-          giver,
-          until: formatDateTime(gift.until),
-          ...cap,
-        })}
+        {strikeNames(
+          t(`core:gift.accept.status.${view.status}`, {
+            name,
+            giver,
+            until: formatDateTime(gift.until),
+            ...cap,
+          }),
+          [name, giver]
+        )}
       </Alert>
     );
   } else if (pending) {
@@ -230,14 +244,17 @@ export function AcceptGiftDialog({
             component="h2"
             sx={{ fontWeight: 700, fontSize: 20, overflowWrap: 'anywhere' }}
           >
-            {name}
+            <NameText name={name} />
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {t('core:gift.accept.offered_by', {
-              giver,
-              until: formatDateTime(gift.until),
-              ...cap,
-            })}
+            {strikeNames(
+              t('core:gift.accept.offered_by', {
+                giver,
+                until: formatDateTime(gift.until),
+                ...cap,
+              }),
+              [giver]
+            )}
           </Typography>
         </Box>
       </DialogTitle>
@@ -248,7 +265,9 @@ export function AcceptGiftDialog({
             title={t('core:market.comes_with', cap)}
           >
             <Typography variant="body2" color="text.secondary">
-              {t('core:market.comes_with_hint', { name, ...cap })}
+              {strikeNames(t('core:market.comes_with_hint', { name, ...cap }), [
+                name,
+              ])}
             </Typography>
             <PublishedSummary name={name} />
           </DialogSection>
@@ -257,7 +276,10 @@ export function AcceptGiftDialog({
             title={t('core:gift.accept.how_title', cap)}
           >
             <Typography variant="body2" color="text.secondary">
-              {t('core:gift.accept.how', { name, giver, ...cap })}
+              {strikeNames(t('core:gift.accept.how', { name, giver, ...cap }), [
+                name,
+                giver,
+              ])}
             </Typography>
             <Box
               sx={{
@@ -280,11 +302,14 @@ export function AcceptGiftDialog({
             </Box>
             {offerOpen && phase.kind !== 'bought' ? (
               <Alert severity="warning">
-                {t('core:gift.accept.open_sale', {
-                  name,
-                  price: formatQort(price),
-                  ...cap,
-                })}
+                {strikeNames(
+                  t('core:gift.accept.open_sale', {
+                    name,
+                    price: formatQort(price),
+                    ...cap,
+                  }),
+                  [name]
+                )}
               </Alert>
             ) : null}
             {state}

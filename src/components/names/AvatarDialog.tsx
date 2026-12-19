@@ -27,6 +27,8 @@ import { useUnitFee } from '../../hooks/useNamesApi';
 import { avatarVersionsAtom, forceRefreshAtom } from '../../state/global/names';
 import { CostSummary } from './CostSummary';
 import { NameAvatar } from './NameAvatar';
+import { strikeNames } from '../../utils/strikeNames';
+import { NameText } from './NameText';
 
 /**
  * Sets or replaces a name's avatar: THUMBNAIL `qortal_avatar` under the
@@ -148,7 +150,7 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
       aria-labelledby="avatar-dialog-title"
     >
       <DialogTitle id="avatar-dialog-title">
-        {t('core:avatar.title_for', { name, ...cap })}
+        {strikeNames(t('core:avatar.title_for', { name, ...cap }), [name])}
       </DialogTitle>
       <DialogContent
         sx={{
@@ -207,7 +209,7 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
             >
               <Avatar src={pickedSrc} alt="" sx={{ width: 40, height: 40 }} />
               <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>
-                {name}
+                <NameText name={name} />
               </Typography>
               <Avatar src={pickedSrc} alt="" sx={{ width: 24, height: 24 }} />
             </Box>
@@ -235,7 +237,7 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
           color="text.secondary"
           sx={{ textAlign: 'center' }}
         >
-          {t('core:avatar.public', { name, ...cap })}
+          {strikeNames(t('core:avatar.public', { name, ...cap }), [name])}
         </Typography>
         <Box sx={{ width: '100%' }}>
           <CostSummary fee={fee} balance={balance} />

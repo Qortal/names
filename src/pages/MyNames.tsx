@@ -19,6 +19,7 @@ import { useGifts } from '../hooks/useGifts';
 import { useNameData } from '../hooks/useNameData';
 import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
 import { shortAddress } from '../utils/format';
+import { strikeNames } from '../utils/strikeNames';
 
 export const MyNames = () => {
   const { t } = useTranslation(['core']);
@@ -77,7 +78,7 @@ export const MyNames = () => {
     <>
       <PageHeader
         title={t('core:header.my_names', cap)}
-        subtitle={subtitle}
+        subtitle={subtitle && strikeNames(subtitle, [primaryName])}
         actions={<RegisterName />}
         search={
           signedIn ? (

@@ -14,6 +14,7 @@ import {
   toLocalInput,
   type AuctionFormValues,
 } from '../../utils/auctionForm';
+import { strikeNames } from '../../utils/strikeNames';
 
 const DURATIONS = [1, 3, 7, 14];
 
@@ -140,7 +141,7 @@ export function AuctionFields({
         ))}
       </TextField>
       <Typography variant="body2" color="text.secondary">
-        {t('core:auction.form.note', { name, ...cap })}
+        {strikeNames(t('core:auction.form.note', { name, ...cap }), [name])}
       </Typography>
     </Box>
   );
