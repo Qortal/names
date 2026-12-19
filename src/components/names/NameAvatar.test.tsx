@@ -1,6 +1,8 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../i18n/i18n';
 import { resetNamesApiCaches } from '../../api/names';
 import { avatarVersionsAtom } from '../../state/global/names';
 import { fetchCallsFor, mockFetchRoute } from '../../test/setup';
@@ -78,5 +80,65 @@ describe('avatar helpers', () => {
     expect(nameInitial('éva')).toBe('É');
     expect(nameInitial('🙂smile')).toBe('🙂');
     expect(nameInitial('')).toBe('');
+  });
+
+  it('shows an avatar full screen when it is clicked', async () => {
+    mockFetchRoute('/arbitrary/resources/searchsimple', [{ name: 'alice' }]);
+    renderAvatars(['alice', 'bob']);
+    const button = await screen.findByRole('button', {
+      name: "View alice's avatar",
+    });
+    // A name without an avatar is only its letter.
+    expect(screen.queryAllByRole('button')).toHaveLength(1);
+    await userEvent.click(button);
+    const viewer = screen.getByRole('dialog', { name: "alice's avatar" });
+    expect(
+      within(viewer).getByRole('heading', { name: "alice's avatar" })
+    ).toBeVisible();
+    expect(within(viewer).getByAltText("alice's avatar")).toHaveAttribute(
+      'src',
+      avatarUrl('alice')
+    );
+    await userEvent.click(
+      within(viewer).getByRole('button', { name: 'Close' })
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says so when the picture does not load', async () => {
+    mockFetchRoute('/arbitrary/resources/searchsimple', [{ name: 'alice' }]);
+    renderAvatars(['alice']);
+    await userEvent.click(
+      await screen.findByRole('button', { name: "View alice's avatar" })
+    );
+    const viewer = screen.getByRole('dialog', { name: "alice's avatar" });
+    expect(
+      within(viewer).getByRole('progressbar', { name: 'Loading the picture' })
+    ).toBeInTheDocument();
+    act(() => {
+      within(viewer)
+        .getByAltText("alice's avatar")
+        .dispatchEvent(new Event('error'));
+    });
+    expect(within(viewer).getByRole('alert')).toHaveTextContent(
+      "The picture couldn't be loaded"
+    );
+  });
+
+  it('is only a picture where it sits inside another control', async () => {
+    mockFetchRoute('/arbitrary/resources/searchsimple', [{ name: 'alice' }]);
+    render(
+      <Provider store={createStore()}>
+        <button type="button">
+          <NameAvatar name="alice" viewable={false} />
+          alice
+        </button>
+      </Provider>
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('img')).not.toBeNull()
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'alice' })).toBeInTheDocument();
   });
 });

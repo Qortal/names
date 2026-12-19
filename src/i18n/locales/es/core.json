@@ -107,7 +107,11 @@
     "choose_other": "elegir otra imagen",
     "hint": "las imágenes se guardan como WebP, de 1200 px de ancho como máximo. Los GIF conservan su animación y pueden pesar hasta 500 KB.",
     "public": "todos verán este avatar con {{name}}: en Qortal Hub, en otras Q-Apps y aquí.",
-    "preview": "así se verá"
+    "preview": "así se verá",
+    "view": "ver el avatar de {{name}}",
+    "of": "avatar de {{name}}",
+    "loading": "cargando la imagen",
+    "load_failed": "no se pudo cargar la imagen"
   },
   "market": {
     "responses": {

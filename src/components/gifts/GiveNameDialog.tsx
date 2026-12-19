@@ -207,12 +207,12 @@ export function GiveNameDialog({
       maxWidth="sm"
       aria-labelledby="give-name-title"
     >
-      <DialogTitle
-        id="give-name-title"
-        sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
-      >
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         {name ? <NameAvatar name={name} size={40} /> : null}
-        {t('core:gift.give.title', { name: name ?? '', ...cap })}
+        {/* The dialog is named by the title's words, not the avatar's button. */}
+        <span id="give-name-title">
+          {t('core:gift.give.title', { name: name ?? '', ...cap })}
+        </span>
       </DialogTitle>
       <DialogContent>
         {sent ? (
