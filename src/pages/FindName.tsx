@@ -1,5 +1,13 @@
-import { Box, ButtonBase, Chip, CircularProgress } from '@mui/material';
+import {
+  Box,
+  ButtonBase,
+  Chip,
+  CircularProgress,
+  IconButton,
+  Tooltip,
+} from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import { useGlobal } from 'qapp-core';
 import { useEffect, useState } from 'react';
@@ -21,8 +29,10 @@ import {
 } from '../components/names/ListStates';
 import { NameAvatar } from '../components/names/NameAvatar';
 import { NamePreview } from '../components/names/NamePreview';
+import { useOpenLink } from '../hooks/useOpenLink';
 import { usePagedNames } from '../hooks/usePagedNames';
-import { formatDate, formatQort, shortAddress } from '../utils/format';
+import { formatDate, formatQort } from '../utils/format';
+import { explorerNameLink } from '../utils/openQortalLink';
 
 export const FindName = () => {
   const { t } = useTranslation(['core']);
@@ -32,6 +42,7 @@ export const FindName = () => {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<NameInfo | null>(null);
   const list = usePagedNames(query);
+  const openLink = useOpenLink();
 
   useEffect(() => {
     const handle = setTimeout(() => setQuery(value.trim()), 300);
@@ -40,16 +51,9 @@ export const FindName = () => {
 
   const row = (info: NameInfo) => {
     const mine = Boolean(auth?.address) && info.owner === auth?.address;
-    const meta = [
-      shortAddress(info.owner),
-      info.registered
-        ? t('core:find.registered_on', {
-            date: formatDate(info.registered),
-          })
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const registered = info.registered
+      ? t('core:find.registered_on', { date: formatDate(info.registered) })
+      : '';
     return (
       <Row sx={{ position: 'relative' }}>
         <NameAvatar name={info.name} />
@@ -96,9 +100,51 @@ export const FindName = () => {
               />
             ) : null}
           </Box>
-          <RowMeta>{meta}</RowMeta>
+          {/* The owner's whole address: a shortened one can't be told from
+              a look-alike. On a phone it has a line of its own. */}
+          <RowMeta>
+            <Box
+              component="span"
+              sx={{
+                display: { xs: 'block', sm: 'inline' },
+                fontSize: { xs: 12, sm: 'inherit' },
+              }}
+            >
+              {info.owner}
+            </Box>
+            {registered ? (
+              <Box
+                component="span"
+                sx={{ display: { xs: 'block', sm: 'inline' } }}
+              >
+                <Box
+                  component="span"
+                  sx={{ display: { xs: 'none', sm: 'inline' } }}
+                >
+                  {' · '}
+                </Box>
+                {registered}
+              </Box>
+            ) : null}
+          </RowMeta>
         </RowMain>
-        <ChevronRightIcon aria-hidden sx={{ color: 'text.secondary' }} />
+        {/* Above the row's button, which covers the rest of the row. */}
+        <Tooltip title={t('core:find.open_explorer', cap)}>
+          <IconButton
+            aria-label={t('core:find.open_explorer_for', {
+              name: info.name,
+              ...cap,
+            })}
+            onClick={() => openLink(explorerNameLink(info.name))}
+            sx={{ position: 'relative', zIndex: 1, color: 'text.secondary' }}
+          >
+            <OpenInNewRoundedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <ChevronRightIcon
+          aria-hidden
+          sx={{ color: 'text.secondary', display: { xs: 'none', sm: 'block' } }}
+        />
       </Row>
     );
   };

@@ -387,7 +387,9 @@
     "open_app": "apri app",
     "link_copied": "Hub non ha potuto aprire il link qui, quindi è stato copiato: incollalo nella barra degli indirizzi di Hub.",
     "link_failed": "impossibile aprire o copiare il link",
-    "view_sale": "vedilo in Nomi in vendita"
+    "view_sale": "vedilo in Nomi in vendita",
+    "open_explorer": "apri nell'explorer di Q-Mintership",
+    "open_explorer_for": "apri {{name}} nell'explorer di Q-Mintership"
   },
   "gift": {
     "title": "nomi regalati",

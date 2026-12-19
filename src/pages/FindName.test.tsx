@@ -104,7 +104,29 @@ describe('Find a name', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByText(/For sale · 12 QORT/)).toBeInTheDocument();
-    expect(screen.getByText(/QBobOwn…XXXXXX/)).toBeInTheDocument();
+    // The whole address: a shortened one can't be told from a look-alike.
+    expect(
+      screen.getByText('QBobOwnerAddressXXXXXXXXXXXXXXXXXX')
+    ).toBeInTheDocument();
+    expect(screen.getByText('registered May 6, 2023')).toBeInTheDocument();
+  });
+
+  it("opens each name in Q-Mintership's explorer", async () => {
+    mockQortalRequest('OPEN_NEW_TAB', true);
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: "Open bob in Q-Mintership's explorer",
+      })
+    );
+    expect(qortalCallsFor('OPEN_NEW_TAB')).toEqual([
+      {
+        action: 'OPEN_NEW_TAB',
+        qortalLink: 'qortal://APP/Q-Mintership/explorer/account/bob',
+      },
+    ]);
+    // It opens the explorer, not the name's preview.
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('searches Core when a query is typed', async () => {
@@ -136,6 +158,9 @@ describe('Find a name', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'bob' }));
     const dialog = screen.getByRole('dialog', { name: 'bob' });
     expect(within(dialog).getByText('Owner')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('QBobOwnerAddressXXXXXXXXXXXXXXXXXX')
+    ).toBeInTheDocument();
     expect(within(dialog).getByText('12 QORT')).toBeInTheDocument();
     expect(await within(dialog).findByText('DOCUMENT · 2')).toBeInTheDocument();
     expect(within(dialog).getByText('MAIL_PRIVATE · 1')).toBeInTheDocument();
@@ -150,6 +175,15 @@ describe('Find a name', () => {
     expect(qortalCallsFor('OPEN_NEW_TAB')).toEqual([
       { action: 'OPEN_NEW_TAB', qortalLink: 'qortal://WEBSITE/bob' },
     ]);
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: "Open in Q-Mintership's explorer",
+      })
+    );
+    expect(qortalCallsFor('OPEN_NEW_TAB')[1]).toEqual({
+      action: 'OPEN_NEW_TAB',
+      qortalLink: 'qortal://APP/Q-Mintership/explorer/account/bob',
+    });
   });
 
   it('links a name for sale to the market', async () => {
