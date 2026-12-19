@@ -2,9 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useCompactOnScroll } from './useCompactOnScroll';
 
-/** A scroller with the given room to scroll, its position set by hand. */
-function makeScroller(room: number) {
-  const el = document.createElement('div');
+/** An element that scrolls by hand, with the given room to scroll. */
+function scrollable(el: HTMLElement, room: number) {
   let top = 0;
   Object.defineProperty(el, 'clientHeight', { value: 400 });
   Object.defineProperty(el, 'scrollHeight', { value: 400 + room });
@@ -14,18 +13,28 @@ function makeScroller(room: number) {
       top = value;
     },
   });
-  const scrollTo = (value: number) => {
+  return (value: number) => {
     top = value;
     el.dispatchEvent(new Event('scroll'));
   };
-  return { el, scrollTo };
 }
 
+/** The list, inside a page that scrolls as the app's main area does. */
 function setup(room = 1000) {
   const hook = renderHook(() => useCompactOnScroll());
-  const scroller = makeScroller(room);
-  act(() => hook.result.current.scrollerRef(scroller.el));
-  return { hook, ...scroller };
+  const page = document.createElement('main');
+  page.style.overflowY = 'auto';
+  const list = document.createElement('div');
+  page.append(list);
+  document.body.append(page);
+  const scrollTo = scrollable(list, room);
+  const scrollPageTo = scrollable(page, 100);
+  act(() => hook.result.current.scrollerRef(list));
+  const touch = (type: string, y: number) =>
+    page.dispatchEvent(
+      Object.assign(new Event(type), { touches: [{ clientY: y }] })
+    );
+  return { hook, list, page, scrollTo, scrollPageTo, touch };
 }
 
 describe('useCompactOnScroll', () => {
@@ -49,26 +58,49 @@ describe('useCompactOnScroll', () => {
     expect(hook.result.current.compact).toBe(false);
   });
 
+  it('folds when the page itself scrolls down, as on a short screen', () => {
+    const { hook, scrollPageTo } = setup(200);
+    act(() => scrollPageTo(40));
+    expect(hook.result.current.compact).toBe(true);
+    // The page no longer needs to scroll: that alone doesn't open it.
+    act(() => scrollPageTo(0));
+    expect(hook.result.current.compact).toBe(true);
+  });
+
+  it('opens on a scroll up or a pull down at the top', () => {
+    const { hook, list, scrollPageTo, touch } = setup();
+    act(() => scrollPageTo(40));
+    act(() => scrollPageTo(0));
+    act(() => {
+      list.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -40, bubbles: true })
+      );
+    });
+    expect(hook.result.current.compact).toBe(false);
+
+    act(() => scrollPageTo(40));
+    act(() => scrollPageTo(0));
+    act(() => touch('touchstart', 100));
+    act(() => touch('touchmove', 120));
+    expect(hook.result.current.compact).toBe(true);
+    act(() => touch('touchmove', 160));
+    expect(hook.result.current.compact).toBe(false);
+  });
+
   it('holds still while the search is being typed in', () => {
-    const { hook, scrollTo } = setup();
+    const { hook, scrollTo, scrollPageTo } = setup();
     act(() => scrollTo(300));
     act(() => hook.result.current.hold(true));
     // The results got shorter and the list went back to the top.
     act(() => scrollTo(0));
     expect(hook.result.current.compact).toBe(true);
     act(() => hook.result.current.hold(false));
-    expect(hook.result.current.compact).toBe(false);
-  });
-
-  it('unfolds on a scroll up when the list is already at the top', () => {
-    const { hook, el, scrollTo } = setup();
-    act(() => scrollTo(300));
     expect(hook.result.current.compact).toBe(true);
-    act(() => {
-      // Back at the top with no scroll event, as when the list got shorter.
-      el.scrollTop = 0;
-      el.dispatchEvent(new WheelEvent('wheel', { deltaY: -40 }));
-    });
+    act(() => scrollTo(0));
+    expect(hook.result.current.compact).toBe(false);
+    // Nor does the page fold it while the search is held.
+    act(() => hook.result.current.hold(true));
+    act(() => scrollPageTo(40));
     expect(hook.result.current.compact).toBe(false);
   });
 
