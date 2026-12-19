@@ -24,17 +24,25 @@
  */
 import { roundQort } from '../utils/auctionRules';
 import { base58Decode, base58Encode } from '../utils/base58';
+import { base64ToJson, jsonToBase64 } from '../utils/json64';
 import {
   decodeSellName,
-  encodeSellName,
-  isSignedCopy,
-  PUBLIC_KEY_LENGTH,
-  REFERENCE_LENGTH,
   toAtomic,
   TX_EXPIRY_MS,
   type SellNameTx,
 } from '../utils/sellNameTx';
 import { fetchNameState, primaryNameOf, type NameState } from './names';
+import {
+  accountOf,
+  coreText,
+  listSignedSale,
+  messageOf,
+  signSellName,
+  type ListResult,
+  type ListStep,
+} from './signedSale';
+
+export type { ListFailure, ListResult, ListStep } from './signedSale';
 
 export const GIFT_PREFIX = 'nba-transfer-';
 export const GIFT_SERVICE = 'DOCUMENT_PRIVATE';
@@ -52,9 +60,6 @@ const TOMBSTONE_BASE64 = 'ZA==';
 const TOMBSTONE_SIZE = 1;
 /** The recipient starts by this long before Core's 24 hours run out, so the sale is in a block in time. */
 export const GIFT_MARGIN_MS = 10 * 60_000;
-/** How often the recipient's app looks whether the sale is in a block yet, and for how long. */
-export const LISTING_POLL_MS = 4_000;
-export const LISTING_WAIT_MS = 10 * 60_000;
 /** A settled gift stays in the lists this long after it was made. */
 export const SETTLED_SHOWN_MS = 7 * 24 * 60 * 60_000;
 const SEARCH_PAGE = 100;
@@ -154,19 +159,6 @@ export function giftIdentifier(
   );
 }
 
-function jsonToBase64(value: unknown): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(value));
-  let text = '';
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text);
-}
-
-function base64ToJson(data: string): unknown {
-  const text = atob(data);
-  const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
-
 /**
  * The package as a gift, or null when it isn't a whole one: its sale signed,
  * a SELL_NAME of its name at its amount, from its giver's key when it names
@@ -221,57 +213,6 @@ export function giftStatus(
   return now < gift.until ? 'open' : 'expired';
 }
 
-// ------------------------------------------------------------ Core reads
-
-async function coreText(url: string): Promise<string> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url.split('?')[0]} failed: ${res.status}`);
-  return res.text();
-}
-
-/** A transaction type's fee, QORT × 10^8. */
-export async function unitFeeAtomic(txType: string): Promise<bigint> {
-  const fee = (
-    await coreText(`/transactions/unitfee?txType=${encodeURIComponent(txType)}`)
-  ).trim();
-  if (!/^\d{1,15}$/.test(fee)) throw new Error('No fee');
-  return BigInt(fee);
-}
-
-/** An address's QORT, QORT × 10^8. */
-export async function balanceOf(address: string): Promise<bigint> {
-  const balance = Number(
-    await coreText(`/addresses/balance/${encodeURIComponent(address)}`)
-  );
-  if (!Number.isFinite(balance) || balance < 0) throw new Error('No balance');
-  return toAtomic(balance);
-}
-
-/** An account's public key and last reference, or null when Core has never seen it. */
-export async function accountOf(
-  address: string
-): Promise<{ publicKey: string | null; reference: string | null } | null> {
-  const res = await fetch(`/addresses/${encodeURIComponent(address)}`);
-  const data = (await res.json().catch(() => null)) as {
-    publicKey?: unknown;
-    reference?: unknown;
-    error?: unknown;
-  } | null;
-  // Core answers an address it has never seen with an error.
-  if (data?.error !== undefined) return null;
-  if (!res.ok || !data) throw new Error(`/addresses failed: ${res.status}`);
-  return {
-    publicKey:
-      typeof data.publicKey === 'string' && data.publicKey
-        ? data.publicKey
-        : null,
-    reference:
-      typeof data.reference === 'string' && data.reference
-        ? data.reference
-        : null,
-  };
-}
-
 export interface Recipient {
   address: string;
   /** Their primary name, or the name typed. */
@@ -318,13 +259,6 @@ export async function lookupRecipient(input: string): Promise<RecipientLookup> {
   }
 }
 
-/** A 64-byte reference: the account's last one, or random bytes (Core checks only the length since 2022). */
-function referenceBytes(reference: string | null): Uint8Array {
-  const bytes = reference ? base58Decode(reference) : null;
-  if (bytes && bytes.length === REFERENCE_LENGTH) return bytes;
-  return crypto.getRandomValues(new Uint8Array(REFERENCE_LENGTH));
-}
-
 // ------------------------------------------------------------ the giver
 
 export type GiveResult =
@@ -335,16 +269,6 @@ export type GiveResult =
       step: 'prepare' | 'sign' | 'publish';
       message: string;
     };
-
-/** Hub's reason, as an Error, a string or an object with one. */
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'string') return error;
-  const record = error as { message?: unknown; error?: unknown } | null;
-  if (typeof record?.message === 'string') return record.message;
-  if (typeof record?.error === 'string') return record.error;
-  return '';
-}
 
 /**
  * The giver signs a sale of the name at the amount (Hub's SIGN_TRANSACTION,
@@ -360,48 +284,14 @@ export async function giveName(args: {
   now?: () => number;
 }): Promise<GiveResult> {
   const { name, giver, recipient } = args;
-  const now = args.now ?? Date.now;
-  let unsigned: Uint8Array;
-  let created: number;
-  try {
-    const ownerPublicKey = base58Decode(giver.publicKey);
-    if (!ownerPublicKey || ownerPublicKey.length !== PUBLIC_KEY_LENGTH) {
-      return { kind: 'failed', step: 'prepare', message: 'public key' };
-    }
-    const [fee, account] = await Promise.all([
-      unitFeeAtomic('SELL_NAME'),
-      accountOf(giver.address),
-    ]);
-    created = now();
-    unsigned = encodeSellName({
-      timestamp: created,
-      txGroupId: 0,
-      reference: referenceBytes(account?.reference ?? null),
-      ownerPublicKey,
-      name,
-      amount: toAtomic(args.amount),
-      fee,
-    });
-  } catch (error) {
-    return { kind: 'failed', step: 'prepare', message: messageOf(error) };
-  }
-
-  let signed: string;
-  try {
-    // Signed only: the recipient sends it when they accept.
-    const answer: unknown = await qortalRequest({
-      action: 'SIGN_TRANSACTION',
-      unsignedBytes: base58Encode(unsigned),
-      process: false,
-    });
-    const bytes = typeof answer === 'string' ? base58Decode(answer) : null;
-    if (!bytes || !isSignedCopy(bytes, unsigned)) {
-      return { kind: 'failed', step: 'sign', message: '' };
-    }
-    signed = answer as string;
-  } catch (error) {
-    return { kind: 'failed', step: 'sign', message: messageOf(error) };
-  }
+  const signing = await signSellName({
+    name,
+    amount: args.amount,
+    seller: { address: giver.address, publicKey: giver.publicKey },
+    now: args.now,
+  });
+  if (signing.kind === 'failed') return signing;
+  const { signed, created } = signing;
 
   const identifier = giftIdentifier(
     giver.address,
@@ -692,56 +582,6 @@ export async function findPayback(
 
 // ------------------------------------------------------------ the recipient
 
-export type ListStep = 'checking' | 'listing' | 'waiting';
-
-/** Why the recipient's app stopped short; the name is on sale at the price only when `listed`. */
-export type ListFailure =
-  | 'node'
-  | 'changed_hands'
-  | 'other_price'
-  | 'expired'
-  | 'not_owner'
-  | 'short'
-  | 'giver_fee'
-  | 'refused'
-  | 'bought_first'
-  | 'slow';
-
-export type ListResult =
-  | { kind: 'listed' }
-  | { kind: 'failed'; reason: ListFailure; detail?: string }
-  | { kind: 'stopped' };
-
-const sleepFor = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** Sends a signed transaction (Core's POST /transactions/process, which needs no API key). */
-async function processSigned(
-  signed: string
-): Promise<{ ok: true } | { ok: false; message: string }> {
-  try {
-    const res = await fetch('/transactions/process', {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain', 'X-API-VERSION': '2' },
-      body: signed,
-    });
-    if (res.ok) return { ok: true };
-    const text = await res.text().catch(() => '');
-    // Sent before (another try, or the other app): it is on its way.
-    if (text.includes('TRANSACTION_ALREADY_EXISTS')) return { ok: true };
-    let message = '';
-    try {
-      const data = JSON.parse(text) as { message?: unknown };
-      message = typeof data?.message === 'string' ? data.message : '';
-    } catch {
-      message = '';
-    }
-    return { ok: false, message };
-  } catch (error) {
-    return { ok: false, message: messageOf(error) };
-  }
-}
-
 /**
  * The recipient's side up to the purchase: check that the name is still the
  * giver's and not on sale at another price, that the signed sale is the
@@ -750,7 +590,7 @@ async function processSigned(
  * nobody able to buy it; send the giver's signed sale; wait for it to be in
  * a block. The caller then buys it through Hub, as the Buy button does.
  */
-export async function listGift(args: {
+export function listGift(args: {
   gift: Gift;
   buyerAddress: string;
   onStep?: (step: ListStep) => void;
@@ -758,61 +598,13 @@ export async function listGift(args: {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }): Promise<ListResult> {
-  const { gift } = args;
-  const now = args.now ?? Date.now;
-  const sleep = args.sleep ?? sleepFor;
-  const alive = args.isAlive ?? (() => true);
-  const name = gift.pkg.transferName;
-  const giver = gift.pkg.transferor.address;
-  const fail = (reason: ListFailure, detail?: string): ListResult => ({
-    kind: 'failed',
-    reason,
-    ...(detail ? { detail } : {}),
+  const { gift, ...rest } = args;
+  return listSignedSale({
+    ...rest,
+    name: gift.pkg.transferName,
+    seller: gift.pkg.transferor.address,
+    tx: gift.tx,
+    signed: gift.pkg.sellerSignedTransaction,
+    until: gift.until,
   });
-  const atPrice = (state: NameState | null) =>
-    !!state &&
-    state.forSale &&
-    state.price !== null &&
-    toAtomic(state.price) === gift.tx.amount;
-
-  args.onStep?.('checking');
-  let listed: boolean;
-  try {
-    const state = await fetchNameState(name);
-    if (!state) return fail('node');
-    if (state.owner !== giver) return fail('changed_hands');
-    listed = state.forSale;
-    if (listed && !atPrice(state)) return fail('other_price');
-    if (!listed) {
-      if (gift.until <= now()) return fail('expired');
-      const [account, buyFee, mine, theirs] = await Promise.all([
-        accountOf(giver),
-        unitFeeAtomic('BUY_NAME'),
-        balanceOf(args.buyerAddress),
-        balanceOf(giver),
-      ]);
-      if (account?.publicKey !== base58Encode(gift.tx.ownerPublicKey))
-        return fail('not_owner');
-      if (mine < gift.tx.amount + buyFee) return fail('short');
-      if (theirs < gift.tx.fee) return fail('giver_fee');
-    }
-  } catch {
-    return fail('node');
-  }
-  if (!alive()) return { kind: 'stopped' };
-  if (listed) return { kind: 'listed' };
-
-  args.onStep?.('listing');
-  const sent = await processSigned(gift.pkg.sellerSignedTransaction);
-  if (!sent.ok) return fail('refused', sent.message);
-  args.onStep?.('waiting');
-  const deadline = now() + LISTING_WAIT_MS;
-  for (;;) {
-    if (!alive()) return { kind: 'stopped' };
-    const state = await fetchNameState(name);
-    if (state && state.owner !== giver) return fail('bought_first');
-    if (atPrice(state)) return { kind: 'listed' };
-    if (now() >= deadline) return fail('slow');
-    await sleep(LISTING_POLL_MS);
-  }
 }
