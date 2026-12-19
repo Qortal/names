@@ -387,7 +387,9 @@
     "open_app": "App öffnen",
     "link_copied": "Hub konnte den Link hier nicht öffnen, daher wurde er kopiert: füge ihn in die Adressleiste von Hub ein.",
     "link_failed": "der Link konnte weder geöffnet noch kopiert werden",
-    "view_sale": "unter „Namen zum Verkauf“ ansehen"
+    "view_sale": "unter „Namen zum Verkauf“ ansehen",
+    "open_explorer": "im Explorer von Q-Mintership öffnen",
+    "open_explorer_for": "{{name}} im Explorer von Q-Mintership öffnen"
   },
   "gift": {
     "title": "Namensgeschenke",

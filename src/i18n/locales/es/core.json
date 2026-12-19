@@ -387,7 +387,9 @@
     "open_app": "abrir app",
     "link_copied": "Hub no pudo abrir el enlace aquí, así que se copió: pégalo en la barra de direcciones de Hub.",
     "link_failed": "no se pudo abrir ni copiar el enlace",
-    "view_sale": "verlo en Nombres en venta"
+    "view_sale": "verlo en Nombres en venta",
+    "open_explorer": "abrir en el explorador de Q-Mintership",
+    "open_explorer_for": "abrir {{name}} en el explorador de Q-Mintership"
   },
   "gift": {
     "title": "nombres regalados",

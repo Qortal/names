@@ -9,11 +9,14 @@ import {
   Typography,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import { useGlobal } from 'qapp-core';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { NameInfo } from '../../api/names';
-import { formatDate, formatQort, shortAddress } from '../../utils/format';
+import { useOpenLink } from '../../hooks/useOpenLink';
+import { formatDate, formatQort } from '../../utils/format';
+import { explorerNameLink } from '../../utils/openQortalLink';
 import { CopyAddressButton } from './CopyAddressButton';
 import { NameAvatar } from './NameAvatar';
 import { PublishedSummary } from './PublishedSummary';
@@ -40,6 +43,7 @@ export function NamePreview({ info, onClose }: NamePreviewProps) {
   const cap = { postProcess: 'capitalizeFirstChar' };
   const { auth } = useGlobal();
   const navigate = useNavigate();
+  const openLink = useOpenLink();
   const mine = Boolean(auth?.address) && info.owner === auth?.address;
   return (
     <Dialog
@@ -88,10 +92,13 @@ export function NamePreview({ info, onClose }: NamePreviewProps) {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
               <Box
                 component="span"
-                sx={{ fontFamily: 'ui-monospace, monospace' }}
-                title={info.owner}
+                sx={{
+                  fontFamily: 'ui-monospace, monospace',
+                  overflowWrap: 'anywhere',
+                  minWidth: 0,
+                }}
               >
-                {shortAddress(info.owner)}
+                {info.owner}
               </Box>
               <CopyAddressButton address={info.owner} size="small" />
             </Box>
@@ -116,7 +123,14 @@ export function NamePreview({ info, onClose }: NamePreviewProps) {
         </Typography>
         <PublishedSummary name={info.name} />
       </DialogContent>
-      <DialogActions>
+      <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1 }}>
+        <Button
+          endIcon={<OpenInNewRoundedIcon />}
+          onClick={() => openLink(explorerNameLink(info.name))}
+          sx={{ mr: 'auto' }}
+        >
+          {t('core:find.open_explorer', cap)}
+        </Button>
         {info.isForSale && !mine ? (
           <Button
             onClick={() =>
