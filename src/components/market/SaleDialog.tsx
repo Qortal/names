@@ -310,8 +310,7 @@ function BuyBox({
         <Alert severity="warning">{t('core:market.insufficient', cap)}</Alert>
       ) : (
         <Typography variant="body2" color="text.secondary">
-          {t('core:market.buy_confirm', cap)}. {t('core:market.cant_undo', cap)}
-          .
+          {t('core:market.buy_note', cap)}
         </Typography>
       )}
       <Button
