@@ -2,7 +2,8 @@ import { styled } from '@mui/material/styles';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { headerFill, primarySoft } from '../../hub-theme';
-import { isNavActive, NAV_ITEMS } from './navItems';
+import { useGlobal } from 'qapp-core';
+import { isNavActive, navItems } from './navItems';
 
 export const BOTTOM_NAV_HEIGHT = 60;
 
@@ -60,13 +61,14 @@ export function BottomNav() {
   const { t } = useTranslation(['core']);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const signedIn = Boolean(useGlobal().auth?.address);
   return (
     <Bar
       aria-label={t('core:header.navigation', {
         postProcess: 'capitalizeFirstChar',
       })}
     >
-      {NAV_ITEMS.map(({ labelKey, path, Icon }) => {
+      {navItems(signedIn).map(({ labelKey, path, Icon }) => {
         const label = t(`core:header.${labelKey}`, {
           postProcess: 'capitalizeFirstChar',
         });

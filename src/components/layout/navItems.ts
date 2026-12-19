@@ -15,8 +15,22 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'my_names', path: '/', Icon: BadgeOutlinedIcon },
   { labelKey: 'market', path: '/market', Icon: StorefrontOutlinedIcon },
   { labelKey: 'find', path: '/find', Icon: TravelExploreOutlinedIcon },
-  { labelKey: 'settings', path: '/settings', Icon: SettingsOutlinedIcon },
 ];
+
+const SETTINGS_ITEM: NavItem = {
+  labelKey: 'settings',
+  path: '/settings',
+  Icon: SettingsOutlinedIcon,
+};
+
+/**
+ * The pages in the navigation. Settings has its button on the account card
+ * at the top of My names, so it is listed only without an account, when
+ * that card isn't shown.
+ */
+export function navItems(signedIn: boolean): NavItem[] {
+  return signedIn ? NAV_ITEMS : [...NAV_ITEMS, SETTINGS_ITEM];
+}
 
 export function isNavActive(pathname: string, path: string): boolean {
   if (path === '/') return pathname === '/' || pathname === '';
