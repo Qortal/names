@@ -145,8 +145,8 @@ const Fold = styled('div', {
     opacity: $open ? 1 : 0,
     visibility: $open ? 'visible' : 'hidden',
     transition: $open
-      ? `${track} ${FOLD_MS}ms ease, opacity 200ms ease 60ms, visibility 0s`
-      : `${track} ${FOLD_MS}ms ease, opacity 120ms ease, visibility 0s ${FOLD_MS}ms`,
+      ? `${track} ${FOLD_MS}ms ease, margin ${FOLD_MS}ms ease, opacity 200ms ease 60ms, visibility 0s`
+      : `${track} ${FOLD_MS}ms ease, margin ${FOLD_MS}ms ease, opacity 120ms ease, visibility 0s ${FOLD_MS}ms`,
     '& > *': {
       minWidth: 0,
       minHeight: 0,
@@ -618,7 +618,12 @@ export function AccountOverview({
                   </Box>
                 </ButtonBase>
                 {/* On a slim phone card the pill itself still copies. */}
-                <Fold $axis="x" $open={!(compact && phone)}>
+                <Fold
+                  $axis="x"
+                  $open={!(compact && phone)}
+                  // Folded, it takes back the pill's gap before it too.
+                  sx={{ ml: compact && phone ? '-2px' : 0 }}
+                >
                   <div>
                     <Tooltip title={t('core:overview.show_qr', cap)}>
                       <ButtonBase
@@ -642,7 +647,12 @@ export function AccountOverview({
                   </div>
                 </Fold>
               </Pill>
-              <Fold $axis="x" $open={compact} sx={{ flexShrink: 0 }}>
+              <Fold
+                $axis="x"
+                $open={compact}
+                // Open only on the slim card; closed, it takes back its gap.
+                sx={{ flexShrink: 0, ml: compact ? 0 : -1 }}
+              >
                 <div>
                   {/* Only while folded, or the balance would be there twice. */}
                   {compact ? (
