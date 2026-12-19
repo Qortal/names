@@ -60,8 +60,6 @@ const TOMBSTONE_BASE64 = 'ZA==';
 const TOMBSTONE_SIZE = 1;
 /** The recipient starts by this long before Core's 24 hours run out, so the sale is in a block in time. */
 export const GIFT_MARGIN_MS = 10 * 60_000;
-/** A settled gift stays in the lists this long after it was made. */
-export const SETTLED_SHOWN_MS = 7 * 24 * 60 * 60_000;
 const SEARCH_PAGE = 100;
 const SEARCH_MAX_PAGES = 5;
 /** The most packages opened per load, newest first. */

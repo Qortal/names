@@ -191,7 +191,11 @@ export const History = () => {
       filter,
       events: chain.events,
       more: chain.more,
-      gifts: { incoming: gifts.incoming, outgoing: gifts.outgoing },
+      // Those that still need something too: My names shows only those.
+      gifts: {
+        incoming: [...gifts.incoming, ...gifts.past.incoming],
+        outgoing: [...gifts.outgoing, ...gifts.past.outgoing],
+      },
       address,
     });
   }, [
@@ -201,6 +205,7 @@ export const History = () => {
     chain.more,
     gifts.incoming,
     gifts.outgoing,
+    gifts.past,
   ]);
 
   const loadingChain = chain.status === 'loading' || chain.status === 'idle';

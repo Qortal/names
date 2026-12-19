@@ -55,7 +55,12 @@ export const MyNames = () => {
   // Asked again as names come and go, until the account has sold or bought one.
   const traded = useHasNameTrades(auth?.address ?? null, names.length);
   const hasHistory =
-    traded || gifts.incoming.length + gifts.outgoing.length > 0;
+    traded ||
+    gifts.incoming.length +
+      gifts.outgoing.length +
+      gifts.past.incoming.length +
+      gifts.past.outgoing.length >
+      0;
   const primaryForSale = usePrimaryForSale();
   // Names with an offer still open, for the rows: no second offer meanwhile.
   const giftOffers = useMemo(() => {
@@ -146,6 +151,7 @@ export const MyNames = () => {
         <GiftsCard
           incoming={gifts.incoming}
           outgoing={gifts.outgoing}
+          pastIncoming={gifts.past.incoming}
           primaryForSale={primaryForSale}
           onChanged={() => void gifts.reload()}
         />

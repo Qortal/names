@@ -374,6 +374,22 @@ describe('Name gifts on My names', () => {
     ]);
   });
 
+  it('keeps a settled gift off the page, for the name history', async () => {
+    mockGift('Giver', GIVER);
+    // Taker holds the name now: the gift is settled.
+    mockFetchRoute('/names', (url) => {
+      const name = decodeURIComponent(url.pathname.slice('/names/'.length));
+      if (name === 'Giver') return { name, owner: GIVER };
+      if (name === 'spare') return { name, owner: TAKER, isForSale: false };
+      return { error: 401, message: 'name unknown' };
+    });
+    renderPage(['Taker', 'spare'], { primary: 'Taker' });
+    expect(
+      await screen.findByRole('link', { name: 'Name history' })
+    ).toHaveAttribute('href', '/history');
+    expect(screen.queryByRole('region', { name: 'Name gifts' })).toBeNull();
+  });
+
   it('offers the name history to an account that sold or bought a name', async () => {
     vi.mocked(useGlobal).mockReturnValue(
       makeGlobalMock({
