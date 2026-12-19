@@ -15,7 +15,7 @@ import {
   useGlobal,
   useQortBalance,
 } from 'qapp-core';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import {
   forSaleAtom,
@@ -30,7 +30,24 @@ import { NameField } from './names/NameField';
 import { CostSummary } from './names/CostSummary';
 import { useTranslation } from 'react-i18next';
 
-const RegisterName = () => {
+interface RegisterNameProps {
+  /**
+   * Draws the button that opens the dialog; the outlined New name button
+   * when left out.
+   */
+  renderButton?: (props: {
+    onClick: () => void;
+    disabled: boolean;
+  }) => ReactElement;
+  /** The button is only an icon: its name shows as a tooltip. */
+  iconOnly?: boolean;
+}
+
+/** New name: the button and the dialog that registers a name. */
+const RegisterName = ({
+  renderButton,
+  iconOnly = false,
+}: RegisterNameProps) => {
   const { t } = useTranslation(['core']);
 
   const [isOpen, setIsOpen] = useState(false);
@@ -137,10 +154,13 @@ const RegisterName = () => {
     setNameValue('');
   };
 
-  const newNameButton = (
+  const open = () => setIsOpen(true);
+  const newNameButton = renderButton ? (
+    renderButton({ onClick: open, disabled: isPrimaryNameForSale })
+  ) : (
     <Button
       disabled={isPrimaryNameForSale}
-      onClick={() => setIsOpen(true)}
+      onClick={open}
       variant="outlined"
       sx={{
         flexShrink: 0,
@@ -155,7 +175,13 @@ const RegisterName = () => {
       {isPrimaryNameForSale ? (
         // Core refuses REGISTER_NAME while the primary name is for sale.
         <Tooltip title={t('core:new_name.primary_for_sale', cap)} arrow>
-          <span>{newNameButton}</span>
+          <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
+            {newNameButton}
+          </Box>
+        </Tooltip>
+      ) : iconOnly ? (
+        <Tooltip title={t('core:actions.new_name', cap)}>
+          {newNameButton}
         </Tooltip>
       ) : (
         newNameButton

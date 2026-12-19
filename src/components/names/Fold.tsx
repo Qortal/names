@@ -3,8 +3,13 @@ import { styled, type SxProps, type Theme } from '@mui/material/styles';
 import { FOLD_MS } from '../../utils/fold';
 
 const FoldBox = styled('div', {
-  shouldForwardProp: (prop) => prop !== '$open' && prop !== '$axis',
-})<{ $open: boolean; $axis: 'x' | 'y' }>(({ $open, $axis }) => {
+  shouldForwardProp: (prop) =>
+    prop !== '$open' && prop !== '$axis' && prop !== '$bleed',
+})<{ $open: boolean; $axis: 'x' | 'y'; $bleed: number }>(({
+  $open,
+  $axis,
+  $bleed,
+}) => {
   const track = $axis === 'x' ? 'grid-template-columns' : 'grid-template-rows';
   return {
     display: 'grid',
@@ -20,6 +25,11 @@ const FoldBox = styled('div', {
       minWidth: 0,
       minHeight: 0,
       overflow: 'hidden',
+      // Clipped as tightly, but a focus ring may reach this far out.
+      ...($bleed > 0 && {
+        overflow: 'clip',
+        overflowClipMargin: `${$bleed}px`,
+      }),
       ...($axis === 'x' && { display: 'flex', alignItems: 'center' }),
     },
     '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
@@ -34,16 +44,19 @@ const FoldBox = styled('div', {
 export function Fold({
   open,
   axis = 'y',
+  bleed = 0,
   sx,
   children,
 }: {
   open: boolean;
   axis?: 'x' | 'y';
+  /** How far, in pixels, the focus rings of buttons in it reach out. */
+  bleed?: number;
   sx?: SxProps<Theme>;
   children?: ReactNode;
 }) {
   return (
-    <FoldBox $open={open} $axis={axis} sx={sx} inert={!open}>
+    <FoldBox $open={open} $axis={axis} $bleed={bleed} sx={sx} inert={!open}>
       <div>{children}</div>
     </FoldBox>
   );

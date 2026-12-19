@@ -159,21 +159,28 @@ beforeEach(() => {
 });
 
 describe('My names', () => {
-  it('pins the primary name above the search, the sort and New name', () => {
+  it('pins the primary name above the search and the sort', () => {
     renderPage(['bob', 'alice', 'carol'], { primary: 'alice' });
     expect(screen.getByText('alice · Names owned: 3')).toBeInTheDocument();
     const primary = screen.getByText('Primary');
     const search = screen.getByRole('searchbox', { name: 'Search your names' });
     const sort = screen.getByRole('combobox', { name: 'Sort by' });
-    const newName = screen.getByRole('button', { name: 'New name' });
     expect(follows(primary, search)).toBe(true);
     expect(follows(search, sort)).toBe(true);
-    expect(follows(sort, newName)).toBe(true);
-    expect(follows(newName, screen.getByTestId('rows'))).toBe(true);
-    // Not in the header any more: the only search and New name are these.
+    expect(follows(sort, screen.getByTestId('rows'))).toBe(true);
+    // Not in the header any more: the only search is this one.
     expect(document.querySelector('[data-page-search]')).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'New name' })).toHaveLength(1);
     expect(rowNames()).toEqual(['bob', 'carol']);
+  });
+
+  it('has New name on the account card, after Settings', () => {
+    renderPage(['bob', 'alice', 'carol'], { primary: 'alice' });
+    const card = screen.getByRole('region', { name: 'Account overview' });
+    const newName = within(card).getByRole('button', { name: 'New name' });
+    expect(
+      follows(within(card).getByRole('link', { name: 'Settings' }), newName)
+    ).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'New name' })).toHaveLength(1);
   });
 
   it('searches the names under the primary one, which stays', async () => {
@@ -299,12 +306,15 @@ describe('My names', () => {
     expect(primaryRow()).toBeNull();
   });
 
-  it('keeps only New name while there is nothing to search or sort', () => {
+  it('has no search row while there is nothing to search or sort', () => {
     renderPage(['alice', 'bob'], { primary: 'alice' });
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Sort by' })).toBeNull();
+    // New name stays on the account card.
     expect(
-      screen.getByRole('button', { name: 'New name' })
+      within(
+        screen.getByRole('region', { name: 'Account overview' })
+      ).getByRole('button', { name: 'New name' })
     ).toBeInTheDocument();
     expect(rowNames()).toEqual(['bob']);
   });

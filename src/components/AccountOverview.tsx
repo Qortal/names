@@ -7,6 +7,7 @@ import {
   type Theme,
 } from '@mui/material/styles';
 import { keyframes } from '@emotion/react';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import PersonIcon from '@mui/icons-material/Person';
@@ -26,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import { useModal } from '../hooks/useModal';
 import { useAvatarStatus } from '../hooks/useNamesApi';
-import { usePhoneLayout } from '../hooks/usePhoneLayout';
+import { usePhoneLayout, useWideLayout } from '../hooks/usePhoneLayout';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   allSortedPendingTxsAtom,
@@ -46,6 +47,7 @@ import { Fold } from './names/Fold';
 import { NameAvatar } from './names/NameAvatar';
 import { ScrambleText } from './names/ScrambleText';
 import { NameText } from './names/NameText';
+import RegisterName from './RegisterName';
 import { useSpokenName } from '../hooks/useSpokenName';
 import { strikeNames } from '../utils/strikeNames';
 
@@ -235,7 +237,7 @@ const iconButtonSx = (theme: Theme) => ({
   },
 });
 
-/** The raised square buttons beside the pill: Settings and the name history. */
+/** The raised buttons beside the pill: Settings, the name history and New name. */
 const squareButtonSx = (theme: Theme) => ({
   flexShrink: 0,
   position: 'relative' as const,
@@ -385,17 +387,23 @@ function AvatarFrame({
  * The account at a glance, in the look of Hub's own account card: the
  * primary name's avatar, the name in a pill that turns into the address
  * while hovered or focused (it copies the address), the address as a QR
- * code, Settings and a way to the name history, and what the account
- * holds.
+ * code, Settings, a way to the name history and New name, and what the
+ * account holds.
  */
 export function AccountOverview({
   compact = false,
   history = false,
+  newName = false,
 }: {
   /** Folded to one slim row (avatar, name, balance, Settings) while the list scrolls. */
   compact?: boolean;
   /** The account gave, got, sold or bought names: a way to their history. */
   history?: boolean;
+  /**
+   * New name, after Settings and the history: with its label from 1200 px,
+   * an icon below that, and on a phone up on the title row with the others.
+   */
+  newName?: boolean;
 }) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
@@ -415,6 +423,7 @@ export function AccountOverview({
   const [focused, setFocused] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const phone = usePhoneLayout();
+  const labelled = useWideLayout();
   // Folded, as tall as the pill and Settings beside it (40 with its frame).
   const avatarSize = compact ? 32 : phone ? 60 : 88;
   const avatarRadius = compact ? '8px' : avatarSize > 60 ? '19px' : '14px';
@@ -457,6 +466,92 @@ export function AccountOverview({
     Boolean(primaryName) &&
     hasAvatar !== undefined &&
     !isNamePendingTx(primaryName, pendingTxs);
+  const settingsButton = (
+    <Tooltip title={t('core:header.settings', cap)}>
+      <ButtonBase
+        component={RouterLink}
+        to="/settings"
+        aria-label={t('core:header.settings', cap)}
+        sx={squareButtonSx}
+      >
+        <SettingsRoundedIcon sx={{ fontSize: '1.1rem' }} />
+      </ButtonBase>
+    </Tooltip>
+  );
+  // Closed, it takes back its gap; its ring reaches 4 px out (offset 2, width 2).
+  const historyButton = (open: boolean) => (
+    <Fold
+      axis="x"
+      open={open}
+      bleed={4}
+      sx={{ flexShrink: 0, ml: open ? 0 : -1 }}
+    >
+      {history ? (
+        <Tooltip title={t('core:history.title', cap)}>
+          <ButtonBase
+            component={RouterLink}
+            to="/history"
+            aria-label={t('core:history.title', cap)}
+            sx={squareButtonSx}
+          >
+            <HistoryRoundedIcon sx={{ fontSize: '1.15rem' }} />
+          </ButtonBase>
+        </Tooltip>
+      ) : null}
+    </Fold>
+  );
+  const withLabel = labelled && !phone;
+  // The pill keeps 410 px, room for the whole address, beside the buttons
+  // after it: 40 px each and the gap, New name's label 120 px.
+  const besidePill =
+    48 + (history ? 48 : 0) + (newName ? (withLabel ? 128 : 48) : 0);
+  const newNameButton = newName ? (
+    <RegisterName
+      iconOnly={!withLabel}
+      renderButton={({ onClick, disabled }) => (
+        <ButtonBase
+          onClick={onClick}
+          disabled={disabled}
+          aria-label={withLabel ? undefined : t('core:actions.new_name', cap)}
+          sx={(theme) => ({
+            ...squareButtonSx(theme),
+            color: theme.palette.primary.main,
+            ...(withLabel && {
+              width: 'auto',
+              gap: '6px',
+              padding: '0 14px 0 10px',
+              fontSize: '0.86rem',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+            }),
+            '&.Mui-disabled': { opacity: 0.45 },
+          })}
+        >
+          <AddRoundedIcon sx={{ fontSize: '1.2rem' }} />
+          {withLabel ? t('core:actions.new_name', cap) : null}
+        </ButtonBase>
+      )}
+    />
+  ) : null;
+
+  const title = (
+    <Typography
+      id="overview-title"
+      component="h2"
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        m: 0,
+        fontSize: '0.95rem',
+        fontWeight: 560,
+        letterSpacing: '-0.01em',
+        textAlign: { xs: 'left', sm: 'center' },
+      }}
+    >
+      {t('core:overview.title', cap)}
+    </Typography>
+  );
+
   const changeAvatar = () => {
     // Closing the dialog rejects; there is nothing to do then.
     avatarModal
@@ -470,6 +565,21 @@ export function AccountOverview({
       $compact={compact}
       data-compact={compact ? '' : undefined}
     >
+      {phone ? (
+        // On a phone the title and the buttons make a row of their own over
+        // the avatar, so the pill keeps its row. The history folds with it
+        // too: an open fold inside would show through.
+        <Fold open={!compact} bleed={4}>
+          <Box
+            sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: '12px' }}
+          >
+            {title}
+            {settingsButton}
+            {historyButton(history && !compact)}
+            {newNameButton}
+          </Box>
+        </Fold>
+      ) : null}
       <Box
         sx={{
           display: 'grid',
@@ -550,25 +660,11 @@ export function AccountOverview({
               transition: `row-gap ${FOLD_MS}ms ease, max-width ${FOLD_MS}ms ease`,
               '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
               width: '100%',
-              maxWidth: compact ? '100%' : 478,
+              maxWidth: compact ? '100%' : Math.max(478, 410 + besidePill),
               minWidth: 0,
             }}
           >
-            <Fold open={!compact}>
-              <Typography
-                id="overview-title"
-                component="h2"
-                sx={{
-                  m: 0,
-                  fontSize: '0.95rem',
-                  fontWeight: 560,
-                  letterSpacing: '-0.01em',
-                  textAlign: { xs: 'left', sm: 'center' },
-                }}
-              >
-                {t('core:overview.title', cap)}
-              </Typography>
-            </Fold>
+            {phone ? null : <Fold open={!compact}>{title}</Fold>}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Pill
                 onMouseEnter={() => setHovered(true)}
@@ -624,6 +720,7 @@ export function AccountOverview({
                 <Fold
                   axis="x"
                   open={!(compact && phone)}
+                  bleed={3}
                   // Folded, it takes back the pill's gap before it too.
                   // Never squeezed by the address shown in the pill, which would
                   // move the buttons from under the pointer.
@@ -681,35 +778,23 @@ export function AccountOverview({
                   </Typography>
                 ) : null}
               </Fold>
-              <Tooltip title={t('core:header.settings', cap)}>
-                <ButtonBase
-                  component={RouterLink}
-                  to="/settings"
-                  aria-label={t('core:header.settings', cap)}
-                  sx={squareButtonSx}
+              {phone ? (
+                // Up on the title row; folded, Settings comes down here.
+                <Fold
+                  axis="x"
+                  open={compact}
+                  bleed={4}
+                  sx={{ flexShrink: 0, ml: compact ? 0 : -1 }}
                 >
-                  <SettingsRoundedIcon sx={{ fontSize: '1.1rem' }} />
-                </ButtonBase>
-              </Tooltip>
-              <Fold
-                axis="x"
-                open={history && !compact}
-                // Only on the full card; closed, it takes back its gap.
-                sx={{ flexShrink: 0, ml: history && !compact ? 0 : -1 }}
-              >
-                {history ? (
-                  <Tooltip title={t('core:history.title', cap)}>
-                    <ButtonBase
-                      component={RouterLink}
-                      to="/history"
-                      aria-label={t('core:history.title', cap)}
-                      sx={squareButtonSx}
-                    >
-                      <HistoryRoundedIcon sx={{ fontSize: '1.15rem' }} />
-                    </ButtonBase>
-                  </Tooltip>
-                ) : null}
-              </Fold>
+                  {settingsButton}
+                </Fold>
+              ) : (
+                <>
+                  {settingsButton}
+                  {historyButton(history && !compact)}
+                  {newNameButton}
+                </>
+              )}
             </Box>
             <Fold open={!compact}>
               <Typography
