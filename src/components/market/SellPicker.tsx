@@ -83,7 +83,7 @@ export function SellPicker({
                     sx={{ borderRadius: 1 }}
                   >
                     <ListItemAvatar sx={{ minWidth: 48 }}>
-                      <NameAvatar name={name} size={32} />
+                      <NameAvatar name={name} size={32} viewable={false} />
                     </ListItemAvatar>
                     <ListItemText
                       primary={name}

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { MemoryRouter } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { useGlobal } from 'qapp-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
+import { PendingTxsContext } from '../hooks/useHandlePendingTxs';
 import {
   forSaleAtom,
   namesAtom,
@@ -15,6 +16,7 @@ import {
   primaryNameAtom,
 } from '../state/global/names';
 import { makeGlobalMock } from '../test/qappCoreMock';
+import { mockFetchRoute } from '../test/setup';
 import { AccountOverview } from './AccountOverview';
 
 vi.mock('qapp-core', () =>
@@ -23,7 +25,13 @@ vi.mock('qapp-core', () =>
 
 const ADDRESS = 'QXiHHZprervqeo5wv7cf1cHnD4MUU1onrq';
 
-function renderOverview(primaryName = 'alice') {
+const pendingContext = {
+  clearPendingTxs: () => {},
+  getHasAvatar: () => null,
+  setHasAvatar: () => {},
+};
+
+function renderOverview(primaryName = 'alice', pendingName = 'fay') {
   const store = createStore();
   store.set(primaryNameAtom, primaryName);
   store.set(
@@ -45,7 +53,7 @@ function renderOverview(primaryName = 'alice') {
     SELL_NAME: {
       sig: {
         type: 'SELL_NAME',
-        name: 'fay',
+        name: pendingName,
         signature: 'sig',
         timestamp: 1,
         status: 'PENDING',
@@ -55,9 +63,11 @@ function renderOverview(primaryName = 'alice') {
   } as unknown as PendingTxsState);
   render(
     <Provider store={store}>
-      <MemoryRouter>
-        <AccountOverview />
-      </MemoryRouter>
+      <PendingTxsContext.Provider value={pendingContext}>
+        <MemoryRouter>
+          <AccountOverview />
+        </MemoryRouter>
+      </PendingTxsContext.Provider>
     </Provider>
   );
 }
@@ -209,5 +219,46 @@ describe('Account overview', () => {
     );
     renderOverview();
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  describe("the primary name's avatar", () => {
+    beforeEach(() => {
+      mockFetchRoute('/arbitrary/resources/searchsimple', [{ name: 'alice' }]);
+      mockFetchRoute('/transactions/unitfee', '1000000');
+    });
+
+    it('changes it from the card', async () => {
+      renderOverview();
+      const button = screen.getByRole('button', {
+        name: "Change alice's avatar",
+      });
+      // Once the check says whether there is one.
+      expect(button).toBeDisabled();
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      const dialog = screen.getByRole('dialog', { name: 'Avatar for alice' });
+      expect(within(dialog).getByText('Current')).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('button', { name: 'Publish' })
+      ).toBeDisabled();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Cancel' })
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('waits while the primary name has a transaction pending', async () => {
+      renderOverview('alice', 'alice');
+      // The check is in, but the name is busy.
+      await waitFor(() => expect(document.querySelector('img')).not.toBeNull());
+      expect(
+        screen.getByRole('button', { name: "Change alice's avatar" })
+      ).toBeDisabled();
+    });
+
+    it('is only a picture without a primary name', () => {
+      renderOverview('');
+      expect(screen.queryByRole('button', { name: /avatar/ })).toBeNull();
+    });
   });
 });

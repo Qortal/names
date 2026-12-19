@@ -107,7 +107,12 @@
     "choose_other": "anderes Bild wählen",
     "hint": "Bilder werden als WebP gespeichert, höchstens 1200 px breit. GIFs bleiben animiert und dürfen bis zu 500 KB groß sein.",
     "public": "alle sehen diesen Avatar bei {{name}}: in Qortal Hub, in anderen Q-Apps und hier.",
-    "preview": "so wird er aussehen"
+    "preview": "so wird er aussehen",
+    "view": "Avatar von {{name}} ansehen",
+    "of": "Avatar von {{name}}",
+    "change_for": "Avatar von {{name}} ändern",
+    "loading": "das Bild wird geladen",
+    "load_failed": "das Bild konnte nicht geladen werden"
   },
   "market": {
     "responses": {
