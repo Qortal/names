@@ -1,4 +1,5 @@
 import { atom } from 'jotai';
+import type { MarketKind, MarketSort } from '../../utils/market';
 import type { MyNamesSort } from '../../utils/myNamesSort';
 
 export const isNamePendingTx = (
@@ -132,6 +133,9 @@ export const namesAtom = atom<Names[]>([]);
 export const primaryNameAtom = atom('');
 /** How My names orders the names, kept while the app is open. */
 export const myNamesSortAtom = atom<MyNamesSort>('oldest');
+/** Names for sale's filter and order, kept while the app is open. */
+export const marketKindAtom = atom<MarketKind>('all');
+export const marketSortAtom = atom<MarketSort>('newest');
 export const forSaleAtom = atom<NamesForSale[]>([]);
 /** Where each list's first load stands; a failed refresh keeps 'ready'. */
 export type ListStatus = 'idle' | 'loading' | 'ready' | 'error';

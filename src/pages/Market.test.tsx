@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { useQortBalance } from 'qapp-core';
@@ -191,6 +197,32 @@ describe('Names for sale', () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(cardNames()).toHaveLength(3);
+  });
+
+  it('keeps its filter and order after leaving the page', async () => {
+    const store = renderMarket();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }));
+    await userEvent.click(
+      screen.getByRole('option', { name: 'Price: high to low' })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Buy now' }));
+    cleanup();
+    render(
+      <Provider store={store}>
+        <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
+          <MemoryRouter initialEntries={['/market']}>
+            <Market />
+          </MemoryRouter>
+        </HubThemeProvider>
+      </Provider>
+    );
+    expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveTextContent(
+      'Price: high to low'
+    );
+    expect(screen.getByRole('button', { name: 'Buy now' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 
   it('opens a linked name once it is listed', async () => {
