@@ -22,3 +22,17 @@ const INVISIBLE_CHARACTERS_REGEX = new RegExp(
 export function hasInvisibleCharacters(str: string): boolean {
   return INVISIBLE_CHARACTERS_REGEX.test(str.normalize('NFKC'));
 }
+
+/**
+ * The first character of a name that can be seen: skips whitespace and the
+ * characters above, so U+2800 then "alice" gives "a", not a blank. Empty
+ * when there is none.
+ */
+export function firstVisibleChar(name: string): string {
+  for (const char of name) {
+    if (/\s/u.test(char)) continue;
+    if (INVISIBLE_CHARACTERS_REGEX.test(char.normalize('NFKC'))) continue;
+    return char;
+  }
+  return '';
+}
