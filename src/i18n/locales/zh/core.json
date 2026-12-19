@@ -503,5 +503,30 @@
         "unknown": "你的节点无法读取 {{name}}。请稍后重试"
       }
     }
+  },
+  "history": {
+    "title": "名称记录",
+    "loading": "正在加载记录…",
+    "more": "显示更多",
+    "empty_title": "还没有记录",
+    "empty": "你注册、改名、出售、购买或赠送的名称会显示在这里",
+    "empty_filter": "还没有这类记录",
+    "error": "你的节点无法读取记录",
+    "registered": "你注册了 {{name}}",
+    "renamed": "你将 {{name}} 改名为 {{newName}}",
+    "updated": "你修改了 {{name}}",
+    "listed": "你将 {{name}} 挂牌出售",
+    "unlisted": "你将 {{name}} 下架",
+    "sold": "你将 {{name}} 卖给了 {{party}}",
+    "bought": "你从 {{party}} 买下了 {{name}}",
+    "gift_out": "赠送给 {{party}}：{{name}}",
+    "gift_in": "来自 {{party}} 的赠送：{{name}}",
+    "filter": {
+      "label": "显示内容",
+      "all": "全部",
+      "gifts": "赠送",
+      "sales": "买卖",
+      "names": "注册与改名"
+    }
   }
 }

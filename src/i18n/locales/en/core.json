@@ -503,5 +503,30 @@
         "unknown": "your node couldn't read {{name}}. Try again later"
       }
     }
+  },
+  "history": {
+    "title": "name history",
+    "loading": "loading the history…",
+    "more": "show more",
+    "empty_title": "nothing here yet",
+    "empty": "names you register, rename, sell, buy or give show here",
+    "empty_filter": "nothing of this kind yet",
+    "error": "your node couldn't read the history",
+    "registered": "registered {{name}}",
+    "renamed": "renamed {{name}} to {{newName}}",
+    "updated": "updated {{name}}",
+    "listed": "put {{name}} on sale",
+    "unlisted": "took {{name}} off sale",
+    "sold": "sold {{name}} to {{party}}",
+    "bought": "bought {{name}} from {{party}}",
+    "gift_out": "offer of {{name}} to {{party}}",
+    "gift_in": "offer of {{name}} from {{party}}",
+    "filter": {
+      "label": "what to show",
+      "all": "all",
+      "gifts": "gifts",
+      "sales": "bought and sold",
+      "names": "registered and renamed"
+    }
   }
 }

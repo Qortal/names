@@ -4,7 +4,7 @@ import { useAtomValue } from 'jotai';
 import { dismissToast, showError, showLoading, showSuccess } from 'qapp-core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isPaidBack, notePaidBack } from '../../api/gifts';
+import { notePaidBack } from '../../api/gifts';
 import type { GiftView } from '../../hooks/useGifts';
 import { useSellerName } from '../../hooks/useSellerName';
 import { isNamePendingTx, pendingTxsAtom } from '../../state/global/names';
@@ -12,6 +12,7 @@ import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { fromAtomic } from '../../utils/sellNameTx';
 import { NameAvatar } from '../names/NameAvatar';
 import { AcceptGiftDialog } from './AcceptGiftDialog';
+import { giftPaidBack, giftStateKey } from './giftState';
 import { NameText } from '../names/NameText';
 import { useSpokenName } from '../../hooks/useSpokenName';
 
@@ -70,20 +71,15 @@ function GiftLine({
   const price = formatQort(fromAtomic(gift.tx.amount));
   const party = incoming ? gift.pkg.transferor : gift.pkg.transferee;
   const partyName = incoming ? null : party.name;
-  const paid = view.payback !== null || isPaidBack(gift);
-  const stateKey =
-    !incoming && status === 'given'
-      ? paid
-        ? 'given_paid'
-        : view.purchase
-          ? 'given_unpaid'
-          : 'given'
-      : status;
-  const meta = t(`core:gift.${incoming ? 'in' : 'out'}.${stateKey}`, {
-    price,
-    until: formatDateTime(gift.until),
-    ...cap,
-  });
+  const paid = giftPaidBack(view);
+  const meta = t(
+    `core:gift.${incoming ? 'in' : 'out'}.${giftStateKey(view, incoming)}`,
+    {
+      price,
+      until: formatDateTime(gift.until),
+      ...cap,
+    }
+  );
 
   let action = null;
   if (incoming && (status === 'open' || status === 'listed')) {

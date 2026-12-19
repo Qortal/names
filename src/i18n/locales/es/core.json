@@ -503,5 +503,30 @@
         "unknown": "tu nodo no pudo leer {{name}}. Inténtalo más tarde"
       }
     }
+  },
+  "history": {
+    "title": "historial de nombres",
+    "loading": "cargando el historial…",
+    "more": "mostrar más",
+    "empty_title": "aún no hay nada",
+    "empty": "aquí aparecen los nombres que registras, renombras, vendes, compras o regalas",
+    "empty_filter": "aún no hay nada de este tipo",
+    "error": "tu nodo no pudo leer el historial",
+    "registered": "registraste {{name}}",
+    "renamed": "renombraste {{name}} a {{newName}}",
+    "updated": "actualizaste {{name}}",
+    "listed": "pusiste {{name}} a la venta",
+    "unlisted": "retiraste {{name}} de la venta",
+    "sold": "vendiste {{name}} a {{party}}",
+    "bought": "compraste {{name}} a {{party}}",
+    "gift_out": "oferta de {{name}} para {{party}}",
+    "gift_in": "oferta de {{name}} de {{party}}",
+    "filter": {
+      "label": "qué mostrar",
+      "all": "todo",
+      "gifts": "regalos",
+      "sales": "compras y ventas",
+      "names": "registrados y renombrados"
+    }
   }
 }
