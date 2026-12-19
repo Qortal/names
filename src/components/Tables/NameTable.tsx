@@ -16,7 +16,7 @@ import {
   Tooltip,
 } from '@mui/material';
 import { useAtom, useSetAtom } from 'jotai';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   forSaleAtom,
   isNamePendingTx,
@@ -45,7 +45,7 @@ import { useAvatarStatuses, useUnitFee } from '../../hooks/useNamesApi';
 import { NameField } from '../names/NameField';
 import { CostSummary } from '../names/CostSummary';
 import { useTranslation } from 'react-i18next';
-import { Virtuoso } from 'react-virtuoso';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import type { MouseEvent, ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -187,6 +187,12 @@ export const NameTable = ({
     avatarStatuses,
     myAuctions,
   ]);
+
+  // A new order or search starts from the top of the list.
+  const listRef = useRef<VirtuosoHandle>(null);
+  useEffect(() => {
+    listRef.current?.scrollToIndex({ index: 0 });
+  }, [sort, filter]);
 
   // The primary name stays on top; the names under it follow the chosen sort.
   const { pinned, others } = useMemo(() => {
@@ -502,6 +508,7 @@ export const NameTable = ({
     if (others.length > 0) {
       list = (
         <Virtuoso
+          ref={listRef}
           data={others}
           scrollerRef={scrollerRef}
           style={{ flex: 1 }}

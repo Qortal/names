@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { useGlobal } from 'qapp-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,23 +45,45 @@ vi.mock('qapp-core', () =>
   import('../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
 );
 
-vi.mock('react-virtuoso', () => ({
-  Virtuoso: <T,>({
-    data,
-    itemContent,
-    scrollerRef,
-  }: {
-    data: T[];
-    itemContent: (index: number, item: T) => ReactNode;
-    scrollerRef?: (node: HTMLElement | null) => void;
-  }) => (
-    <div data-testid="rows" ref={scrollerRef}>
-      {data.map((item, i) => (
-        <div key={i}>{itemContent(i, item)}</div>
-      ))}
-    </div>
-  ),
-}));
+vi.mock('react-virtuoso', async () => {
+  const { useCallback, useImperativeHandle, useRef } = await import('react');
+  return {
+    Virtuoso: <T,>({
+      data,
+      itemContent,
+      scrollerRef,
+      ref,
+    }: {
+      data: T[];
+      itemContent: (index: number, item: T) => ReactNode;
+      scrollerRef?: (node: HTMLElement | null) => void;
+      ref?: Ref<{ scrollToIndex: (location: unknown) => void }>;
+    }) => {
+      const el = useRef<HTMLDivElement | null>(null);
+      // A scroll to an item shows as an event on the list, for the tests.
+      useImperativeHandle(ref, () => ({
+        scrollToIndex: (location: unknown) =>
+          el.current?.dispatchEvent(
+            new CustomEvent('scrolltoindex', { detail: location })
+          ),
+      }));
+      const setNode = useCallback(
+        (node: HTMLDivElement | null) => {
+          el.current = node;
+          scrollerRef?.(node);
+        },
+        [scrollerRef]
+      );
+      return (
+        <div data-testid="rows" ref={setNode}>
+          {data.map((item, i) => (
+            <div key={i}>{itemContent(i, item)}</div>
+          ))}
+        </div>
+      );
+    },
+  };
+});
 
 function renderPage(
   names: string[],
@@ -183,6 +205,19 @@ describe('My names', () => {
     );
     expect(rowNames()).toEqual(['Bravo', 'charlie', 'alpha']);
     expect(follows(screen.getByText('Primary'), sort)).toBe(true);
+  });
+
+  it('goes back to the top of the list for a new order', async () => {
+    renderPage(['delta', 'alpha', 'charlie', 'Bravo'], { primary: 'delta' });
+    const scrolls: unknown[] = [];
+    screen
+      .getByTestId('rows')
+      .addEventListener('scrolltoindex', (event) =>
+        scrolls.push((event as CustomEvent).detail)
+      );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Name: A to Z' }));
+    expect(scrolls).toEqual([{ index: 0 }]);
   });
 
   it('puts the names with an avatar first', async () => {

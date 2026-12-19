@@ -10,7 +10,7 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import SellOutlinedIcon from '@mui/icons-material/SellOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import { useAtomValue } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import {
   forwardRef,
@@ -42,6 +42,8 @@ import {
   forSaleAtom,
   forSaleStatusAtom,
   isNamePendingTx,
+  marketKindAtom,
+  marketSortAtom,
   namesAtom,
   pendingTxsAtom,
   primaryNameAtom,
@@ -105,8 +107,9 @@ export const Market = () => {
   const [searchParams] = useSearchParams();
   const linkedName = searchParams.get('name') ?? '';
   const [text, setText] = useState(linkedName);
-  const [kind, setKind] = useState<MarketKind>('all');
-  const [sort, setSort] = useState<MarketSort>('newest');
+  // Kept while switching pages, as My names keeps its order.
+  const [kind, setKind] = useAtom(marketKindAtom);
+  const [sort, setSort] = useAtom(marketSortAtom);
   const [openItem, setOpenItem] = useState<MarketItem | null>(null);
   const [picking, setPicking] = useState(false);
   const linkOpened = useRef(false);
