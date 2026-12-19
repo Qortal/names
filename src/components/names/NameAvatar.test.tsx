@@ -42,6 +42,19 @@ describe('NameAvatar', () => {
     expect(fetchCallsFor('/arbitrary/THUMBNAIL')).toEqual([]);
   });
 
+  it('stays out of the name of what it sits in', () => {
+    mockFetchRoute('/arbitrary/resources/searchsimple', []);
+    render(
+      <Provider store={createStore()}>
+        <button type="button">
+          <NameAvatar name="bob" />
+          bob
+        </button>
+      </Provider>
+    );
+    expect(screen.getByRole('button', { name: 'bob' })).toBeInTheDocument();
+  });
+
   it('loads the image again after this session publishes the avatar', async () => {
     mockFetchRoute('/arbitrary/resources/searchsimple', [{ name: 'alice' }]);
     const store = renderAvatars(['alice']);

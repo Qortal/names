@@ -15,12 +15,15 @@ interface NameAvatarProps {
  * A name's avatar, or its first letter. The image is only requested once the
  * batched check says the name has one: asking Core for an avatar that does
  * not exist costs a lookup and returns an error, for every name on screen.
+ * It always sits next to the name, so screen readers skip it: the letter
+ * would otherwise be read as part of a button's or a title's name.
  */
 export function NameAvatar({ name, size = 40, sx }: NameAvatarProps) {
   const hasAvatar = useAvatarStatus(name);
   const version = useAtomValue(avatarVersionsAtom)[name] ?? 0;
   return (
     <Avatar
+      aria-hidden
       src={hasAvatar ? avatarUrl(name, version) : undefined}
       alt=""
       slotProps={{ img: { loading: 'lazy' } }}
