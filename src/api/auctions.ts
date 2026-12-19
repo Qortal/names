@@ -1,19 +1,42 @@
 /**
- * Name auctions run in Q-Shop, read only: Names shows them and never writes
- * auction data. Q-Shop lists an auction under the name itself, as DOCUMENT
- * `q-store-nameauction`, with its terms in the metadata description
- * (`nameauc:<uid>;s:<start>;e:<end>;b:<startingBid>;r:<reserve>?;
- * n:<buyNow>?;x:<extendMinutes>;o:<owner address>`), so one search lists
- * every auction. A bid is a DOCUMENT `q-store-namebid-<uid>-<bid uid>` under
- * the bidder's name, with `bid:<amount>;to:<name, URI-encoded>` in its
- * description. Who bid and when are Core's (the publishing name and
- * `created`); a bid republished later is marked edited and doesn't count
- * (src/utils/auctionRules.ts).
+ * Name auctions in Q-Shop's format, so an auction started in either app
+ * takes bids in both.
+ *
+ * - The listing is a DOCUMENT `q-store-nameauction` under the name itself
+ *   (only its owner can publish there): JSON `{v: 1, name, owner, uid,
+ *   terms, created}` in `auction.json`, titled "Name auction", with the
+ *   terms in its description (`nameauc:<uid>;s:<start>;e:<end>;
+ *   b:<startingBid>;r:<reserve>?;n:<buyNow>?;x:<extendMinutes>;o:<owner
+ *   address>`), so one search lists every auction. It counts only while the
+ *   owner still owns the name.
+ * - An auction with no bids is ended by publishing over the listing: the
+ *   JSON `{deleted: true}`, titled, described and tagged "deleted".
+ * - A bid is a DOCUMENT `q-store-namebid-<uid>-<bid uid>` under the
+ *   bidder's name: JSON `{v: 1, name, auction, amount, coin: "QORT",
+ *   created}` in `bid.json`, titled "Bid", described `bid:<amount>;to:<name,
+ *   URI-encoded>`. Who bid and when are Core's (the publishing name and
+ *   `created`); a bid republished later is marked edited and doesn't count
+ *   (src/utils/auctionRules.ts).
+ * - When it ends, the seller hands the name over (src/api/auctionSale.ts).
+ *
+ * What this session publishes shows here at once, before a search lists it.
  */
-import { roundQort, type AuctionTerms, type Bid } from '../utils/auctionRules';
+import {
+  amountString,
+  auctionState,
+  MAX_BID,
+  roundQort,
+  type AuctionState,
+  type AuctionTerms,
+  type Bid,
+} from '../utils/auctionRules';
+import { hubMessage, isHubDecline } from '../utils/hubErrors';
+import { jsonToBase64 } from '../utils/json64';
 
 export const NAME_AUCTION_ID = 'q-store-nameauction';
+export const NAME_AUCTION_TITLE = 'Name auction';
 export const NAME_BID_BASE = 'q-store-namebid';
+export const BID_TITLE = 'Bid';
 export const AUCTION_PAGE = 100;
 export const BIDS_TTL_MS = 60_000;
 
@@ -194,16 +217,22 @@ async function searchDocuments(
 /** Every name auction listed (at most 500 listings), each name once. */
 export async function fetchNameAuctions(): Promise<NameAuction[]> {
   const { rows } = await searchDocuments(NAME_AUCTION_ID, true, 5);
-  const seen = new Set<string>();
-  const out: NameAuction[] = [];
+  const found = new Map<string, NameAuction>();
   for (const row of rows) {
     const auction = auctionFromRow(row);
-    if (auction && !seen.has(auction.name)) {
-      seen.add(auction.name);
-      out.push(auction);
-    }
+    if (auction && !found.has(auction.name)) found.set(auction.name, auction);
   }
-  return out;
+  // What this session started shows until the search has it.
+  for (const [name, auction] of startedHere) {
+    if (found.get(name)?.uid === auction.uid) startedHere.delete(name);
+    else found.set(name, auction);
+  }
+  // What it ended is gone, though the search can list it a while longer.
+  for (const [name, at] of endedHere) {
+    const listed = found.get(name);
+    if (listed && listed.created <= at) found.delete(name);
+  }
+  return [...found.values()];
 }
 
 const bidCache = new Map<
@@ -220,12 +249,17 @@ export function fetchNameBids(
   if (!options.fresh && hit && Date.now() - hit.at < BIDS_TTL_MS)
     return hit.read;
   const prefix = nameBidPrefix(auction.uid);
-  const read = searchDocuments(prefix, false, 10).then(
-    ({ rows, complete }) => ({
-      bids: bidsFromRows(rows, prefix, auction.name),
-      complete,
-    })
-  );
+  const read = searchDocuments(prefix, false, 10).then(({ rows, complete }) => {
+    const bids = bidsFromRows(rows, prefix, auction.name);
+    // Bids placed here count until the search has them.
+    const listed = new Set(bids.map((bid) => bid.id));
+    const waiting = (placedHere.get(auction.uid) ?? []).filter(
+      (bid) => !listed.has(bid.id)
+    );
+    if (waiting.length) placedHere.set(auction.uid, waiting);
+    else placedHere.delete(auction.uid);
+    return { bids: [...bids, ...waiting], complete };
+  });
   bidCache.set(auction.uid, { at: Date.now(), read });
   read.catch(() => {
     if (bidCache.get(auction.uid)?.read === read) bidCache.delete(auction.uid);
@@ -235,4 +269,246 @@ export function fetchNameBids(
 
 export function resetAuctionCaches(): void {
   bidCache.clear();
+  startedHere.clear();
+  endedHere.clear();
+  placedHere.clear();
+}
+
+// ------------------------------------------------------------ writing
+
+/** Auctions started in this session, by name, shown until a search lists them. */
+const startedHere = new Map<string, NameAuction>();
+/** Names whose auction this session ended, with when. */
+const endedHere = new Map<string, number>();
+/** Bids placed in this session, by auction uid, until a search lists them. */
+const placedHere = new Map<string, Bid[]>();
+
+const ALPHANUMERIC =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+/** Letters and digits at random, as Q-Shop's uids. */
+export function randomUid(length: number): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes, (b) => ALPHANUMERIC[b % ALPHANUMERIC.length]).join(
+    ''
+  );
+}
+
+/** The listing's description: its terms, so one search lists every auction. */
+export function auctionDescription(
+  uid: string,
+  owner: string,
+  terms: AuctionTerms
+): string {
+  return [
+    `nameauc:${uid}`,
+    `s:${terms.start}`,
+    `e:${terms.end}`,
+    `b:${amountString(terms.startingBid)}`,
+    ...(terms.reserve !== undefined
+      ? [`r:${amountString(terms.reserve)}`]
+      : []),
+    ...(terms.buyNow !== undefined ? [`n:${amountString(terms.buyNow)}`] : []),
+    `x:${terms.extendMinutes}`,
+    `o:${owner}`,
+  ].join(';');
+}
+
+/** The listing's publish, under the name for auction. */
+export function auctionPublish(args: {
+  name: string;
+  owner: string;
+  uid: string;
+  terms: AuctionTerms;
+  now: number;
+}) {
+  return {
+    action: 'PUBLISH_QDN_RESOURCE',
+    name: args.name,
+    service: 'DOCUMENT',
+    identifier: NAME_AUCTION_ID,
+    filename: 'auction.json',
+    data64: jsonToBase64({
+      v: 1,
+      name: args.name,
+      owner: args.owner,
+      uid: args.uid,
+      terms: args.terms,
+      created: args.now,
+    }),
+    title: NAME_AUCTION_TITLE,
+    description: auctionDescription(args.uid, args.owner, args.terms),
+  };
+}
+
+/** Ending an auction with no bids: a tombstone over the listing. */
+export function auctionEndPublish(name: string) {
+  return {
+    action: 'PUBLISH_QDN_RESOURCE',
+    name,
+    service: 'DOCUMENT',
+    identifier: NAME_AUCTION_ID,
+    filename: 'auction.json',
+    data64: jsonToBase64({ deleted: true }),
+    title: DELETED,
+    description: DELETED,
+    tags: [DELETED],
+  };
+}
+
+export function bidDescription(amount: number, name: string): string {
+  return `bid:${amountString(amount)};to:${encodeURIComponent(name)}`;
+}
+
+/** A bid's publish, under the bidder's name. */
+export function bidPublish(args: {
+  bidder: string;
+  auction: Pick<NameAuction, 'name' | 'uid'>;
+  amount: number;
+  uid: string;
+  now: number;
+}) {
+  const amount = roundQort(args.amount);
+  const identifier = `${nameBidPrefix(args.auction.uid)}${args.uid}`;
+  return {
+    identifier,
+    request: {
+      action: 'PUBLISH_QDN_RESOURCE',
+      name: args.bidder,
+      service: 'DOCUMENT',
+      identifier,
+      filename: 'bid.json',
+      data64: jsonToBase64({
+        v: 1,
+        name: args.auction.name,
+        auction: args.auction.uid,
+        amount,
+        coin: 'QORT',
+        created: args.now,
+      }),
+      title: BID_TITLE,
+      description: bidDescription(amount, args.auction.name),
+    },
+  };
+}
+
+export type PublishOutcome =
+  | { kind: 'sent' }
+  | { kind: 'declined' }
+  | { kind: 'failed'; message: string };
+
+/** One publish through Hub, which asks the user to confirm it. */
+async function publish(request: object): Promise<PublishOutcome> {
+  try {
+    // qapp-core's types list `base64` and files; Hub takes `data64` as well.
+    await qortalRequest(
+      request as unknown as Parameters<typeof qortalRequest>[0]
+    );
+    return { kind: 'sent' };
+  } catch (error) {
+    if (isHubDecline(error)) return { kind: 'declined' };
+    return { kind: 'failed', message: hubMessage(error) };
+  }
+}
+
+/** Lists the name for auction; it shows here at once, elsewhere once QDN has it. */
+export async function startAuction(args: {
+  name: string;
+  owner: string;
+  terms: AuctionTerms;
+  now?: number;
+}): Promise<PublishOutcome> {
+  const now = args.now ?? Date.now();
+  const uid = randomUid(8);
+  const outcome = await publish(auctionPublish({ ...args, uid, now }));
+  if (outcome.kind === 'sent') {
+    startedHere.set(args.name, {
+      name: args.name,
+      uid,
+      owner: args.owner,
+      terms: args.terms,
+      created: now,
+    });
+  }
+  return outcome;
+}
+
+/** Ends an auction that has no bids. */
+export async function endAuction(
+  auction: Pick<NameAuction, 'name'>
+): Promise<PublishOutcome> {
+  const outcome = await publish(auctionEndPublish(auction.name));
+  if (outcome.kind === 'sent') {
+    startedHere.delete(auction.name);
+    endedHere.set(auction.name, Date.now());
+  }
+  return outcome;
+}
+
+export type BidOutcome =
+  | { kind: 'placed'; bid: Bid }
+  | { kind: 'declined' }
+  /** Someone bid meanwhile: the least is now `state.minNext`. */
+  | { kind: 'outbid'; state: AuctionState }
+  /** It ended (or hasn't opened) by the latest bids. */
+  | { kind: 'closed'; state: AuctionState }
+  /** More bids than can be read (1,000): its result can't be checked here. */
+  | { kind: 'too_many' }
+  | { kind: 'failed'; reason: 'node' | 'amount' | 'publish'; message?: string };
+
+const EPSILON = 1e-9;
+
+/**
+ * Places a bid: the latest bids first (someone may have bid meanwhile, or it
+ * may have ended), then the publish under the bidder's name, which Hub asks
+ * them to confirm.
+ */
+export async function placeBid(args: {
+  auction: NameAuction;
+  bidder: string;
+  amount: number;
+  now?: () => number;
+}): Promise<BidOutcome> {
+  const clock = args.now ?? Date.now;
+  if (!(args.amount > 0) || args.amount > MAX_BID)
+    return { kind: 'failed', reason: 'amount' };
+  let read: { bids: Bid[]; complete: boolean };
+  try {
+    read = await fetchNameBids(args.auction, { fresh: true });
+  } catch {
+    return { kind: 'failed', reason: 'node' };
+  }
+  if (!read.complete) return { kind: 'too_many' };
+  const state = auctionState(
+    args.auction.terms,
+    read.bids,
+    clock(),
+    args.auction.name
+  );
+  if (state.phase !== 'live') return { kind: 'closed', state };
+  if (args.amount + EPSILON < state.minNext) return { kind: 'outbid', state };
+  const now = clock();
+  const built = bidPublish({
+    bidder: args.bidder,
+    auction: args.auction,
+    amount: args.amount,
+    uid: randomUid(6),
+    now,
+  });
+  const outcome = await publish(built.request);
+  if (outcome.kind === 'declined') return outcome;
+  if (outcome.kind === 'failed')
+    return { kind: 'failed', reason: 'publish', message: outcome.message };
+  const bid: Bid = {
+    id: built.identifier,
+    bidder: args.bidder,
+    amount: roundQort(args.amount),
+    created: now,
+  };
+  placedHere.set(args.auction.uid, [
+    ...(placedHere.get(args.auction.uid) ?? []),
+    bid,
+  ]);
+  bidCache.delete(args.auction.uid);
+  return { kind: 'placed', bid };
 }

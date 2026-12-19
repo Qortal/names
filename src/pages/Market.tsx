@@ -98,7 +98,7 @@ export const Market = () => {
   const nameData = useNameData() as ReturnType<typeof useNameData> | undefined;
   const market = useMarket();
   const sale = useNameSale();
-  const now = useNow(30_000, market.auctions > 0);
+  const now = useNow(30_000, market.auctions > 0, market.items);
 
   // A link such as /market?name=Alice (from a name's preview) opens the
   // market filtered to that name, and opens the name once it is listed.
@@ -131,6 +131,16 @@ export const Market = () => {
   );
   const isMine = (item: MarketItem) =>
     myNames.has(item.name) || (address !== '' && item.owner === address);
+  // The account's own auctions: those names can't be sold or listed meanwhile.
+  const auctioned = useMemo(
+    () =>
+      new Set(
+        market.items
+          .filter((item) => item.auction && item.owner === address)
+          .map((item) => item.name)
+      ),
+    [market.items, address]
+  );
 
   const listed = useMemo(
     () => filterAndSortMarket(market.items, { text: query, kind, sort }),
@@ -329,6 +339,9 @@ export const Market = () => {
           buying={buying.has(openItem.name)}
           onBuy={sale.buy}
           onCancelSale={sale.cancel}
+          onList={(name, price) =>
+            sale.listAt(name, price, primaryName, names.length)
+          }
           onClose={() => setOpenItem(null)}
         />
       ) : null}
@@ -337,6 +350,7 @@ export const Market = () => {
           names={names}
           primaryName={primaryName}
           forSale={forSaleNames}
+          inAuction={auctioned}
           isPending={(name) => isNamePendingTx(name, pendingTxs)}
           onPick={(name) => {
             setPicking(false);

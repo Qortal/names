@@ -6,7 +6,11 @@ import {
   fetchNameState,
   type NameState,
 } from '../api/names';
-import { forSaleAtom, forSaleStatusAtom } from '../state/global/names';
+import {
+  auctionsVersionAtom,
+  forSaleAtom,
+  forSaleStatusAtom,
+} from '../state/global/names';
 import {
   ENDED_AUCTION_SHOWN_MS,
   marketItems,
@@ -36,13 +40,15 @@ async function loadAuctions(): Promise<AuctionEntry[]> {
 
 /**
  * Names for sale: Core's listings (the app's list, refreshed every two
- * minutes) joined with Q-Shop's name auctions, read once when the page
- * opens. When each was listed comes from the latest SELL_NAME transactions;
- * a name that turns up later in this session counts as listed then.
+ * minutes) joined with the name auctions (Names' and Q-Shop's), read when
+ * the page opens and again after this session changes one. When each was
+ * listed comes from the latest SELL_NAME transactions; a name that turns up
+ * later in this session counts as listed then.
  */
 export function useMarket(): { items: MarketItem[]; auctions: number } {
   const listings = useAtomValue(forSaleAtom);
   const status = useAtomValue(forSaleStatusAtom);
+  const auctionsVersion = useAtomValue(auctionsVersionAtom);
   const [auctions, setAuctions] = useState<AuctionEntry[]>([]);
   const [times, setTimes] = useState<Map<string, number>>(() => new Map());
   const known = useRef<Set<string> | null>(null);
@@ -55,6 +61,13 @@ export function useMarket(): { items: MarketItem[]; auctions: number } {
       (entries) => alive && setAuctions(entries),
       (error) => console.error(error)
     );
+    return () => {
+      alive = false;
+    };
+  }, [auctionsVersion]);
+
+  useEffect(() => {
+    let alive = true;
     fetchListingTimes().then(
       (found) => alive && setTimes(found),
       (error) => console.error(error)

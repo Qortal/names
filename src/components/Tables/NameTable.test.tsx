@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
+import { useGlobal } from 'qapp-core';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
@@ -21,6 +22,8 @@ import {
   qortalCallsFor,
 } from '../../test/setup';
 import { PendingTxsList } from '../PendingTxsList';
+import { GIVER } from '../../test/giftFixtures';
+import { makeGlobalMock } from '../../test/qappCoreMock';
 import { NameTable } from './NameTable';
 
 vi.mock('qapp-core', () =>
@@ -422,6 +425,82 @@ describe('Giving a name', () => {
     await userEvent.click(give('spare'));
     expect(
       screen.getByRole('dialog', { name: 'Give spare' })
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Auctions', () => {
+  it("shows a name's auction on its row, keeps the name as bidders saw it, and opens it in place", async () => {
+    // A listing names its owner by a full address.
+    vi.mocked(useGlobal).mockReturnValue(
+      makeGlobalMock({ address: GIVER }) as unknown as ReturnType<
+        typeof useGlobal
+      >
+    );
+    const now = Date.now();
+    mockFetchRoute(/^\/arbitrary\/resources\/search$/, (url) =>
+      url.searchParams.get('identifier') === 'q-store-nameauction'
+        ? [
+            {
+              name: 'spare',
+              identifier: 'q-store-nameauction',
+              created: now - 1000,
+              metadata: {
+                title: 'Name auction',
+                description: `nameauc:AUCxxxx1;s:${now - 1000};e:${now + 2 * 86_400_000 + 60_000};b:10;x:5;o:${GIVER}`,
+              },
+            },
+            {
+              name: 'gone',
+              identifier: 'q-store-nameauction',
+              created: now - 3 * 86_400_000,
+              metadata: {
+                title: 'Name auction',
+                description: `nameauc:AUCxxxx3;s:${now - 3 * 86_400_000};e:${now - 3_600_000};b:10;x:5;o:${GIVER}`,
+              },
+            },
+            // A listing by an earlier owner doesn't count.
+            {
+              name: 'alice',
+              identifier: 'q-store-nameauction',
+              created: now - 1000,
+              metadata: {
+                title: 'Name auction',
+                description: `nameauc:AUCxxxx2;s:${now - 1000};e:${now + 86_400_000};b:10;x:5;o:QSomeoneE1sexxxxxxxxxxxxxxxxxxxxxx`,
+              },
+            },
+          ]
+        : []
+    );
+    mockFetchRoute('/names/spare', {
+      name: 'spare',
+      owner: GIVER,
+      isForSale: false,
+    });
+    renderTable({
+      names: owned('alice', 'spare', 'gone'),
+      primaryName: 'alice',
+    });
+    expect(
+      await screen.findByText('In an auction · Ends in 2 days')
+    ).toBeInTheDocument();
+    expect(within(row('gone')).getByText('Auction ended')).toBeInTheDocument();
+    const spare = row('spare');
+    // Renaming, selling or giving it would pull it from under its bidders.
+    expect(
+      within(spare).getByRole('button', { name: 'Update' })
+    ).toBeDisabled();
+    expect(within(spare).getByRole('button', { name: 'Give' })).toBeDisabled();
+    expect(within(spare).queryByRole('button', { name: 'Sell' })).toBeNull();
+    expect(
+      within(row('alice')).queryByRole('button', { name: 'View auction' })
+    ).toBeNull();
+    await userEvent.click(
+      within(spare).getByRole('button', { name: 'View auction' })
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'spare' });
+    expect(
+      await within(dialog).findByRole('button', { name: 'End auction' })
     ).toBeInTheDocument();
   });
 });

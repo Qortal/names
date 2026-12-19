@@ -61,10 +61,18 @@ import RemoveShoppingCartOutlinedIcon from '@mui/icons-material/RemoveShoppingCa
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import CardGiftcardOutlinedIcon from '@mui/icons-material/CardGiftcardOutlined';
+import GavelOutlinedIcon from '@mui/icons-material/GavelOutlined';
 import { GiveNameDialog } from '../gifts/GiveNameDialog';
 import type { ListStatus } from '../../state/global/names';
+import type { NameAuction } from '../../api/auctions';
+import { useAuctionTimeText } from '../../hooks/useAuctionStanding';
+import { useMyAuctions } from '../../hooks/useMyAuctions';
+import { useNow } from '../../hooks/useNow';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
+import { usePrimaryForSale } from '../../hooks/usePrimaryForSale';
+import { scheduledPhase } from '../../utils/auctionRules';
 import { formatQort } from '../../utils/format';
+import { SaleDialog } from '../market/SaleDialog';
 import {
   EmptyState,
   ErrorState,
@@ -86,6 +94,8 @@ interface NameRow {
   pending: boolean;
   /** undefined while the batched avatar check is still running. */
   hasAvatar: boolean | undefined;
+  /** The account's auction of the name, running or ended within a week. */
+  auction: NameAuction | null;
 }
 
 interface NameTableProps {
@@ -131,6 +141,11 @@ export const NameTable = ({
   } | null>(null);
 
   const [giving, setGiving] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<NameAuction | null>(null);
+  const myAuctions = useMyAuctions(address);
+  const now = useNow(60_000, myAuctions.size > 0, myAuctions);
+  const auctionTime = useAuctionTimeText();
+  const primaryForSale = usePrimaryForSale();
   const modalFunctionsUpdateName = useModal<{ name: string }>();
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
   const { fetchPrimaryName } = useFetchNames();
@@ -150,8 +165,16 @@ export const NameTable = ({
       salePrice: priceByName.get(item.name),
       pending: isNamePendingTx(item.name, pendingTxs),
       hasAvatar: avatarStatuses[item.name],
+      auction: myAuctions.get(item.name) ?? null,
     }));
-  }, [names, namesForSale, primaryName, pendingTxs, avatarStatuses]);
+  }, [
+    names,
+    namesForSale,
+    primaryName,
+    pendingTxs,
+    avatarStatuses,
+    myAuctions,
+  ]);
 
   // The flows are unchanged; the row buttons and the phone menu share them.
   const handleUpdate = async (name: string) => {
@@ -246,11 +269,13 @@ export const NameTable = ({
   // Core refuses UPDATE_NAME and SELL_NAME for the primary name while the
   // account owns other names, and refuses to rename a name that is for sale.
   // Nothing can start on a name while one of its transactions is pending.
+  // A name in an auction stays as bidders saw it until the auction is ended
+  // or closed, or the winner has it.
   const primaryLocked = (row: NameRow) => row.isPrimary && totalNames > 1;
   const canUpdate = (row: NameRow) =>
-    !primaryLocked(row) && !row.isSelling && !row.pending;
+    !primaryLocked(row) && !row.isSelling && !row.pending && !row.auction;
   const canSell = (row: NameRow) =>
-    !row.isSelling && !primaryLocked(row) && !row.pending;
+    !row.isSelling && !primaryLocked(row) && !row.pending && !row.auction;
   const canCancel = (row: NameRow) => row.isSelling && !row.pending;
   // Only a secondary name can be given: its offer is published under the
   // primary one. One offer at a time, and none while it is for sale.
@@ -259,7 +284,19 @@ export const NameTable = ({
     !row.isPrimary &&
     !row.isSelling &&
     !row.pending &&
+    !row.auction &&
     giftOffers[row.name] === undefined;
+  const auctionText = (auction: NameAuction) => {
+    const phase = scheduledPhase(auction.terms, now);
+    return phase === 'ended'
+      ? t('core:names.auction_ended', cap)
+      : `${t('core:names.in_auction', cap)} · ${auctionTime(
+          phase,
+          auction.terms.start,
+          auction.terms.end,
+          now
+        )}`;
+  };
   const canAvatar = (row: NameRow) =>
     row.hasAvatar !== undefined && !row.pending;
   const avatarLabel = (row: NameRow) =>
@@ -305,6 +342,7 @@ export const NameTable = ({
             </Tooltip>
           ) : null}
         </Box>
+        {row.auction ? <RowMeta>{auctionText(row.auction)}</RowMeta> : null}
         {row.isSelling ? (
           <RowMeta>
             {t('core:names.for_sale', cap)}
@@ -345,7 +383,17 @@ export const NameTable = ({
           >
             {t('core:actions.update', cap)}
           </Button>
-          {!row.isSelling ? (
+          {row.auction ? (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<GavelOutlinedIcon />}
+              onClick={() => setViewing(row.auction)}
+              aria-haspopup="dialog"
+            >
+              {t('core:market.view_auction', cap)}
+            </Button>
+          ) : !row.isSelling ? (
             <Button
               size="small"
               variant="outlined"
@@ -452,7 +500,19 @@ export const NameTable = ({
                 </ListItemIcon>
                 <ListItemText>{t('core:actions.update', cap)}</ListItemText>
               </MenuItem>,
-              menuRow.isSelling ? (
+              menuRow.auction ? (
+                <MenuItem
+                  key="auction"
+                  onClick={() => setViewing(menuRow.auction)}
+                >
+                  <ListItemIcon>
+                    <GavelOutlinedIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>
+                    {t('core:market.view_auction', cap)}
+                  </ListItemText>
+                </MenuItem>
+              ) : menuRow.isSelling ? (
                 <MenuItem
                   key="cancel"
                   disabled={!canCancel(menuRow)}
@@ -505,6 +565,29 @@ export const NameTable = ({
           : null}
       </Menu>
       {sale.dialogs}
+      {viewing ? (
+        <SaleDialog
+          item={{
+            name: viewing.name,
+            price:
+              namesForSale.find((item) => item.name === viewing.name)
+                ?.salePrice ?? null,
+            owner: address,
+            auction: viewing,
+            listedAt: viewing.created,
+          }}
+          mine
+          primaryForSale={primaryForSale}
+          pending={isNamePendingTx(viewing.name, pendingTxs)}
+          buying={false}
+          onBuy={sale.buy}
+          onCancelSale={sale.cancel}
+          onList={(name, price) =>
+            sale.listAt(name, price, primaryName, totalNames)
+          }
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
       {giving !== null ? (
         <GiveNameDialog
           name={giving}

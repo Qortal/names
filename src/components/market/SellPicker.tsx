@@ -21,6 +21,8 @@ interface SellPickerProps {
   primaryName: string;
   /** The names already for sale. */
   forSale: ReadonlySet<string>;
+  /** The names in one of the account's auctions. */
+  inAuction: ReadonlySet<string>;
   isPending: (name: string) => boolean;
   onPick: (name: string) => void;
   onClose: () => void;
@@ -34,6 +36,7 @@ export function SellPicker({
   names,
   primaryName,
   forSale,
+  inAuction,
   isPending,
   onPick,
   onClose,
@@ -45,6 +48,7 @@ export function SellPicker({
   const reason = (name: string): string | null => {
     if (isPending(name)) return t('core:names.pending', cap);
     if (forSale.has(name)) return t('core:names.for_sale', cap);
+    if (inAuction.has(name)) return t('core:names.in_auction', cap);
     if (name === primaryName && names.length > 1)
       return t('core:sell_name.responses.error1', cap);
     return null;

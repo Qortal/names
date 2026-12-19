@@ -1,0 +1,382 @@
+import { Alert, Box, Button } from '@mui/material';
+import { useSetAtom } from 'jotai';
+import { useGlobal } from 'qapp-core';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  fetchNameSale,
+  isLiveSale,
+  listAuctionSale,
+  signSaleFor,
+  type NameSaleNote,
+  type SaleStep,
+} from '../../api/auctionSale';
+import type { NameAuction } from '../../api/auctions';
+import type { NameState } from '../../api/names';
+import { useNow } from '../../hooks/useNow';
+import { auctionsVersionAtom } from '../../state/global/names';
+import type { Bid } from '../../utils/auctionRules';
+import { formatDateTime, formatQort } from '../../utils/format';
+import { toAtomic } from '../../utils/sellNameTx';
+
+/** While the winner waits for the seller to sign, the sale is looked for again this often. */
+const NAME_SALE_POLL_MS = 60_000;
+
+type Notice = {
+  severity: 'success' | 'info' | 'warning' | 'error';
+  text: string;
+};
+
+/** The auction's signed sale as its search row says: read once, then every minute while `poll`. */
+function useSignedSale(auction: NameAuction, enabled: boolean, poll: boolean) {
+  const [nonce, setNonce] = useState(0);
+  const [read, setRead] = useState<{
+    uid: string;
+    note: NameSaleNote | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    fetchNameSale(auction).then(
+      (note) => alive && setRead({ uid: auction.uid, note }),
+      () =>
+        alive &&
+        setRead((last) =>
+          last?.uid === auction.uid ? last : { uid: auction.uid, note: null }
+        )
+    );
+    return () => {
+      alive = false;
+    };
+  }, [auction, enabled, nonce]);
+  useEffect(() => {
+    if (!enabled || !poll) return;
+    const id = setInterval(() => setNonce((n) => n + 1), NAME_SALE_POLL_MS);
+    return () => clearInterval(id);
+  }, [enabled, poll]);
+  const refresh = useCallback(() => setNonce((n) => n + 1), []);
+  const mine = read?.uid === auction.uid ? read : null;
+  return { note: mine?.note ?? null, loading: enabled && !mine, refresh };
+}
+
+interface AuctionEndProps {
+  auction: NameAuction;
+  winner: Bid;
+  /** Core's answer for the name now. */
+  nameState: NameState | null;
+  /** The account is the seller (otherwise the winner). */
+  mine: boolean;
+  /** The seller as shown: their name, or a short address. */
+  seller: string;
+  /** The seller's primary name can't be sold while they own other names. */
+  primaryLocked: boolean;
+  /** A transaction from this session for the name waits for a block. */
+  pending: boolean;
+  /** A purchase of it from this session waits for a block. */
+  buying: boolean;
+  /** The winner's primary name is for sale: Core refuses their purchase. */
+  primaryForSale: boolean;
+  onBuy: (name: string) => Promise<boolean>;
+  onList: (name: string, price: number) => Promise<boolean>;
+}
+
+/**
+ * An auction's next step once it has a winner, for the seller and the
+ * winner, as in Q-Shop (api/auctionSale.ts). The seller signs the sale for
+ * the winner: it goes to them privately, and goes on sale only when they
+ * buy it. Listing it publicly at the winning bid stays as the other way.
+ * The winner buys a signed sale in one press: Names puts it on sale with
+ * the seller's signature, waits for the next block, then Qortal asks them
+ * to buy it. A name on sale at the winning bid is bought as any listed name
+ * (the Buy box below).
+ */
+export function AuctionEnd({
+  auction,
+  winner,
+  nameState,
+  mine,
+  seller,
+  primaryLocked,
+  pending,
+  buying,
+  primaryForSale,
+  onBuy,
+  onList,
+}: AuctionEndProps) {
+  const { t } = useTranslation(['core']);
+  const cap = { postProcess: 'capitalizeFirstChar' };
+  const { auth } = useGlobal();
+  const bump = useSetAtom(auctionsVersionAtom);
+  const now = useNow(30_000);
+  const price = formatQort(winner.amount);
+  const listed =
+    !!nameState?.forSale &&
+    nameState.price !== null &&
+    toAtomic(nameState.price) === toAtomic(winner.amount);
+  const [running, setRunning] = useState<'sign' | 'list' | 'buy' | null>(null);
+  const busy = running !== null;
+  const [step, setStep] = useState<SaleStep | 'buying' | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const sale = useSignedSale(auction, !listed, !mine);
+  const note = sale.note;
+  const forWinner =
+    !!note &&
+    note.to === winner.bidder &&
+    toAtomic(note.amount) === toAtomic(winner.amount);
+  const live = isLiveSale(note, winner, now);
+  const waiting = mine ? pending : buying;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const sign = async () => {
+    if (busy || !auth?.address || !auth.publicKey) return;
+    setRunning('sign');
+    setNotice(null);
+    const result = await signSaleFor({
+      auction,
+      winner,
+      seller: {
+        address: auth.address,
+        publicKey: auth.publicKey,
+        name: auth.name ?? null,
+      },
+    });
+    if (!mounted.current) return;
+    setRunning(null);
+    if (result.kind === 'sent') {
+      setNotice({
+        severity: 'success',
+        text: t('core:auction.end.signed_sent', {
+          winner: winner.bidder,
+          ...cap,
+        }),
+      });
+      sale.refresh();
+      bump((n) => n + 1);
+    } else if (result.kind === 'declined') {
+      setNotice({ severity: 'info', text: t('core:auction.declined', cap) });
+    } else {
+      setNotice({
+        severity: 'error',
+        text: t(`core:auction.end.sign_errors.${result.reason}`, {
+          winner: winner.bidder,
+          reason: result.message ? `: ${result.message}` : '',
+          ...cap,
+        }),
+      });
+    }
+  };
+
+  const listPublicly = async () => {
+    if (busy) return;
+    setRunning('list');
+    setNotice(null);
+    const sent = await onList(auction.name, winner.amount);
+    if (!mounted.current) return;
+    setRunning(null);
+    if (sent) {
+      setNotice({
+        severity: 'success',
+        text: t('core:auction.end.list_sent', {
+          winner: winner.bidder,
+          ...cap,
+        }),
+      });
+      bump((n) => n + 1);
+    }
+  };
+
+  const buySigned = async () => {
+    if (busy || !auth?.address) return;
+    setRunning('buy');
+    setNotice(null);
+    const result = await listAuctionSale({
+      auction,
+      winner,
+      buyerAddress: auth.address,
+      onStep: (next) => mounted.current && setStep(next),
+      isAlive: () => mounted.current,
+    });
+    if (!mounted.current || result.kind === 'stopped') return;
+    if (result.kind === 'listed') {
+      setStep('buying');
+      const bought = await onBuy(auction.name);
+      if (!mounted.current) return;
+      if (!bought)
+        setNotice({
+          severity: 'warning',
+          text: t('core:auction.end.buy_failed', {
+            name: auction.name,
+            ...cap,
+          }),
+        });
+    } else {
+      setNotice({
+        severity: 'error',
+        text: t(`core:auction.end.errors.${result.reason}`, {
+          name: auction.name,
+          seller,
+          ...cap,
+        }),
+      });
+    }
+    setRunning(null);
+    setStep(null);
+    // The name's state has changed: on sale now, or bought.
+    bump((n) => n + 1);
+  };
+
+  const buyLabel = waiting
+    ? t('core:market.waiting', cap)
+    : t('core:actions.confirm_buy', { price, ...cap });
+
+  // The seller's two ways, under the text (beside it there's no room on a phone).
+  const signButtons = (again: boolean) => (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+      <Button
+        color="inherit"
+        variant="outlined"
+        disabled={busy || waiting}
+        onClick={() => void sign()}
+      >
+        {running === 'sign'
+          ? t('core:auction.end.signing', cap)
+          : waiting
+            ? t('core:market.waiting', cap)
+            : again
+              ? t('core:auction.end.sign_again', cap)
+              : t('core:auction.end.sign', cap)}
+      </Button>
+      <Button
+        color="inherit"
+        disabled={busy || waiting}
+        onClick={() => void listPublicly()}
+      >
+        {t('core:auction.end.list_publicly', { price, ...cap })}
+      </Button>
+    </Box>
+  );
+
+  let next: ReactNode;
+  if (mine) {
+    if (listed)
+      next = (
+        <Alert severity="info">
+          {t('core:auction.end.listed', {
+            price,
+            winner: winner.bidder,
+            ...cap,
+          })}
+        </Alert>
+      );
+    else if (primaryLocked)
+      next = (
+        <Alert severity="warning">
+          {t('core:auction.end.primary_locked', {
+            winner: winner.bidder,
+            price,
+            ...cap,
+          })}
+        </Alert>
+      );
+    else if (sale.loading)
+      next = (
+        <Alert severity="info">{t('core:auction.end.checking', cap)}</Alert>
+      );
+    else if (live && note)
+      next = (
+        <Alert severity="info">
+          {t('core:auction.end.signed', {
+            winner: winner.bidder,
+            price,
+            until: formatDateTime(note.until),
+            ...cap,
+          })}
+        </Alert>
+      );
+    else if (forWinner)
+      next = (
+        <Alert severity="warning">
+          {t('core:auction.end.expired', { winner: winner.bidder, ...cap })}
+          {signButtons(true)}
+        </Alert>
+      );
+    else
+      next = (
+        <Alert severity="success">
+          {t('core:auction.end.won', { winner: winner.bidder, price, ...cap })}
+          {signButtons(false)}
+        </Alert>
+      );
+  } else if (listed && running !== 'buy') {
+    next = (
+      <Alert severity="success">
+        {t('core:auction.end.you_listed', { seller, ...cap })}
+      </Alert>
+    );
+  } else if (live || running === 'buy') {
+    next = (
+      <Alert severity="success">
+        {note
+          ? t('core:auction.end.you_signed', {
+              seller,
+              until: formatDateTime(note.until),
+              ...cap,
+            })
+          : t('core:auction.end.you_buying', { name: auction.name, ...cap })}
+        {primaryForSale ? (
+          <Box sx={{ mt: 1 }}>{t('core:market.primary_for_sale', cap)}</Box>
+        ) : null}
+        <Box sx={{ mt: 1 }}>
+          <Button
+            variant="contained"
+            disabled={busy || waiting || primaryForSale}
+            onClick={() => void buySigned()}
+          >
+            {step ? t(`core:auction.steps.${step}`, cap) : buyLabel}
+          </Button>
+        </Box>
+      </Alert>
+    );
+  } else if (sale.loading) {
+    next = (
+      <Alert severity="success">
+        {t('core:auction.end.you_checking', { price, seller, ...cap })}
+      </Alert>
+    );
+  } else if (forWinner) {
+    next = (
+      <Alert severity="success">
+        {t('core:auction.end.you_expired', { price, seller, ...cap })}
+      </Alert>
+    );
+  } else {
+    next = (
+      <Alert severity="success">
+        {t('core:auction.end.you_waiting', { price, seller, ...cap })}
+      </Alert>
+    );
+  }
+
+  return (
+    <>
+      {next}
+      {notice ? (
+        <Alert severity={notice.severity} role="status">
+          {notice.text}
+        </Alert>
+      ) : null}
+    </>
+  );
+}

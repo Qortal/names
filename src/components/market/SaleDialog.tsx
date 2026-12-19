@@ -2,7 +2,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -11,28 +10,21 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import GavelOutlinedIcon from '@mui/icons-material/GavelOutlined';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import { showError, showSuccess, useQortBalance } from 'qapp-core';
+import { useAtomValue } from 'jotai';
+import { useQortBalance } from 'qapp-core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { NameAuction } from '../../api/auctions';
 import { fetchNameState, type NameState } from '../../api/names';
-import {
-  useAuctionStanding,
-  useAuctionTimeText,
-} from '../../hooks/useAuctionStanding';
 import { useUnitFee } from '../../hooks/useNamesApi';
-import { useNow } from '../../hooks/useNow';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
-import { scheduledPhase } from '../../utils/auctionRules';
-import { formatDate, formatDateTime, formatQort } from '../../utils/format';
+import { auctionsVersionAtom } from '../../state/global/names';
+import { formatDate, formatQort } from '../../utils/format';
 import type { MarketItem } from '../../utils/market';
-import { openQortalLink, qShopNameLink } from '../../utils/openQortalLink';
 import { NameAvatar } from '../names/NameAvatar';
 import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { PublishedSummary } from '../names/PublishedSummary';
-import { Amount, SellerLine } from './parts';
+import { AuctionBox } from './AuctionBox';
+import { SellerLine } from './parts';
 
 export interface SaleDialogProps {
   item: MarketItem;
@@ -46,13 +38,16 @@ export interface SaleDialogProps {
   buying: boolean;
   onBuy: (name: string) => Promise<boolean>;
   onCancelSale: (name: string) => Promise<boolean>;
+  /** Lists it at a set price: an auction's winning bid, for its winner. */
+  onList: (name: string, price: number) => Promise<boolean>;
   onClose: () => void;
 }
 
 /**
  * A name for sale, opened: who sells it, what comes with it, and its price
- * or its auction. The name is read again from Core on opening, so a name
- * sold or repriced meanwhile isn't offered at the old price.
+ * or its auction. The name is read again from Core on opening, and after
+ * each change from this session, so a name sold or repriced meanwhile isn't
+ * offered at the old price.
  */
 export function SaleDialog({
   item,
@@ -62,6 +57,7 @@ export function SaleDialog({
   buying,
   onBuy,
   onCancelSale,
+  onList,
   onClose,
 }: SaleDialogProps) {
   const { t } = useTranslation(['core']);
@@ -69,16 +65,18 @@ export function SaleDialog({
   const phone = usePhoneLayout();
   const [live, setLive] = useState<NameState | null | 'loading'>('loading');
   const [busy, setBusy] = useState(false);
+  const version = useAtomValue(auctionsVersionAtom);
 
   useEffect(() => {
     let alive = true;
-    setLive('loading');
     fetchNameState(item.name).then((state) => alive && setLive(state));
     return () => {
       alive = false;
     };
-    // A confirmed transaction (pending turning false) is worth a new read.
-  }, [item.name, pending]);
+    // A confirmed transaction (pending turning false), or a change from this
+    // session (an auction's sale put on sale for its winner), is worth a new
+    // read.
+  }, [item.name, pending, version]);
 
   const known = live !== 'loading' && live !== null ? live : null;
   const changedHands =
@@ -199,7 +197,17 @@ export function SaleDialog({
             <PublishedSummary name={item.name} />
           </Section>
           {item.auction && !changedHands ? (
-            <AuctionBox auction={item.auction} />
+            <AuctionBox
+              auction={item.auction}
+              mine={mine}
+              nameState={known}
+              pending={pending}
+              buying={buying}
+              primaryForSale={primaryForSale}
+              onBuy={onBuy}
+              onList={onList}
+              onEnded={onClose}
+            />
           ) : null}
           {priceBox}
         </Stack>
@@ -285,142 +293,6 @@ function BuyBox({
         {buying
           ? t('core:market.waiting', cap)
           : t('core:actions.confirm_buy', { price: formatQort(price), ...cap })}
-      </Button>
-    </Section>
-  );
-}
-
-/** A Q-Shop auction of the name, as it stands; bids are placed in Q-Shop. */
-function AuctionBox({ auction }: { auction: NameAuction }) {
-  const { t } = useTranslation(['core']);
-  const cap = { postProcess: 'capitalizeFirstChar' };
-  const now = useNow(10_000);
-  const standing = useAuctionStanding(auction, now, true);
-  const timeText = useAuctionTimeText();
-  const phase = standing?.phase ?? scheduledPhase(auction.terms, now);
-  const end = standing?.end ?? auction.terms.end;
-  const high = standing?.high ?? null;
-
-  const open = async () => {
-    const outcome = await openQortalLink(qShopNameLink(auction.name));
-    if (outcome === 'copied') showSuccess(t('core:find.link_copied', cap));
-    if (outcome === 'failed') showError(t('core:find.link_failed', cap));
-  };
-
-  let result: ReactNode = null;
-  if (standing && phase === 'ended') {
-    result = standing.winner ? (
-      <Alert severity="info">
-        {t('core:market.won_by', {
-          name: standing.winner.bidder,
-          price: formatQort(standing.winner.amount),
-          ...cap,
-        })}
-      </Alert>
-    ) : (
-      <Alert severity="info">
-        {high
-          ? t('core:market.no_winner_reserve', cap)
-          : t('core:market.no_bids', cap)}
-      </Alert>
-    );
-  }
-
-  return (
-    <Section id="sale-auction" title={t('core:market.auction', cap)}>
-      <Box
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
-      >
-        <Chip
-          size="small"
-          variant="outlined"
-          icon={<GavelOutlinedIcon />}
-          label={timeText(phase, auction.terms.start, end, now)}
-        />
-        {phase === 'live' && end > auction.terms.end ? (
-          <Typography variant="body2" color="text.secondary">
-            {t('core:market.extended', cap)}
-          </Typography>
-        ) : null}
-      </Box>
-      <Box sx={{ p: 1.5, borderRadius: 1, border: 1, borderColor: 'divider' }}>
-        <Facts>
-          <dt>
-            {high
-              ? t('core:market.leading_bid', cap)
-              : t('core:market.starting_bid', cap)}
-          </dt>
-          <dd>
-            <Amount
-              value={high?.amount ?? auction.terms.startingBid}
-              size={16}
-            />
-          </dd>
-          {standing ? (
-            <>
-              <dt>{t('core:market.bids', cap)}</dt>
-              <dd>{standing.accepted.length}</dd>
-            </>
-          ) : null}
-          {high ? (
-            <>
-              <dt>{t('core:market.leader', cap)}</dt>
-              <dd>
-                <Box
-                  component="span"
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    maxWidth: '100%',
-                  }}
-                >
-                  <NameAvatar name={high.bidder} size={20} />
-                  <Box
-                    component="span"
-                    sx={{ overflowWrap: 'anywhere', textAlign: 'left' }}
-                  >
-                    {high.bidder}
-                  </Box>
-                </Box>
-              </dd>
-            </>
-          ) : null}
-          {auction.terms.reserve !== undefined && high ? (
-            <>
-              <dt>{t('core:market.reserve', cap)}</dt>
-              <dd>
-                {standing?.reserveMet
-                  ? t('core:market.reserve_met', cap)
-                  : t('core:market.reserve_not_met', cap)}
-              </dd>
-            </>
-          ) : null}
-          <dt>
-            {phase === 'upcoming'
-              ? t('core:market.row_opens', cap)
-              : phase === 'live'
-                ? t('core:market.row_ends', cap)
-                : t('core:market.row_ended', cap)}
-          </dt>
-          <dd>
-            {formatDateTime(phase === 'upcoming' ? auction.terms.start : end)}
-          </dd>
-        </Facts>
-      </Box>
-      {result}
-      <Typography variant="body2" color="text.secondary">
-        {t('core:market.auction_note', cap)}
-      </Typography>
-      <Button
-        variant="outlined"
-        endIcon={<OpenInNewIcon />}
-        onClick={open}
-        sx={{ alignSelf: 'flex-start' }}
-      >
-        {phase === 'ended'
-          ? t('core:market.open_in_qshop', cap)
-          : t('core:market.bid_in_qshop', cap)}
       </Button>
     </Section>
   );

@@ -1,12 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fetchCallsFor, mockFetchRoute } from '../test/setup';
+import { fromBase64 } from '../test/giftFixtures';
+import {
+  fetchCallsFor,
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCallsFor,
+} from '../test/setup';
+import type { AuctionTerms } from '../utils/auctionRules';
 import {
   auctionFromRow,
   bidsFromRows,
+  endAuction,
   fetchNameAuctions,
   fetchNameBids,
   NAME_AUCTION_ID,
+  placeBid,
   resetAuctionCaches,
+  startAuction,
   type QdnRow,
 } from './auctions';
 
@@ -155,5 +165,180 @@ describe('bids', () => {
     ]);
     await fetchNameBids(auction, { fresh: true });
     expect(fetchCallsFor('/arbitrary/resources/search')).toHaveLength(2);
+  });
+});
+
+describe('running an auction from Names', () => {
+  const terms: AuctionTerms = {
+    v: 1,
+    start: 1_000,
+    end: 90_000_000,
+    startingBid: 10,
+    reserve: 50,
+    extendMinutes: 5,
+  };
+  const searchFor = (listings: QdnRow[], bids: QdnRow[] = []) =>
+    mockFetchRoute('/arbitrary/resources/search', (url) =>
+      url.searchParams.get('identifier') === NAME_AUCTION_ID ? listings : bids
+    );
+  const bidRow = (bidder: string, amount: number, created: number): QdnRow => ({
+    name: bidder,
+    service: 'DOCUMENT',
+    identifier: `q-store-namebid-AUCxxxx1-${bidder.slice(0, 6)}`,
+    created,
+    metadata: { title: 'Bid', description: `bid:${amount};to:spare` },
+  });
+
+  it("lists it in Q-Shop's format and shows it before a search has it", async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    searchFor([]);
+    expect(
+      await startAuction({ name: 'spare', owner: OWNER, terms, now: 500 })
+    ).toEqual({ kind: 'sent' });
+    const [request] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    const uid = /^nameauc:([A-Za-z0-9]{8});/.exec(
+      String(request.description)
+    )?.[1];
+    expect(request).toMatchObject({
+      name: 'spare',
+      service: 'DOCUMENT',
+      identifier: NAME_AUCTION_ID,
+      filename: 'auction.json',
+      title: 'Name auction',
+      description: `nameauc:${uid};s:1000;e:90000000;b:10;r:50;x:5;o:${OWNER}`,
+    });
+    expect(fromBase64(String(request.data64))).toEqual({
+      v: 1,
+      name: 'spare',
+      owner: OWNER,
+      uid,
+      terms,
+      created: 500,
+    });
+    const listedRow: QdnRow = {
+      name: 'spare',
+      identifier: NAME_AUCTION_ID,
+      created: 600,
+      metadata: {
+        title: 'Name auction',
+        description: String(request.description),
+      },
+    };
+    // Any app reads the same terms back.
+    expect(auctionFromRow(listedRow)?.terms).toEqual(terms);
+    expect((await fetchNameAuctions()).map((a) => [a.uid, a.created])).toEqual([
+      [uid, 500],
+    ]);
+    // Once the search lists it, the search's copy is the one shown.
+    searchFor([listedRow]);
+    expect((await fetchNameAuctions()).map((a) => [a.uid, a.created])).toEqual([
+      [uid, 600],
+    ]);
+  });
+
+  it('says a declined listing published nothing', async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', () => {
+      throw new Error('User declined request');
+    });
+    searchFor([]);
+    expect(
+      await startAuction({ name: 'spare', owner: OWNER, terms, now: 500 })
+    ).toEqual({ kind: 'declined' });
+    expect(await fetchNameAuctions()).toEqual([]);
+  });
+
+  it('ends one with no bids under a tombstone, gone at once', async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    searchFor([row]);
+    expect(await fetchNameAuctions()).toHaveLength(1);
+    expect(await endAuction({ name: 'spare' })).toEqual({ kind: 'sent' });
+    const [request] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    expect(request).toMatchObject({
+      name: 'spare',
+      service: 'DOCUMENT',
+      identifier: NAME_AUCTION_ID,
+      filename: 'auction.json',
+      title: 'deleted',
+      description: 'deleted',
+      tags: ['deleted'],
+    });
+    expect(fromBase64(String(request.data64))).toEqual({ deleted: true });
+    // The search still lists the old listing for a while.
+    expect(await fetchNameAuctions()).toEqual([]);
+  });
+
+  it("places a bid after reading the latest ones, in Q-Shop's format", async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    searchFor([row], []);
+    const auction = auctionFromRow(row)!;
+    const outcome = await placeBid({
+      auction,
+      bidder: 'Taker',
+      amount: 6,
+      now: () => 1_500,
+    });
+    expect(outcome.kind).toBe('placed');
+    expect(
+      fetchCallsFor('/arbitrary/resources/search').some((path) =>
+        path.includes('q-store-namebid-AUCxxxx1-')
+      )
+    ).toBe(true);
+    const [request] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    expect(request).toMatchObject({
+      name: 'Taker',
+      service: 'DOCUMENT',
+      filename: 'bid.json',
+      title: 'Bid',
+      description: 'bid:6;to:spare',
+    });
+    expect(String(request.identifier)).toMatch(
+      /^q-store-namebid-AUCxxxx1-[A-Za-z0-9]{6}$/
+    );
+    expect(fromBase64(String(request.data64))).toEqual({
+      v: 1,
+      name: 'spare',
+      auction: 'AUCxxxx1',
+      amount: 6,
+      coin: 'QORT',
+      created: 1_500,
+    });
+    // It counts here at once, before the search lists it.
+    const { bids } = await fetchNameBids(auction);
+    expect(bids.map((bid) => [bid.bidder, bid.amount])).toEqual([['Taker', 6]]);
+  });
+
+  it('places nothing when someone bid meanwhile, or it has closed', async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    searchFor([row], [bidRow('Other', 20, 1_200)]);
+    const auction = auctionFromRow(row)!;
+    const outbid = await placeBid({
+      auction,
+      bidder: 'Taker',
+      amount: 10,
+      now: () => 1_500,
+    });
+    expect(outbid.kind).toBe('outbid');
+    expect(outbid.kind === 'outbid' && outbid.state.minNext).toBe(20.5);
+    const closed = await placeBid({
+      auction,
+      bidder: 'Taker',
+      amount: 30,
+      // The bid at 1.2 s came in the last five minutes: the end moved to 301.2 s.
+      now: () => 400_000,
+    });
+    expect(closed.kind).toBe('closed');
+    expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toHaveLength(0);
+  });
+
+  it('says a declined bid placed nothing', async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', () => {
+      throw { error: { cancelled: true } };
+    });
+    searchFor([row], []);
+    const auction = auctionFromRow(row)!;
+    expect(
+      await placeBid({ auction, bidder: 'Taker', amount: 6, now: () => 1_500 })
+    ).toEqual({ kind: 'declined' });
+    expect((await fetchNameBids(auction, { fresh: true })).bids).toEqual([]);
   });
 });
