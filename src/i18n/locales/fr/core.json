@@ -228,14 +228,12 @@
     "title": "aperçu du compte",
     "names": "noms",
     "more": "+{{count}} autres",
-    "costs": "ce que coûte chaque action",
-    "cost_register": "enregistrer un nom",
-    "cost_update": "renommer",
-    "cost_sell": "mettre en vente",
-    "cost_cancel": "annuler une vente",
-    "cost_buy": "acheter un nom",
-    "cost_buy_value": "prix + {{fee}}",
-    "cost_avatar": "définir un avatar"
+    "balance": "solde",
+    "name_and_address": "nom et adresse Qortal",
+    "show_qr": "afficher l'adresse en code QR",
+    "qr_title": "adresse du compte",
+    "qr_label": "code QR de l'adresse {{address}}",
+    "qr_hint": "scannez-le pour obtenir l'adresse de ce compte, pour lui envoyer des QORT ou un nom"
   },
   "find": {
     "subtitle": "cherchez et parcourez tous les noms enregistrés",

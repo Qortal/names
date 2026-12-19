@@ -228,14 +228,12 @@
     "title": "account overview",
     "names": "names",
     "more": "+{{count}} more",
-    "costs": "what each action costs",
-    "cost_register": "register a name",
-    "cost_update": "rename",
-    "cost_sell": "list for sale",
-    "cost_cancel": "cancel a sale",
-    "cost_buy": "buy a name",
-    "cost_buy_value": "price + {{fee}}",
-    "cost_avatar": "set an avatar"
+    "balance": "balance",
+    "name_and_address": "qortal name & address",
+    "show_qr": "show the address as a QR code",
+    "qr_title": "account address",
+    "qr_label": "QR code of the address {{address}}",
+    "qr_hint": "scan it to get this account's address, to send it QORT or a name"
   },
   "find": {
     "subtitle": "search and browse every registered name",

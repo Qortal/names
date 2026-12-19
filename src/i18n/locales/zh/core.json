@@ -228,14 +228,12 @@
     "title": "账户概览",
     "names": "名称",
     "more": "另外 {{count}} 个",
-    "costs": "每项操作的费用",
-    "cost_register": "注册名称",
-    "cost_update": "重命名",
-    "cost_sell": "挂牌出售",
-    "cost_cancel": "取消出售",
-    "cost_buy": "购买名称",
-    "cost_buy_value": "价格 + {{fee}}",
-    "cost_avatar": "设置头像"
+    "balance": "余额",
+    "name_and_address": "Qortal 名称和地址",
+    "show_qr": "以二维码显示地址",
+    "qr_title": "账户地址",
+    "qr_label": "地址 {{address}} 的二维码",
+    "qr_hint": "扫描即可获取此账户的地址，用于向其发送 QORT 或名称"
   },
   "find": {
     "subtitle": "搜索并浏览所有已注册的名称",

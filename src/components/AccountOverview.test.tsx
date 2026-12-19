@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
+import { MemoryRouter } from 'react-router-dom';
 import { useGlobal } from 'qapp-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
@@ -14,7 +15,6 @@ import {
   primaryNameAtom,
 } from '../state/global/names';
 import { makeGlobalMock } from '../test/qappCoreMock';
-import { mockFetchRoute } from '../test/setup';
 import { AccountOverview } from './AccountOverview';
 
 vi.mock('qapp-core', () =>
@@ -23,31 +23,9 @@ vi.mock('qapp-core', () =>
 
 const ADDRESS = 'QXiHHZprervqeo5wv7cf1cHnD4MUU1onrq';
 
-const FEES: Record<string, string> = {
-  REGISTER_NAME: '125000000',
-  UPDATE_NAME: '1000000',
-  SELL_NAME: '1000000',
-  CANCEL_SELL_NAME: '1000000',
-  BUY_NAME: '1000000',
-  ARBITRARY: '1000000',
-};
-
-function setPhone(phone: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: phone && query.includes('max-width:599'),
-    media: query,
-    onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
-    removeEventListener() {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
-}
-
-function renderOverview() {
+function renderOverview(primaryName = 'alice') {
   const store = createStore();
-  store.set(primaryNameAtom, 'alice');
+  store.set(primaryNameAtom, primaryName);
   store.set(
     namesAtom,
     ['alice', 'bob', 'carol', 'dave', 'erin', 'fay', 'gus'].map((name) => ({
@@ -77,23 +55,43 @@ function renderOverview() {
   } as unknown as PendingTxsState);
   render(
     <Provider store={store}>
-      <AccountOverview />
+      <MemoryRouter>
+        <AccountOverview />
+      </MemoryRouter>
     </Provider>
   );
 }
 
+function setReducedMotion(reduce: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: reduce && query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+function mockClipboard() {
+  const writeText = vi.fn(() => Promise.resolve());
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText },
+    configurable: true,
+  });
+  return writeText;
+}
+
 beforeEach(() => {
   resetNamesApiCaches();
-  setPhone(false);
+  setReducedMotion(false);
   vi.mocked(useGlobal).mockReturnValue(
     makeGlobalMock({ address: ADDRESS }) as unknown as ReturnType<
       typeof useGlobal
     >
   );
-  mockFetchRoute('/transactions/unitfee', (url) => {
-    const fee = FEES[url.searchParams.get('txType') ?? ''];
-    return fee ?? new Response('', { status: 400 });
-  });
 });
 
 describe('Account overview', () => {
@@ -101,9 +99,8 @@ describe('Account overview', () => {
     renderOverview();
     const card = screen.getByRole('region', { name: 'Account overview' });
     expect(within(card).getByText('alice')).toBeInTheDocument();
-    expect(within(card).getByText('Primary')).toBeInTheDocument();
-    expect(within(card).getByText('QXiHHZp…U1onrq')).toBeInTheDocument();
-    expect(within(card).getByText('Your balance')).toBeInTheDocument();
+    expect(within(card).getByText('Qortal name & address')).toBeInTheDocument();
+    expect(within(card).getByText('Balance')).toBeInTheDocument();
     expect(within(card).getByText('100')).toBeInTheDocument();
     expect(within(card).getByText('7')).toBeInTheDocument();
     // Only the account's own names count, three are listed, then the rest.
@@ -115,44 +112,95 @@ describe('Account overview', () => {
     expect(within(card).getByText('fay')).toBeInTheDocument();
   });
 
-  it('lists what each action costs', async () => {
+  it('no longer lists what each action costs', () => {
     renderOverview();
-    const costs = screen.getByRole('button', {
-      name: 'What each action costs',
-    });
-    expect(costs).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByText(/what each action costs/i)).toBeNull();
+    expect(screen.queryByText('Register a name')).toBeNull();
+  });
+
+  it('reads the name and the address to screen readers', () => {
+    renderOverview();
     expect(
-      await screen.findByText(`${(1.25).toLocaleString()} QORT`)
-    ).toBeInTheDocument();
-    expect(screen.getByText('Register a name')).toBeInTheDocument();
-    expect(screen.getByText('Set an avatar')).toBeInTheDocument();
-    expect(
-      await screen.findByText(`Price + ${(0.01).toLocaleString()} QORT`)
+      screen.getByRole('button', { name: `alice, ${ADDRESS}` })
     ).toBeInTheDocument();
   });
 
-  it('folds the costs on a phone until opened', async () => {
-    setPhone(true);
+  it('turns the name into the address while it is pointed at', async () => {
     renderOverview();
-    const costs = screen.getByRole('button', {
-      name: 'What each action costs',
-    });
-    expect(costs).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Register a name')).not.toBeVisible();
-    await userEvent.click(costs);
-    expect(costs).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Register a name')).toBeVisible();
+    const pill = screen.getByRole('button', { name: `alice, ${ADDRESS}` });
+    await userEvent.hover(pill);
+    // It "decrypts" into view: scrambled first, then the address itself.
+    expect(within(pill).queryByText(ADDRESS)).toBeNull();
+    expect(await within(pill).findByText(ADDRESS)).toBeInTheDocument();
+    await userEvent.unhover(pill);
+    expect(within(pill).getByText('alice')).toBeInTheDocument();
   });
 
-  it('copies the address', async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    });
+  it('turns it at once with reduced motion', async () => {
+    setReducedMotion(true);
     renderOverview();
+    const pill = screen.getByRole('button', { name: `alice, ${ADDRESS}` });
+    await userEvent.hover(pill);
+    expect(within(pill).getByText(ADDRESS)).toBeInTheDocument();
+  });
+
+  it('shows the address on keyboard focus too', async () => {
+    setReducedMotion(true);
+    renderOverview();
+    const pill = screen.getByRole('button', { name: `alice, ${ADDRESS}` });
+    act(() => pill.focus());
+    expect(within(pill).getByText(ADDRESS)).toBeInTheDocument();
+  });
+
+  it('shows the address when the account has no name', async () => {
+    renderOverview('');
+    const pill = screen.getByRole('button', { name: ADDRESS });
+    // Shown, and read to screen readers.
+    expect(within(pill).getAllByText(ADDRESS)).toHaveLength(2);
+  });
+
+  it('copies the address from the pill and from its copy button', async () => {
+    const writeText = mockClipboard();
+    renderOverview();
+    await userEvent.click(
+      screen.getByRole('button', { name: `alice, ${ADDRESS}` })
+    );
+    expect(writeText).toHaveBeenLastCalledWith(ADDRESS);
+    writeText.mockClear();
     await userEvent.click(screen.getByRole('button', { name: 'Copy address' }));
-    expect(writeText).toHaveBeenCalledWith(ADDRESS);
+    expect(writeText).toHaveBeenLastCalledWith(ADDRESS);
+  });
+
+  it('shows the address as a QR code', async () => {
+    const writeText = mockClipboard();
+    renderOverview();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show the address as a QR code' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'alice' });
+    expect(
+      within(dialog).getByRole('img', {
+        name: `QR code of the address ${ADDRESS}`,
+      })
+    ).toBeInTheDocument();
+    expect(dialog.querySelector('svg')).not.toBeNull();
+    expect(within(dialog).getByText(ADDRESS)).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Copy address' })
+    );
+    expect(writeText).toHaveBeenLastCalledWith(ADDRESS);
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Close' })
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('leads to Settings', () => {
+    renderOverview();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/settings'
+    );
   });
 
   it('shows nothing without an account', () => {
