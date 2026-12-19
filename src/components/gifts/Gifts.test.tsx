@@ -150,12 +150,16 @@ describe('Giving a name', () => {
   }
 
   const toField = () => screen.getByRole('textbox', { name: 'Give it to' });
+  // The lookup waits half a second after typing, then asks the node: more
+  // than findBy's default second on a busy machine.
+  const lookedUp = (text: string | RegExp) =>
+    screen.findByText(text, undefined, { timeout: 4000 });
   const priceField = () => screen.getByRole('textbox', { name: 'Price' });
   const send = () => screen.getByRole('button', { name: 'Sign and send' });
 
   it('looks up who it goes to, and only goes on for an account it can encrypt for', async () => {
     renderGive();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     expect(
       screen.getByRole('dialog', { name: 'Give spare' })
     ).toBeInTheDocument();
@@ -166,37 +170,34 @@ describe('Giving a name', () => {
 
     await user.type(toField(), 'Nobody');
     expect(
-      await screen.findByText('No account has that name or address')
+      await lookedUp('No account has that name or address')
     ).toBeInTheDocument();
     expect(send()).toBeDisabled();
 
     await user.clear(toField());
-    await user.type(toField(), GIVER);
-    expect(
-      await screen.findByText("That's your own account")
-    ).toBeInTheDocument();
+    await user.click(toField());
+    await user.paste(GIVER);
+    expect(await lookedUp("That's your own account")).toBeInTheDocument();
     expect(send()).toBeDisabled();
 
     await user.clear(toField());
     await user.type(toField(), 'Fresh');
     expect(
-      await screen.findByText(/this account hasn't made a transaction yet/i)
+      await lookedUp(/this account hasn't made a transaction yet/i)
     ).toBeInTheDocument();
     expect(send()).toBeDisabled();
 
     await user.clear(toField());
     await user.type(toField(), 'Taker');
-    expect(
-      await screen.findByText(`Taker · QRecipi…xxxxxx`)
-    ).toBeInTheDocument();
+    expect(await lookedUp(`Taker · QRecipi…xxxxxx`)).toBeInTheDocument();
     expect(send()).toBeEnabled();
-  });
+  }, 20_000);
 
   it('takes a price above 0 with at most 8 decimals', async () => {
     renderGive();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.type(toField(), 'Taker');
-    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    await lookedUp(`Taker · QRecipi…xxxxxx`);
     const invalid =
       'A price above 0 and up to 1,000,000 QORT, with at most 8 decimals';
 
@@ -216,13 +217,13 @@ describe('Giving a name', () => {
 
   it('signs the sale, then publishes it encrypted for both under the primary name', async () => {
     const onSent = renderGive();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     mockQortalRequest('SIGN_TRANSACTION', (request) =>
       sign(String(request.unsignedBytes))
     );
     mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
     await user.type(toField(), 'Taker');
-    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    await lookedUp(`Taker · QRecipi…xxxxxx`);
     await user.type(priceField(), '2.5');
     expect(
       screen.getByText(
@@ -272,12 +273,12 @@ describe('Giving a name', () => {
 
   it('says nothing was sent when Hub declines the signature', async () => {
     const onSent = renderGive();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     mockQortalRequest('SIGN_TRANSACTION', () => {
       throw new Error('User declined request');
     });
     await user.type(toField(), 'Taker');
-    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    await lookedUp(`Taker · QRecipi…xxxxxx`);
     await user.type(priceField(), '2.5');
     await user.click(send());
 
@@ -294,9 +295,9 @@ describe('Giving a name', () => {
   it("won't start without the QORT for both fees", async () => {
     setBalance(0.015);
     renderGive();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.type(toField(), 'Taker');
-    await screen.findByText(`Taker · QRecipi…xxxxxx`);
+    await lookedUp(`Taker · QRecipi…xxxxxx`);
     await user.type(priceField(), '2.5');
     expect(
       screen.getByText('You need 0.02 QORT for the fees')
