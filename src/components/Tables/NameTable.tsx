@@ -327,7 +327,8 @@ export const NameTable = ({
     );
 
   const renderRow = (row: NameRow) => (
-    <Row>
+    // Lit while its phone menu is open, as a hovered row is.
+    <Row data-active={menu?.row.name === row.name ? '' : undefined}>
       <NameAvatar name={row.name} />
       <RowMain>
         <Box
