@@ -64,6 +64,7 @@ import { useNow } from '../../hooks/useNow';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { usePrimaryForSale } from '../../hooks/usePrimaryForSale';
 import { scheduledPhase } from '../../utils/auctionRules';
+import { sortMyNames, type MyNamesSort } from '../../utils/myNamesSort';
 import { formatQort } from '../../utils/format';
 import { SaleDialog } from '../market/SaleDialog';
 import {
@@ -104,6 +105,10 @@ interface NameTableProps {
   signedIn: boolean;
   onRetry: () => void;
   registerAction?: ReactNode;
+  /** Shown under the primary name, above the other names. */
+  toolbar?: ReactNode;
+  /** The order of the names under the primary one. */
+  sort?: MyNamesSort;
   /** Names offered to someone (open or on sale for them), by who it's for. */
   giftOffers?: Record<string, string>;
   onGiftSent?: () => void;
@@ -118,6 +123,8 @@ export const NameTable = ({
   signedIn,
   onRetry,
   registerAction,
+  toolbar,
+  sort = 'oldest',
   giftOffers = {},
   onGiftSent,
 }: NameTableProps) => {
@@ -170,6 +177,22 @@ export const NameTable = ({
     avatarStatuses,
     myAuctions,
   ]);
+
+  // The primary name stays on top; the names under it follow the chosen sort.
+  const { pinned, others } = useMemo(() => {
+    const primary = rows.find((row) => row.isPrimary);
+    const rest = primary ? rows.filter((row) => row !== primary) : rows;
+    const onSale = new Set(
+      rest.filter((row) => row.isSelling || row.auction).map((row) => row.name)
+    );
+    return {
+      pinned: primary,
+      others: sortMyNames(rest, sort, {
+        avatars: avatarStatuses,
+        forSale: onSale,
+      }),
+    };
+  }, [rows, sort, avatarStatuses]);
 
   // The flows are unchanged; the row buttons and the phone menu share them.
   const handleUpdate = async (name: string) => {
@@ -443,9 +466,9 @@ export const NameTable = ({
         title={t('core:names.sign_in', cap)}
       />
     );
-  } else if (status !== 'ready' && status !== 'error' && rows.length === 0) {
+  } else if (status !== 'ready' && status !== 'error' && totalNames === 0) {
     body = <RowSkeletons rows={3} />;
-  } else if (status === 'error' && rows.length === 0) {
+  } else if (status === 'error' && totalNames === 0) {
     body = (
       <ErrorState
         message={t('core:names.error', cap)}
@@ -453,13 +476,8 @@ export const NameTable = ({
         onRetry={onRetry}
       />
     );
-  } else if (rows.length === 0) {
-    body = filter.trim() ? (
-      <EmptyState
-        icon={<BadgeOutlinedIcon />}
-        title={t('core:names.empty_filter', { filter: filter.trim(), ...cap })}
-      />
-    ) : (
+  } else if (totalNames === 0) {
+    body = (
       <EmptyState
         icon={<BadgeOutlinedIcon />}
         title={t('core:names.empty_title', cap)}
@@ -468,13 +486,34 @@ export const NameTable = ({
       />
     );
   } else {
+    // The primary name and the toolbar stay put; the other names scroll.
+    let list: ReactNode = null;
+    if (others.length > 0) {
+      list = (
+        <Virtuoso
+          data={others}
+          style={{ flex: 1 }}
+          computeItemKey={(_index, row) => row.name}
+          itemContent={(_index, row) => renderRow(row)}
+        />
+      );
+    } else if (filter.trim()) {
+      list = (
+        <EmptyState
+          icon={<BadgeOutlinedIcon />}
+          title={t('core:names.empty_filter', {
+            filter: filter.trim(),
+            ...cap,
+          })}
+        />
+      );
+    }
     body = (
-      <Virtuoso
-        data={rows}
-        style={{ flex: 1 }}
-        computeItemKey={(_index, row) => row.name}
-        itemContent={(_index, row) => renderRow(row)}
-      />
+      <>
+        {pinned ? renderRow(pinned) : null}
+        {toolbar}
+        {list}
+      </>
     );
   }
 

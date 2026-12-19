@@ -1,4 +1,5 @@
 import { atom } from 'jotai';
+import type { MyNamesSort } from '../../utils/myNamesSort';
 
 export const isNamePendingTx = (
   name: string,
@@ -129,6 +130,8 @@ export interface NamesForSale {
 }
 export const namesAtom = atom<Names[]>([]);
 export const primaryNameAtom = atom('');
+/** How My names orders the names, kept while the app is open. */
+export const myNamesSortAtom = atom<MyNamesSort>('oldest');
 export const forSaleAtom = atom<NamesForSale[]>([]);
 /** Where each list's first load stands; a failed refresh keeps 'ready'. */
 export type ListStatus = 'idle' | 'loading' | 'ready' | 'error';

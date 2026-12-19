@@ -90,10 +90,16 @@ function renderPage(
   return actions;
 }
 
+/** The names under the primary one, in the order shown. */
 const rowNames = () =>
   within(screen.getByTestId('rows'))
     .getAllByText(/.+/, { selector: 'p' })
     .map((el) => el.textContent);
+
+const follows = (first: Element, second: Element) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+  );
 
 beforeEach(() => {
   resetNamesApiCaches();
@@ -102,32 +108,102 @@ beforeEach(() => {
     makeGlobalMock() as unknown as ReturnType<typeof useGlobal>
   );
   mockFetchRoute('/arbitrary/resources/searchsimple', []);
+  mockFetchRoute('/arbitrary/resources/search', []);
   mockFetchRoute('/transactions/unitfee', '125000000');
 });
 
 describe('My names', () => {
-  it('lists the primary name first and sums up the account', () => {
+  it('pins the primary name above the search, the sort and New name', () => {
     renderPage(['bob', 'alice', 'carol'], { primary: 'alice' });
     expect(screen.getByText('alice · Names owned: 3')).toBeInTheDocument();
-    expect(rowNames()).toEqual(['alice', 'bob', 'carol']);
-  });
-
-  it('has a search over the names, however few', async () => {
-    renderPage(['amber', 'bob', 'ember']);
+    const primary = screen.getByText('Primary');
     const search = screen.getByRole('searchbox', { name: 'Search your names' });
-    // In the header's search slot, where every page has its search.
-    expect(search.closest('[data-page-search]')).not.toBeNull();
-    await userEvent.type(search, 'er');
-    await waitFor(() => expect(rowNames()).toEqual(['amber', 'ember']));
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    const newName = screen.getByRole('button', { name: 'New name' });
+    expect(follows(primary, search)).toBe(true);
+    expect(follows(search, sort)).toBe(true);
+    expect(follows(sort, newName)).toBe(true);
+    expect(follows(newName, screen.getByTestId('rows'))).toBe(true);
+    // Not in the header any more: the only search and New name are these.
+    expect(document.querySelector('[data-page-search]')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'New name' })).toHaveLength(1);
+    expect(rowNames()).toEqual(['bob', 'carol']);
   });
 
-  it('filters a longer list', async () => {
-    renderPage(['amber', 'bob', 'cedar', 'dune', 'ember', 'fern']);
+  it('searches the names under the primary one, which stays', async () => {
+    renderPage(['amber', 'bob', 'cedar', 'dune', 'ember', 'fern'], {
+      primary: 'bob',
+    });
     await userEvent.type(
       screen.getByRole('searchbox', { name: 'Search your names' }),
       'er'
     );
     await waitFor(() => expect(rowNames()).toEqual(['amber', 'ember', 'fern']));
+    // Still on top, above the search.
+    const search = screen.getByRole('searchbox', { name: 'Search your names' });
+    expect(
+      screen
+        .getAllByText('bob', { selector: 'p' })
+        .some((title) => follows(title, search))
+    ).toBe(true);
+  });
+
+  it('says when no other name matches the search', async () => {
+    renderPage(['amber', 'bob', 'ember'], { primary: 'bob' });
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Search your names' }),
+      'zz'
+    );
+    expect(await screen.findByText(/No names match/i)).toBeInTheDocument();
+    expect(screen.getByText('Primary')).toBeInTheDocument();
+  });
+
+  it('sorts the names under the primary one', async () => {
+    renderPage(['delta', 'alpha', 'charlie', 'Bravo'], { primary: 'delta' });
+    // Core's order, oldest registration first.
+    expect(rowNames()).toEqual(['alpha', 'charlie', 'Bravo']);
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    expect(sort).toHaveTextContent('Registered: oldest first');
+
+    await userEvent.click(sort);
+    await userEvent.click(screen.getByRole('option', { name: 'Name: A to Z' }));
+    expect(rowNames()).toEqual(['alpha', 'Bravo', 'charlie']);
+
+    await userEvent.click(sort);
+    await userEvent.click(
+      screen.getByRole('option', { name: 'Registered: newest first' })
+    );
+    expect(rowNames()).toEqual(['Bravo', 'charlie', 'alpha']);
+    expect(follows(screen.getByText('Primary'), sort)).toBe(true);
+  });
+
+  it('puts the names with an avatar first', async () => {
+    // One search for every name; only these two have an avatar.
+    mockFetchRoute('/arbitrary/resources/search', () =>
+      ['charlie', 'Bravo'].map((name) => ({
+        name,
+        service: 'THUMBNAIL',
+        identifier: 'qortal_avatar',
+      }))
+    );
+    renderPage(['delta', 'alpha', 'charlie', 'Bravo'], { primary: 'delta' });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }));
+    await userEvent.click(
+      screen.getByRole('option', { name: 'With avatar first' })
+    );
+    await waitFor(() =>
+      expect(rowNames()).toEqual(['charlie', 'Bravo', 'alpha'])
+    );
+  });
+
+  it('keeps only New name while there is nothing to search or sort', () => {
+    renderPage(['alice', 'bob'], { primary: 'alice' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Sort by' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'New name' })
+    ).toBeInTheDocument();
+    expect(rowNames()).toEqual(['bob']);
   });
 
   it('retries a failed load', async () => {

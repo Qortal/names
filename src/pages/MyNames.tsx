@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useAtomValue } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import { useTranslation } from 'react-i18next';
 import {
+  myNamesSortAtom,
   namesAtom,
   namesStatusAtom,
   primaryNameAtom,
@@ -11,10 +12,10 @@ import { NameTable } from '../components/Tables/NameTable';
 import RegisterName from '../components/RegisterName';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PageBody } from '../components/layout/PageBody';
-import { PageSearch } from '../components/layout/PageSearch';
 import { PendingTxsList } from '../components/PendingTxsList';
 import { AccountOverview } from '../components/AccountOverview';
 import { GiftsCard } from '../components/gifts/GiftsCard';
+import { NamesToolbar } from '../components/names/NamesToolbar';
 import { useGifts } from '../hooks/useGifts';
 import { useNameData } from '../hooks/useNameData';
 import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
@@ -45,6 +46,7 @@ export const MyNames = () => {
   }, [gifts.outgoing]);
   const [value, setValue] = useState('');
   const [filterValue, setFilterValue] = useState('');
+  const [sort, setSort] = useAtom(myNamesSortAtom);
 
   useEffect(() => {
     const handler = setTimeout(() => setFilterValue(value), 300);
@@ -53,18 +55,19 @@ export const MyNames = () => {
 
   const activeFilter = filterValue;
 
+  const primary = names.find((item) => item.name === primaryName);
+  // The primary name comes first and stays whatever the search; the rest keep
+  // the node's order, which the table sorts.
   const filteredNames = useMemo(() => {
     const lowerFilter = activeFilter.trim().toLowerCase();
-    const filtered = !lowerFilter
-      ? names
-      : names.filter((item) => item.name.toLowerCase().includes(lowerFilter));
-    // The primary name first, the rest in the node's order.
-    return [...filtered].sort((a, b) => {
-      if (a.name === primaryName) return -1;
-      if (b.name === primaryName) return 1;
-      return 0;
-    });
-  }, [names, activeFilter, primaryName]);
+    const rest = names.filter(
+      (item) =>
+        item !== primary &&
+        (!lowerFilter || item.name.toLowerCase().includes(lowerFilter))
+    );
+    return primary ? [primary, ...rest] : rest;
+  }, [names, activeFilter, primary]);
+  const otherNames = names.length - (primary ? 1 : 0);
 
   const owned =
     status === 'ready'
@@ -79,16 +82,6 @@ export const MyNames = () => {
       <PageHeader
         title={t('core:header.my_names', cap)}
         subtitle={subtitle && strikeNames(subtitle, [primaryName])}
-        actions={<RegisterName />}
-        search={
-          signedIn ? (
-            <PageSearch
-              label={t('core:search.my_names', cap)}
-              value={value}
-              onChange={setValue}
-            />
-          ) : undefined
-        }
       />
       <PageBody $maxWidth={880} sx={{ flex: 1, minHeight: 0 }}>
         <AccountOverview />
@@ -108,6 +101,17 @@ export const MyNames = () => {
           signedIn={signedIn}
           onRetry={() => void reloadMyNames()}
           registerAction={<RegisterName />}
+          toolbar={
+            <NamesToolbar
+              search={value}
+              onSearch={setValue}
+              sort={sort}
+              onSort={setSort}
+              tools={otherNames > 1}
+              action={<RegisterName />}
+            />
+          }
+          sort={sort}
           giftOffers={giftOffers}
           onGiftSent={() => void gifts.reload()}
         />
