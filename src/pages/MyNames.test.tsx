@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -7,7 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { useGlobal } from 'qapp-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,45 +46,53 @@ vi.mock('qapp-core', () =>
   import('../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
 );
 
-vi.mock('react-virtuoso', async () => {
-  const { useCallback, useImperativeHandle, useRef } = await import('react');
+// What the list was last told scrolls it.
+const list = vi.hoisted(() => ({
+  scrollParent: undefined as HTMLElement | undefined,
+}));
+
+vi.mock('react-virtuoso', () => ({
+  Virtuoso: <T,>({
+    data,
+    itemContent,
+    customScrollParent,
+  }: {
+    data: T[];
+    itemContent: (index: number, item: T) => ReactNode;
+    customScrollParent?: HTMLElement;
+  }) => {
+    list.scrollParent = customScrollParent;
+    return (
+      <div data-testid="rows">
+        {data.map((item, i) => (
+          <div key={i}>{itemContent(i, item)}</div>
+        ))}
+      </div>
+    );
+  },
+}));
+
+/** The page's scroller, as the app's main area: scrolled by hand. */
+function scrollablePage(room = 1600) {
+  const page = screen.getByRole('main');
+  let top = 0;
+  Object.defineProperty(page, 'clientHeight', { value: 400 });
+  Object.defineProperty(page, 'scrollHeight', { value: 400 + room });
+  Object.defineProperty(page, 'scrollTop', {
+    get: () => top,
+    set: (value: number) => {
+      top = value;
+    },
+  });
   return {
-    Virtuoso: <T,>({
-      data,
-      itemContent,
-      scrollerRef,
-      ref,
-    }: {
-      data: T[];
-      itemContent: (index: number, item: T) => ReactNode;
-      scrollerRef?: (node: HTMLElement | null) => void;
-      ref?: Ref<{ scrollToIndex: (location: unknown) => void }>;
-    }) => {
-      const el = useRef<HTMLDivElement | null>(null);
-      // A scroll to an item shows as an event on the list, for the tests.
-      useImperativeHandle(ref, () => ({
-        scrollToIndex: (location: unknown) =>
-          el.current?.dispatchEvent(
-            new CustomEvent('scrolltoindex', { detail: location })
-          ),
-      }));
-      const setNode = useCallback(
-        (node: HTMLDivElement | null) => {
-          el.current = node;
-          scrollerRef?.(node);
-        },
-        [scrollerRef]
-      );
-      return (
-        <div data-testid="rows" ref={setNode}>
-          {data.map((item, i) => (
-            <div key={i}>{itemContent(i, item)}</div>
-          ))}
-        </div>
-      );
+    page,
+    top: () => top,
+    scrollTo: (value: number) => {
+      top = value;
+      fireEvent.scroll(page);
     },
   };
-});
+}
 
 function renderPage(
   names: string[],
@@ -108,7 +117,14 @@ function renderPage(
             <MemoryRouter>
               <Routes>
                 <Route element={<Outlet context={actions} />}>
-                  <Route path="/" element={<MyNames />} />
+                  <Route
+                    path="/"
+                    element={
+                      <main style={{ overflowY: 'auto' }}>
+                        <MyNames />
+                      </main>
+                    }
+                  />
                 </Route>
               </Routes>
             </MemoryRouter>
@@ -209,15 +225,27 @@ describe('My names', () => {
 
   it('goes back to the top of the list for a new order', async () => {
     renderPage(['delta', 'alpha', 'charlie', 'Bravo'], { primary: 'delta' });
-    const scrolls: unknown[] = [];
-    screen
-      .getByTestId('rows')
-      .addEventListener('scrolltoindex', (event) =>
-        scrolls.push((event as CustomEvent).detail)
-      );
-    await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Name: A to Z' }));
-    expect(scrolls).toEqual([{ index: 0 }]);
+    const { scrollTo, top } = scrollablePage();
+    scrollTo(500);
+    const start = screen.getByTestId('rows').parentElement as HTMLElement;
+    const head = start.previousElementSibling as HTMLElement;
+    const at = (el: HTMLElement, top: number, bottom: number) =>
+      vi
+        .spyOn(el, 'getBoundingClientRect')
+        .mockReturnValue({ top, bottom } as DOMRect);
+    // The head sticks at the top; the first names went 300 px up under it.
+    at(head, 60, 180);
+    at(start, -120, 900);
+    const sortBy = async (option: string) => {
+      await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }));
+      await userEvent.click(screen.getByRole('option', { name: option }));
+    };
+    await sortBy('Name: A to Z');
+    expect(top()).toBe(200);
+    // With the first name in view already, the page stays where it is.
+    at(start, 180, 1200);
+    await sortBy('Name: Z to A');
+    expect(top()).toBe(200);
   });
 
   it('puts the names with an avatar first', async () => {
@@ -239,21 +267,26 @@ describe('My names', () => {
     );
   });
 
-  it('folds the account card while the names are scrolled down', () => {
+  it('scrolls the names with the page, from anywhere on it', () => {
+    renderPage(['alice', 'bob', 'carol'], { primary: 'alice' });
+    expect(list.scrollParent).toBe(screen.getByRole('main'));
+  });
+
+  it('leaves the next page at the top', () => {
+    renderPage(['alice', 'bob', 'carol'], { primary: 'alice' });
+    const { scrollTo, top } = scrollablePage();
+    scrollTo(500);
+    cleanup();
+    expect(top()).toBe(0);
+  });
+
+  it('folds the account card while the page is scrolled down', () => {
     renderPage(
       Array.from({ length: 30 }, (_, i) => `name${i}`),
       { primary: 'name0' }
     );
     const card = screen.getByRole('region', { name: 'Account overview' });
-    const rows = screen.getByTestId('rows');
-    let top = 0;
-    Object.defineProperty(rows, 'clientHeight', { value: 400 });
-    Object.defineProperty(rows, 'scrollHeight', { value: 29 * 64 });
-    Object.defineProperty(rows, 'scrollTop', { get: () => top });
-    const scrollTo = (value: number) => {
-      top = value;
-      fireEvent.scroll(rows);
-    };
+    const { scrollTo } = scrollablePage();
     // The primary name's row folds into the slim bar with it.
     const primaryRow = () => screen.getByText('Primary').closest('[inert]');
     expect(card).not.toHaveAttribute('data-compact');

@@ -96,6 +96,8 @@ function renderTable(options: Options = {}) {
             onRetry={options.onRetry ?? (() => {})}
             registerAction={<button type="button">Register a name</button>}
             giftOffers={options.giftOffers}
+            // The window scrolls the names here.
+            scrollParent={null}
           />
         </PendingTxsProvider>
       </FetchNamesProvider>

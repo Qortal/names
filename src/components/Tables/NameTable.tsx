@@ -16,7 +16,8 @@ import {
   Tooltip,
 } from '@mui/material';
 import { useAtom, useSetAtom } from 'jotai';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { styled } from '@mui/material/styles';
 import {
   forSaleAtom,
   isNamePendingTx,
@@ -45,7 +46,7 @@ import { useAvatarStatuses, useUnitFee } from '../../hooks/useNamesApi';
 import { NameField } from '../names/NameField';
 import { CostSummary } from '../names/CostSummary';
 import { useTranslation } from 'react-i18next';
-import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
+import { Virtuoso } from 'react-virtuoso';
 import type { MouseEvent, ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -68,6 +69,7 @@ import { sortMyNames, type MyNamesSort } from '../../utils/myNamesSort';
 import { formatQort } from '../../utils/format';
 import { SaleDialog } from '../market/SaleDialog';
 import { Fold } from '../names/Fold';
+import { STICKY_CARD_HEIGHT } from '../../hooks/useStickyHeights';
 import {
   EmptyState,
   ErrorState,
@@ -95,6 +97,17 @@ interface NameRow {
   auction: NameAuction | null;
 }
 
+/**
+ * The primary name and the toolbar: they stay at the top while the page
+ * scrolls, just under the account card, and the names scroll under them.
+ */
+const Head = styled('div')(({ theme }) => ({
+  position: 'sticky',
+  top: `var(${STICKY_CARD_HEIGHT}, 0px)`,
+  zIndex: 2,
+  backgroundColor: theme.palette.background.paper,
+}));
+
 interface NameTableProps {
   names: Names[];
   primaryName: string;
@@ -110,8 +123,16 @@ interface NameTableProps {
   toolbar?: ReactNode;
   /** The order of the names under the primary one. */
   sort?: MyNamesSort;
-  /** Given the element that scrolls the names under the primary one. */
-  scrollerRef?: (node: HTMLElement | Window | null) => void;
+  /**
+   * The element the page scrolls in, which scrolls the names too: null when
+   * the window scrolls, undefined while the page hasn't found it yet.
+   */
+  scrollParent?: HTMLElement | null;
+  /**
+   * Given the head (the primary name and the toolbar), which stays at the
+   * top, under the account card, while the names scroll under it.
+   */
+  headRef?: (el: HTMLDivElement | null) => void;
   /**
    * The account card above is folded to its slim bar, which shows the
    * primary name: its row folds away too, until the names are back at the top.
@@ -133,7 +154,8 @@ export const NameTable = ({
   registerAction,
   toolbar,
   sort = 'oldest',
-  scrollerRef,
+  scrollParent,
+  headRef,
   compact = false,
   giftOffers = {},
   onGiftSent,
@@ -188,11 +210,25 @@ export const NameTable = ({
     myAuctions,
   ]);
 
-  // A new order or search starts from the top of the list.
-  const listRef = useRef<VirtuosoHandle>(null);
+  const head = useRef<HTMLDivElement | null>(null);
+  const setHead = useCallback(
+    (el: HTMLDivElement | null) => {
+      head.current = el;
+      headRef?.(el);
+    },
+    [headRef]
+  );
+  // A new order or search starts from the top of the list: scrolled past it,
+  // the page goes back up until the first name is just under the head.
+  const listStart = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    listRef.current?.scrollToIndex({ index: 0 });
-  }, [sort, filter]);
+    const page = scrollParent ?? document.scrollingElement;
+    if (!head.current || !listStart.current || !page) return;
+    const hidden =
+      head.current.getBoundingClientRect().bottom -
+      listStart.current.getBoundingClientRect().top;
+    if (hidden > 0) page.scrollTop -= hidden;
+  }, [sort, filter, scrollParent]);
 
   // The primary name stays on top; the names under it follow the chosen sort.
   const { pinned, others } = useMemo(() => {
@@ -503,15 +539,18 @@ export const NameTable = ({
       />
     );
   } else {
-    // The primary name and the toolbar stay put; the other names scroll.
+    // The primary name and the toolbar stay put; the other names scroll with
+    // the page, once it is known what scrolls it.
     let list: ReactNode = null;
-    if (others.length > 0) {
+    if (others.length > 0 && scrollParent !== undefined) {
       list = (
         <Virtuoso
-          ref={listRef}
           data={others}
-          scrollerRef={scrollerRef}
-          style={{ flex: 1 }}
+          customScrollParent={scrollParent ?? undefined}
+          useWindowScroll={scrollParent === null}
+          // The card folding above moves the names up without a scroll;
+          // names already drawn below the screen fill the room at once.
+          increaseViewportBy={{ top: 200, bottom: 600 }}
           computeItemKey={(_index, row) => row.name}
           itemContent={(_index, row) => renderRow(row)}
         />
@@ -529,9 +568,11 @@ export const NameTable = ({
     }
     body = (
       <>
-        {pinned ? <Fold open={!compact}>{renderRow(pinned)}</Fold> : null}
-        {toolbar}
-        {list}
+        <Head ref={setHead}>
+          {pinned ? <Fold open={!compact}>{renderRow(pinned)}</Fold> : null}
+          {toolbar}
+        </Head>
+        <div ref={listStart}>{list}</div>
       </>
     );
   }
@@ -539,7 +580,7 @@ export const NameTable = ({
   const menuRow = menu?.row;
   return (
     <>
-      <ListCard>{body}</ListCard>
+      <ListCard sx={{ overflow: 'clip' }}>{body}</ListCard>
       <Menu
         open={Boolean(menu)}
         anchorEl={menu?.anchor}
