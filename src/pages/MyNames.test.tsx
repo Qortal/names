@@ -374,6 +374,57 @@ describe('Name gifts on My names', () => {
     ]);
   });
 
+  it('keeps a settled gift off the page, for the name history', async () => {
+    mockGift('Giver', GIVER);
+    // Taker holds the name now: the gift is settled.
+    mockFetchRoute('/names', (url) => {
+      const name = decodeURIComponent(url.pathname.slice('/names/'.length));
+      if (name === 'Giver') return { name, owner: GIVER };
+      if (name === 'spare') return { name, owner: TAKER, isForSale: false };
+      return { error: 401, message: 'name unknown' };
+    });
+    renderPage(['Taker', 'spare'], { primary: 'Taker' });
+    expect(
+      await screen.findByRole('link', { name: 'Name history' })
+    ).toHaveAttribute('href', '/history');
+    expect(screen.queryByRole('region', { name: 'Name gifts' })).toBeNull();
+  });
+
+  it('offers the name history to an account that sold or bought a name', async () => {
+    vi.mocked(useGlobal).mockReturnValue(
+      makeGlobalMock({
+        address: TAKER,
+        name: 'Taker',
+      }) as unknown as ReturnType<typeof useGlobal>
+    );
+    mockFetchRoute('/arbitrary/resources/searchsimple', []);
+    mockFetchRoute('/transactions/search', (url) =>
+      url.searchParams.get('txType') === 'BUY_NAME'
+        ? [{ type: 'BUY_NAME', signature: 'b', name: 'spare' }]
+        : []
+    );
+    renderPage(['Taker'], { primary: 'Taker' });
+    expect(
+      await screen.findByRole('link', { name: 'Name history' })
+    ).toBeInTheDocument();
+  });
+
+  it('has no name history for an account with none', async () => {
+    vi.mocked(useGlobal).mockReturnValue(
+      makeGlobalMock({
+        address: TAKER,
+        name: 'Taker',
+      }) as unknown as ReturnType<typeof useGlobal>
+    );
+    mockFetchRoute('/arbitrary/resources/searchsimple', []);
+    mockFetchRoute('/transactions/search', []);
+    renderPage(['Taker'], { primary: 'Taker' });
+    await screen.findByRole('link', { name: 'Settings' });
+    // Give the page a moment to show the link, if it wrongly would.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('link', { name: 'Name history' })).toBeNull();
+  });
+
   it("ignores a package published under a name that isn't the giver's", async () => {
     mockGift('Impostor', OTHER);
     renderPage(['Taker'], { primary: 'Taker' });

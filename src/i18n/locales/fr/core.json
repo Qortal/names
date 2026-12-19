@@ -503,5 +503,30 @@
         "unknown": "votre nœud n'a pas pu lire {{name}}. Réessayez plus tard"
       }
     }
+  },
+  "history": {
+    "title": "historique des noms",
+    "loading": "chargement de l’historique…",
+    "more": "afficher plus",
+    "empty_title": "rien pour l’instant",
+    "empty": "les noms que vous enregistrez, renommez, vendez, achetez ou offrez apparaissent ici",
+    "empty_filter": "rien de ce genre pour l’instant",
+    "error": "votre nœud n’a pas pu lire l’historique",
+    "registered": "vous avez enregistré {{name}}",
+    "renamed": "vous avez renommé {{name}} en {{newName}}",
+    "updated": "vous avez modifié {{name}}",
+    "listed": "vous avez mis {{name}} en vente",
+    "unlisted": "vous avez retiré {{name}} de la vente",
+    "sold": "vous avez vendu {{name}} à {{party}}",
+    "bought": "vous avez acheté {{name}} à {{party}}",
+    "gift_out": "offre de {{name}} à {{party}}",
+    "gift_in": "offre de {{name}} de la part de {{party}}",
+    "filter": {
+      "label": "ce qu’il faut afficher",
+      "all": "tout",
+      "gifts": "cadeaux",
+      "sales": "achats et ventes",
+      "names": "enregistrés et renommés"
+    }
   }
 }

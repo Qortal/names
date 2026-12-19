@@ -4,7 +4,6 @@ import {
   findPayback,
   giftStatus,
   loadGifts,
-  SETTLED_SHOWN_MS,
   type ChainTx,
   type Gift,
   type GiftStatus,
@@ -14,7 +13,7 @@ import { useVisiblePolling } from './useVisiblePolling';
 
 /** How often the gifts are read again while the page shows. */
 export const GIFTS_POLL_MS = 60_000;
-/** An outgoing gift nobody settles drops out of the list after this long. */
+/** An outgoing gift nobody settles leaves My names for the history after this long. */
 const UNSETTLED_SHOWN_MS = 30 * 24 * 60 * 60_000;
 
 export interface GiftView {
@@ -28,11 +27,19 @@ export interface GiftView {
 
 export interface GiftsState {
   status: 'idle' | 'loading' | 'ready' | 'error';
+  /** Gifts something can still happen to, for My names. */
   incoming: GiftView[];
   outgoing: GiftView[];
+  /** The rest, for the history: settled, or outgoing and left for 30 days. */
+  past: { incoming: GiftView[]; outgoing: GiftView[] };
 }
 
-const EMPTY: GiftsState = { status: 'idle', incoming: [], outgoing: [] };
+const EMPTY: GiftsState = {
+  status: 'idle',
+  incoming: [],
+  outgoing: [],
+  past: { incoming: [], outgoing: [] },
+};
 
 /** Whether nothing more can happen to it from this app. */
 function settled(view: GiftView, incoming: boolean): boolean {
@@ -40,11 +47,10 @@ function settled(view: GiftView, incoming: boolean): boolean {
   return view.status === 'given' && (incoming || view.payback !== null);
 }
 
-function shown(view: GiftView, incoming: boolean, now: number): boolean {
-  const age = now - view.gift.pkg.createdAt;
-  return settled(view, incoming)
-    ? age < SETTLED_SHOWN_MS
-    : incoming || age < UNSETTLED_SHOWN_MS;
+/** Whether it belongs on My names rather than in the history. */
+function current(view: GiftView, incoming: boolean, now: number): boolean {
+  if (settled(view, incoming)) return false;
+  return incoming || now - view.gift.pkg.createdAt < UNSETTLED_SHOWN_MS;
 }
 
 async function viewOf(gift: Gift, now: number, outgoing: boolean) {
@@ -62,8 +68,9 @@ async function viewOf(gift: Gift, now: number, outgoing: boolean) {
 }
 
 /**
- * The account's name gifts, both ways, with where each stands; read on load,
- * every minute while the page shows, and on `reload`.
+ * The account's name gifts, both ways, with where each stands, split into
+ * those for My names and those for the history; read on load, every minute
+ * while the page shows, and on `reload`.
  */
 export function useGifts(address: string | null) {
   const [state, setState] = useState<GiftsState>(EMPTY);
@@ -89,8 +96,12 @@ export function useGifts(address: string | null) {
       if (mine !== generation.current) return;
       setState({
         status: 'ready',
-        incoming: inViews.filter((view) => shown(view, true, now)),
-        outgoing: outViews.filter((view) => shown(view, false, now)),
+        incoming: inViews.filter((view) => current(view, true, now)),
+        outgoing: outViews.filter((view) => current(view, false, now)),
+        past: {
+          incoming: inViews.filter((view) => !current(view, true, now)),
+          outgoing: outViews.filter((view) => !current(view, false, now)),
+        },
       });
     } catch {
       if (mine !== generation.current) return;

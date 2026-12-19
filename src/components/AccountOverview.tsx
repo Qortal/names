@@ -8,6 +8,7 @@ import {
 } from '@mui/material/styles';
 import { keyframes } from '@emotion/react';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import PersonIcon from '@mui/icons-material/Person';
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
@@ -234,6 +235,30 @@ const iconButtonSx = (theme: Theme) => ({
   },
 });
 
+/** The raised square buttons beside the pill: Settings and the name history. */
+const squareButtonSx = (theme: Theme) => ({
+  flexShrink: 0,
+  position: 'relative' as const,
+  width: 40,
+  height: 40,
+  borderRadius: '12px',
+  color: theme.palette.text.primary,
+  background: isDark(theme)
+    ? lighten(panelFill(theme), 0.07)
+    : darken(panelFill(theme), 0.035),
+  border: `1px solid ${insetBorder(theme)}`,
+  boxShadow: isDark(theme)
+    ? 'inset 0 1px 0 rgba(255,255,255,0.075), inset 0 -1px 0 rgba(0,0,0,0.44), 0 4px 8px rgba(0,0,0,0.17)'
+    : 'inset 0 1px 0 rgba(255,255,255,0.86), inset 0 -1px 0 rgba(104,116,140,0.22), 0 4px 8px rgba(94,108,132,0.11)',
+  transition: 'transform 90ms ease, filter 120ms ease, box-shadow 140ms ease',
+  '&:hover': { filter: 'brightness(1.08)' },
+  '&:active': { transform: 'scale(0.97)' },
+  '&.Mui-focusVisible': {
+    outline: `2px solid ${theme.palette.primary.main}`,
+    outlineOffset: 2,
+  },
+});
+
 /** At most `max` names, then how many more there are. */
 function nameList(names: string[], more: (count: number) => string, max = 3) {
   if (names.length <= max) return names.join(' · ');
@@ -360,13 +385,17 @@ function AvatarFrame({
  * The account at a glance, in the look of Hub's own account card: the
  * primary name's avatar, the name in a pill that turns into the address
  * while hovered or focused (it copies the address), the address as a QR
- * code, a way to Settings, and what the account holds.
+ * code, Settings and a way to the name history, and what the account
+ * holds.
  */
 export function AccountOverview({
   compact = false,
+  history = false,
 }: {
   /** Folded to one slim row (avatar, name, balance, Settings) while the list scrolls. */
   compact?: boolean;
+  /** The account gave, got, sold or bought names: a way to their history. */
+  history?: boolean;
 }) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
@@ -657,33 +686,30 @@ export function AccountOverview({
                   component={RouterLink}
                   to="/settings"
                   aria-label={t('core:header.settings', cap)}
-                  sx={(theme) => ({
-                    flexShrink: 0,
-                    position: 'relative',
-                    width: 40,
-                    height: 40,
-                    borderRadius: '12px',
-                    color: theme.palette.text.primary,
-                    background: isDark(theme)
-                      ? lighten(panelFill(theme), 0.07)
-                      : darken(panelFill(theme), 0.035),
-                    border: `1px solid ${insetBorder(theme)}`,
-                    boxShadow: isDark(theme)
-                      ? 'inset 0 1px 0 rgba(255,255,255,0.075), inset 0 -1px 0 rgba(0,0,0,0.44), 0 4px 8px rgba(0,0,0,0.17)'
-                      : 'inset 0 1px 0 rgba(255,255,255,0.86), inset 0 -1px 0 rgba(104,116,140,0.22), 0 4px 8px rgba(94,108,132,0.11)',
-                    transition:
-                      'transform 90ms ease, filter 120ms ease, box-shadow 140ms ease',
-                    '&:hover': { filter: 'brightness(1.08)' },
-                    '&:active': { transform: 'scale(0.97)' },
-                    '&.Mui-focusVisible': {
-                      outline: `2px solid ${theme.palette.primary.main}`,
-                      outlineOffset: 2,
-                    },
-                  })}
+                  sx={squareButtonSx}
                 >
                   <SettingsRoundedIcon sx={{ fontSize: '1.1rem' }} />
                 </ButtonBase>
               </Tooltip>
+              <Fold
+                axis="x"
+                open={history && !compact}
+                // Only on the full card; closed, it takes back its gap.
+                sx={{ flexShrink: 0, ml: history && !compact ? 0 : -1 }}
+              >
+                {history ? (
+                  <Tooltip title={t('core:history.title', cap)}>
+                    <ButtonBase
+                      component={RouterLink}
+                      to="/history"
+                      aria-label={t('core:history.title', cap)}
+                      sx={squareButtonSx}
+                    >
+                      <HistoryRoundedIcon sx={{ fontSize: '1.15rem' }} />
+                    </ButtonBase>
+                  </Tooltip>
+                ) : null}
+              </Fold>
             </Box>
             <Fold open={!compact}>
               <Typography

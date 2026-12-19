@@ -9,6 +9,7 @@ const Market = lazy(() =>
 );
 const Settings = lazy(() => import('./pages/Settings'));
 const FindName = lazy(() => import('./pages/FindName'));
+const History = lazy(() => import('./pages/History'));
 
 // Use a custom type if you need it
 interface CustomWindow extends Window {
@@ -56,6 +57,14 @@ const router = createBrowserRouter(
           element: (
             <Suspense fallback={<PageFallback />}>
               <Settings />
+            </Suspense>
+          ),
+        },
+        {
+          path: 'history',
+          element: (
+            <Suspense fallback={<PageFallback />}>
+              <History />
             </Suspense>
           ),
         },

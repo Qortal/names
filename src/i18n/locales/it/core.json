@@ -503,5 +503,30 @@
         "unknown": "il tuo nodo non è riuscito a leggere {{name}}. Riprova più tardi"
       }
     }
+  },
+  "history": {
+    "title": "cronologia dei nomi",
+    "loading": "caricamento della cronologia…",
+    "more": "mostra altro",
+    "empty_title": "ancora niente",
+    "empty": "qui compaiono i nomi che registri, rinomini, vendi, compri o regali",
+    "empty_filter": "ancora niente di questo tipo",
+    "error": "il tuo nodo non è riuscito a leggere la cronologia",
+    "registered": "hai registrato {{name}}",
+    "renamed": "hai rinominato {{name}} in {{newName}}",
+    "updated": "hai modificato {{name}}",
+    "listed": "hai messo in vendita {{name}}",
+    "unlisted": "hai tolto {{name}} dalla vendita",
+    "sold": "hai venduto {{name}} a {{party}}",
+    "bought": "hai comprato {{name}} da {{party}}",
+    "gift_out": "offerta di {{name}} a {{party}}",
+    "gift_in": "offerta di {{name}} da {{party}}",
+    "filter": {
+      "label": "cosa mostrare",
+      "all": "tutto",
+      "gifts": "regali",
+      "sales": "acquisti e vendite",
+      "names": "registrati e rinominati"
+    }
   }
 }

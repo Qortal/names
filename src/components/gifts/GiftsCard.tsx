@@ -4,7 +4,7 @@ import { useAtomValue } from 'jotai';
 import { dismissToast, showError, showLoading, showSuccess } from 'qapp-core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isPaidBack, notePaidBack } from '../../api/gifts';
+import { notePaidBack } from '../../api/gifts';
 import type { GiftView } from '../../hooks/useGifts';
 import { useSellerName } from '../../hooks/useSellerName';
 import { isNamePendingTx, pendingTxsAtom } from '../../state/global/names';
@@ -12,6 +12,7 @@ import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { fromAtomic } from '../../utils/sellNameTx';
 import { NameAvatar } from '../names/NameAvatar';
 import { AcceptGiftDialog } from './AcceptGiftDialog';
+import { giftPaidBack, giftStateKey } from './giftState';
 import { NameText } from '../names/NameText';
 import { useSpokenName } from '../../hooks/useSpokenName';
 
@@ -70,20 +71,15 @@ function GiftLine({
   const price = formatQort(fromAtomic(gift.tx.amount));
   const party = incoming ? gift.pkg.transferor : gift.pkg.transferee;
   const partyName = incoming ? null : party.name;
-  const paid = view.payback !== null || isPaidBack(gift);
-  const stateKey =
-    !incoming && status === 'given'
-      ? paid
-        ? 'given_paid'
-        : view.purchase
-          ? 'given_unpaid'
-          : 'given'
-      : status;
-  const meta = t(`core:gift.${incoming ? 'in' : 'out'}.${stateKey}`, {
-    price,
-    until: formatDateTime(gift.until),
-    ...cap,
-  });
+  const paid = giftPaidBack(view);
+  const meta = t(
+    `core:gift.${incoming ? 'in' : 'out'}.${giftStateKey(view, incoming)}`,
+    {
+      price,
+      until: formatDateTime(gift.until),
+      ...cap,
+    }
+  );
 
   let action = null;
   if (incoming && (status === 'open' || status === 'listed')) {
@@ -145,17 +141,24 @@ function GiftLine({
 }
 
 export interface GiftsCardProps {
+  /** Gifts something can still happen to: the card's lines. */
   incoming: GiftView[];
   outgoing: GiftView[];
+  /**
+   * Gifts made to the account that are settled: none has a line, but an
+   * offer accepted here keeps its dialog open as it settles.
+   */
+  pastIncoming?: GiftView[];
   /** The account's primary name is for sale: Core refuses its purchases. */
   primaryForSale: boolean;
   onChanged: () => void;
 }
 
-/** Names offered to the account, and names it offered, with what's left to do. */
+/** Names offered to the account, and names it offered, while something is left to do. */
 export function GiftsCard({
   incoming,
   outgoing,
+  pastIncoming = [],
   primaryForSale,
   onChanged,
 }: GiftsCardProps) {
@@ -164,9 +167,10 @@ export function GiftsCard({
   const [open, setOpen] = useState<string | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
   const pendingTxs = useAtomValue(pendingTxsAtom);
-  if (incoming.length === 0 && outgoing.length === 0) return null;
   const openView =
-    incoming.find((view) => view.gift.pkg.packageIdentifier === open) ?? null;
+    [...incoming, ...pastIncoming].find(
+      (view) => view.gift.pkg.packageIdentifier === open
+    ) ?? null;
 
   const payBack = async (view: GiftView) => {
     const { gift } = view;
@@ -221,6 +225,22 @@ export function GiftsCard({
       </>
     );
 
+  const dialog = (
+    <AcceptGiftDialog
+      view={openView}
+      primaryForSale={primaryForSale}
+      pending={
+        openView !== null &&
+        isNamePendingTx(openView.gift.pkg.transferName, pendingTxs)
+      }
+      onClose={() => setOpen(null)}
+      onChanged={onChanged}
+    />
+  );
+  // The last gift settled while its dialog shows: the dialog stays, the card goes.
+  if (incoming.length === 0 && outgoing.length === 0)
+    return openView ? dialog : null;
+
   return (
     <Card aria-labelledby="gifts-title">
       <Typography
@@ -232,16 +252,7 @@ export function GiftsCard({
       </Typography>
       {section(incoming, true)}
       {section(outgoing, false)}
-      <AcceptGiftDialog
-        view={openView}
-        primaryForSale={primaryForSale}
-        pending={
-          openView !== null &&
-          isNamePendingTx(openView.gift.pkg.transferName, pendingTxs)
-        }
-        onClose={() => setOpen(null)}
-        onChanged={onChanged}
-      />
+      {dialog}
     </Card>
   );
 }

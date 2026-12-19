@@ -503,5 +503,30 @@
         "unknown": "dein Knoten konnte {{name}} nicht lesen. Versuche es später noch einmal"
       }
     }
+  },
+  "history": {
+    "title": "Namensverlauf",
+    "loading": "Verlauf wird geladen…",
+    "more": "mehr anzeigen",
+    "empty_title": "noch nichts hier",
+    "empty": "Namen, die du registrierst, umbenennst, verkaufst, kaufst oder verschenkst, erscheinen hier",
+    "empty_filter": "noch nichts dieser Art",
+    "error": "dein Node konnte den Verlauf nicht lesen",
+    "registered": "registriert: {{name}}",
+    "renamed": "umbenannt: {{name}} in {{newName}}",
+    "updated": "geändert: {{name}}",
+    "listed": "zum Verkauf gestellt: {{name}}",
+    "unlisted": "vom Verkauf genommen: {{name}}",
+    "sold": "verkauft: {{name}} an {{party}}",
+    "bought": "gekauft: {{name}} von {{party}}",
+    "gift_out": "Angebot: {{name}} an {{party}}",
+    "gift_in": "Angebot: {{name}} von {{party}}",
+    "filter": {
+      "label": "was angezeigt wird",
+      "all": "alle",
+      "gifts": "Geschenke",
+      "sales": "gekauft und verkauft",
+      "names": "registriert und umbenannt"
+    }
   }
 }

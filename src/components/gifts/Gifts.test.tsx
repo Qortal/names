@@ -362,6 +362,35 @@ describe('The gifts card', () => {
     expect(screen.queryByRole('heading', { name: 'Name gifts' })).toBeNull();
   });
 
+  it('keeps an offer’s dialog open as the gift settles and leaves the card', async () => {
+    signIn(TAKER, TAKER_KEY, 'Taker');
+    const gift = makeGift('spare', 2.5, { createdAt: Date.now() });
+    const store = createStore();
+    store.set(pendingTxsAtom, {});
+    const card = (props: {
+      incoming: GiftView[];
+      pastIncoming?: GiftView[];
+    }) => (
+      <Provider store={store}>
+        <GiftsCard
+          outgoing={[]}
+          primaryForSale={false}
+          onChanged={() => {}}
+          {...props}
+        />
+      </Provider>
+    );
+    const { rerender } = render(card({ incoming: [view(gift, 'listed')] }));
+    await userEvent.click(screen.getByRole('button', { name: 'Buy: spare' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    // Bought: the gift is settled, so it is the history's, not the card's.
+    rerender(card({ incoming: [], pastIncoming: [view(gift, 'given')] }));
+    expect(screen.queryByRole('heading', { name: 'Name gifts' })).toBeNull();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('The name is yours now')).toBeInTheDocument();
+  });
+
   it('sends the price back once, to the account that bought it', async () => {
     signIn(GIVER, GIVER_KEY, 'Giver');
     const onChanged = vi.fn();
