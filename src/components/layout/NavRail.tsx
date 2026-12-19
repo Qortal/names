@@ -4,7 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { headerFill, primarySoft } from '../../hub-theme';
 import { useCompactRail } from '../../hooks/usePhoneLayout';
-import { isNavActive, NAV_ITEMS } from './navItems';
+import { useGlobal } from 'qapp-core';
+import { isNavActive, navItems } from './navItems';
 
 export const RAIL_WIDTH = 220;
 export const RAIL_WIDTH_COMPACT = 72;
@@ -112,6 +113,7 @@ export function NavRail() {
   const { t } = useTranslation(['core']);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const signedIn = Boolean(useGlobal().auth?.address);
   const compact = useCompactRail();
 
   return (
@@ -126,7 +128,7 @@ export function NavRail() {
           <Typography sx={{ fontWeight: 700, fontSize: 18 }}>Names</Typography>
         )}
       </Brand>
-      {NAV_ITEMS.map(({ labelKey, path, Icon }) => {
+      {navItems(signedIn).map(({ labelKey, path, Icon }) => {
         const label = t(`core:header.${labelKey}`, {
           postProcess: 'capitalizeFirstChar',
         });
