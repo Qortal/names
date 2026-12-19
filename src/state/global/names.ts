@@ -121,7 +121,11 @@ export interface Names {
 }
 export interface NamesForSale {
   name: string;
+  /** Core sends it as a string such as "12.50000000". */
   salePrice: number;
+  /** The rest of Core's answer, when the row came from /names/forsale. */
+  owner?: string;
+  registered?: number;
 }
 export const namesAtom = atom<Names[]>([]);
 export const primaryNameAtom = atom('');

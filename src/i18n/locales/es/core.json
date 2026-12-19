@@ -23,7 +23,8 @@
     "publish": "publicar",
     "buy": "comprar",
     "choose_image": "elegir imagen",
-    "retry": "reintentar"
+    "retry": "reintentar",
+    "confirm_buy": "comprar por {{price}} QORT"
   },
   "new_name": {
     "choose_name": "elige un nombre",
@@ -46,10 +47,6 @@
     "rules_hint": "de {{min}} a {{max}} caracteres. Los nombres que se parecen cuentan como el mismo nombre.",
     "use_suggestion": "usar «{{suggestion}}»",
     "primary_for_sale": "tu nombre principal está a la venta. Cancela la venta para registrar un nombre nuevo."
-  },
-  "tables": {
-    "name": "nombre",
-    "actions": "acciones"
   },
   "update_name": {
     "responses": {
@@ -111,12 +108,77 @@
     "preview": "así se verá"
   },
   "market": {
-    "sale_price": "precio de venta",
     "responses": {
       "loading": "intentando comprar nombre... por favor espera",
       "success": "nombre comprado",
       "error": "no se pudo comprar el nombre"
-    }
+    },
+    "count_one": "{{count}} nombre en venta",
+    "count_other": "{{count}} nombres en venta",
+    "showing": "se muestran {{shown}} de {{total}}",
+    "sort_by": "ordenar por",
+    "sort": {
+      "newest": "más recientes primero",
+      "price_low": "precio: de menor a mayor",
+      "price_high": "precio: de mayor a menor",
+      "name": "nombre: A a Z",
+      "shortest": "más cortos primero"
+    },
+    "kind": {
+      "label": "mostrar",
+      "all": "todos",
+      "price": "comprar ya",
+      "auction": "subastas"
+    },
+    "empty": "ahora mismo no hay nombres en venta",
+    "empty_filter": "ningún nombre en venta coincide con «{{filter}}»",
+    "no_match": "no hay nombres en venta en este grupo",
+    "show_all": "mostrar todos",
+    "error": "no se pudieron cargar los nombres en venta",
+    "sell_a_name": "vender un nombre",
+    "sell_pick": "elige uno de tus nombres para vender.",
+    "no_names": "tu cuenta no tiene nombres para vender",
+    "by": "de {{seller}}",
+    "auction": "subasta",
+    "leading_bid": "puja más alta",
+    "starting_bid": "puja inicial",
+    "ends": "termina {{when}}",
+    "opens": "empieza {{when}}",
+    "ended": "terminada",
+    "view_auction": "ver subasta",
+    "manage": "gestionar",
+    "waiting": "esperando el próximo bloque",
+    "comes_with": "qué incluye",
+    "comes_with_hint": "todo lo publicado con {{name}} pasa a su comprador. Los elementos privados siguen cifrados para las personas a quienes se enviaron.",
+    "checking": "comprobando que sigue en venta…",
+    "not_for_sale": "ya no está en venta",
+    "changed_hands": "ha cambiado de dueño desde que se cargó la lista",
+    "buy_title": "cómpralo ya",
+    "price": "precio",
+    "fee": "comisión de transacción",
+    "total": "total",
+    "balance": "tu saldo",
+    "insufficient": "no tienes suficiente QORT para esta compra",
+    "buy_note": "Qortal te pedirá confirmar el pago. Una compra no se puede deshacer.",
+    "primary_for_sale": "no puedes comprar un nombre mientras tu nombre principal esté a la venta",
+    "buy_pending": "tu compra está esperando el próximo bloque",
+    "yours_for": "lo estás vendiendo por {{price}} QORT",
+    "also_for_sale": "también está a la venta en la cadena por {{price}} QORT: cualquiera puede comprarlo a ese precio",
+    "bids": "pujas",
+    "leader": "mejor postor",
+    "reserve": "precio de reserva",
+    "reserve_met": "alcanzado",
+    "reserve_not_met": "aún no alcanzado",
+    "extended": "ampliada por una puja tardía",
+    "row_ends": "termina",
+    "row_opens": "empieza",
+    "row_ended": "terminó",
+    "won_by": "ganada por {{name}} por {{price}} QORT",
+    "no_winner_reserve": "terminó por debajo del precio de reserva: sin ganador",
+    "no_bids": "terminó sin pujas",
+    "auction_note": "esta subasta se realiza en Q-Shop: allí se hacen las pujas. Names solo muestra cómo va.",
+    "bid_in_qshop": "pujar en Q-Shop",
+    "open_in_qshop": "abrir en Q-Shop"
   },
   "pending": {
     "title": "transacciones pendientes",

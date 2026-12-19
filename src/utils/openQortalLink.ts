@@ -24,3 +24,8 @@ export async function openQortalLink(href: string): Promise<OpenOutcome> {
     return (await copyText(qortalLink)) ? 'copied' : 'failed';
   }
 }
+
+/** Q-Shop's page for a name, where its auction takes bids. */
+export function qShopNameLink(name: string): string {
+  return `qortal://APP/Q-Shop/names/${encodeURIComponent(name)}`;
+}

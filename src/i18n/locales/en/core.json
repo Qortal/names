@@ -23,7 +23,8 @@
     "publish": "publish",
     "buy": "buy",
     "choose_image": "choose image",
-    "retry": "try again"
+    "retry": "try again",
+    "confirm_buy": "buy for {{price}} QORT"
   },
   "new_name": {
     "choose_name": "choose a name",
@@ -46,10 +47,6 @@
     "rules_hint": "{{min}} to {{max}} characters. Names that look alike count as the same name.",
     "use_suggestion": "use “{{suggestion}}”",
     "primary_for_sale": "your primary name is for sale. Cancel the sale to register a new name."
-  },
-  "tables": {
-    "name": "name",
-    "actions": "actions"
   },
   "update_name": {
     "responses": {
@@ -111,12 +108,77 @@
     "preview": "how it will look"
   },
   "market": {
-    "sale_price": "sale price",
     "responses": {
       "loading": "attempting to purchase name... please wait",
       "success": "purchased name",
       "error": "unable to purchase name"
-    }
+    },
+    "count_one": "{{count}} name for sale",
+    "count_other": "{{count}} names for sale",
+    "showing": "showing {{shown}} of {{total}}",
+    "sort_by": "sort by",
+    "sort": {
+      "newest": "newest first",
+      "price_low": "price: low to high",
+      "price_high": "price: high to low",
+      "name": "name: A to Z",
+      "shortest": "shortest first"
+    },
+    "kind": {
+      "label": "show",
+      "all": "all",
+      "price": "buy now",
+      "auction": "auctions"
+    },
+    "empty": "no names are for sale right now",
+    "empty_filter": "no names for sale match “{{filter}}”",
+    "no_match": "no names for sale in this group",
+    "show_all": "show all",
+    "error": "could not load the names for sale",
+    "sell_a_name": "sell a name",
+    "sell_pick": "choose one of your names to sell.",
+    "no_names": "your account has no names to sell",
+    "by": "by {{seller}}",
+    "auction": "auction",
+    "leading_bid": "leading bid",
+    "starting_bid": "starting bid",
+    "ends": "ends {{when}}",
+    "opens": "opens {{when}}",
+    "ended": "ended",
+    "view_auction": "view auction",
+    "manage": "manage",
+    "waiting": "waiting for the next block",
+    "comes_with": "what comes with it",
+    "comes_with_hint": "everything published under {{name}} goes to its buyer with it. Private items stay encrypted to the people they were sent to.",
+    "checking": "checking it's still for sale…",
+    "not_for_sale": "it's no longer for sale",
+    "changed_hands": "it has changed hands since the list was loaded",
+    "buy_title": "buy it now",
+    "price": "price",
+    "fee": "transaction fee",
+    "total": "total",
+    "balance": "your balance",
+    "insufficient": "not enough QORT for this purchase",
+    "buy_note": "Qortal will ask you to confirm the payment. A purchase can't be undone.",
+    "primary_for_sale": "you can't buy a name while your primary name is for sale",
+    "buy_pending": "your purchase is waiting for the next block",
+    "yours_for": "you're selling it for {{price}} QORT",
+    "also_for_sale": "it is also for sale on chain at {{price}} QORT: anyone can buy it at that price",
+    "bids": "bids",
+    "leader": "leading bidder",
+    "reserve": "reserve",
+    "reserve_met": "met",
+    "reserve_not_met": "not met yet",
+    "extended": "extended by a late bid",
+    "row_ends": "ends",
+    "row_opens": "opens",
+    "row_ended": "ended",
+    "won_by": "won by {{name}} at {{price}} QORT",
+    "no_winner_reserve": "it ended below the reserve: no winner",
+    "no_bids": "it ended without bids",
+    "auction_note": "this auction runs in Q-Shop: bids are placed there. Names only shows how it stands.",
+    "bid_in_qshop": "bid in Q-Shop",
+    "open_in_qshop": "open in Q-Shop"
   },
   "pending": {
     "title": "pending transactions",

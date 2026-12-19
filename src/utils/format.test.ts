@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatQort, shortAddress } from './format';
+import { formatDate, formatQort, formatTimeLeft, shortAddress } from './format';
 
 describe('formatQort', () => {
   it('keeps up to 8 decimals and drops trailing zeros', () => {
@@ -42,5 +42,23 @@ describe('formatDate', () => {
         day: 'numeric',
       })
     );
+  });
+});
+
+describe('formatTimeLeft', () => {
+  it('says how far off a moment is in its largest whole unit', () => {
+    expect(formatTimeLeft(2 * 86_400_000 + 4 * 3_600_000, 'en')).toBe(
+      'in 2 days'
+    );
+    expect(formatTimeLeft(3 * 3_600_000 + 12 * 60_000, 'en')).toBe(
+      'in 3 hours'
+    );
+    expect(formatTimeLeft(45 * 60_000, 'en')).toBe('in 45 minutes');
+    expect(formatTimeLeft(-5, 'en')).toBe('in 0 seconds');
+    expect(formatTimeLeft(86_400_000, 'de')).toBe('in 1 Tag');
+  });
+
+  it('falls back to English for a language Intl does not know', () => {
+    expect(formatTimeLeft(60_000, 'not a language!')).toBe('in 1 minute');
   });
 });
