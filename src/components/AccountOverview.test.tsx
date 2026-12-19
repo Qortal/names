@@ -34,7 +34,8 @@ const pendingContext = {
 function renderOverview(
   primaryName = 'alice',
   pendingName = 'fay',
-  compact = false
+  compact = false,
+  history = false
 ) {
   const store = createStore();
   store.set(primaryNameAtom, primaryName);
@@ -69,7 +70,7 @@ function renderOverview(
     <Provider store={store}>
       <PendingTxsContext.Provider value={pendingContext}>
         <MemoryRouter>
-          <AccountOverview compact={compact} />
+          <AccountOverview compact={compact} history={history} />
         </MemoryRouter>
       </PendingTxsContext.Provider>
     </Provider>
@@ -215,6 +216,29 @@ describe('Account overview', () => {
       'href',
       '/settings'
     );
+  });
+
+  it('leads to the name history once the account has one', () => {
+    renderOverview('alice', 'fay', false, true);
+    const link = screen.getByRole('link', { name: 'Name history' });
+    expect(link).toHaveAttribute('href', '/history');
+    expect(link.closest('[inert]')).toBeNull();
+  });
+
+  it('has no way to a history the account has none of', () => {
+    renderOverview();
+    expect(screen.queryByRole('link', { name: 'Name history' })).toBeNull();
+  });
+
+  it('folds the way to the history away with the card', () => {
+    renderOverview('alice', 'fay', true, true);
+    // Folded away, it is hidden, and out of reach.
+    expect(screen.queryByRole('link', { name: 'Name history' })).toBeNull();
+    const link = document.querySelector('a[href="/history"]');
+    expect(link?.closest('[inert]')).not.toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Settings' }).closest('[inert]')
+    ).toBeNull();
   });
 
   it('shows nothing without an account', () => {

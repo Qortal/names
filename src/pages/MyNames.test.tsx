@@ -374,6 +374,41 @@ describe('Name gifts on My names', () => {
     ]);
   });
 
+  it('offers the name history to an account that sold or bought a name', async () => {
+    vi.mocked(useGlobal).mockReturnValue(
+      makeGlobalMock({
+        address: TAKER,
+        name: 'Taker',
+      }) as unknown as ReturnType<typeof useGlobal>
+    );
+    mockFetchRoute('/arbitrary/resources/searchsimple', []);
+    mockFetchRoute('/transactions/search', (url) =>
+      url.searchParams.get('txType') === 'BUY_NAME'
+        ? [{ type: 'BUY_NAME', signature: 'b', name: 'spare' }]
+        : []
+    );
+    renderPage(['Taker'], { primary: 'Taker' });
+    expect(
+      await screen.findByRole('link', { name: 'Name history' })
+    ).toBeInTheDocument();
+  });
+
+  it('has no name history for an account with none', async () => {
+    vi.mocked(useGlobal).mockReturnValue(
+      makeGlobalMock({
+        address: TAKER,
+        name: 'Taker',
+      }) as unknown as ReturnType<typeof useGlobal>
+    );
+    mockFetchRoute('/arbitrary/resources/searchsimple', []);
+    mockFetchRoute('/transactions/search', []);
+    renderPage(['Taker'], { primary: 'Taker' });
+    await screen.findByRole('link', { name: 'Settings' });
+    // Give the page a moment to show the link, if it wrongly would.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('link', { name: 'Name history' })).toBeNull();
+  });
+
   it("ignores a package published under a name that isn't the giver's", async () => {
     mockGift('Impostor', OTHER);
     renderPage(['Taker'], { primary: 'Taker' });

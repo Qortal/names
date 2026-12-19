@@ -20,6 +20,7 @@ import { NamesToolbar } from '../components/names/NamesToolbar';
 import { useCompactOnScroll } from '../hooks/useCompactOnScroll';
 import { useStickyHeights } from '../hooks/useStickyHeights';
 import { useGifts } from '../hooks/useGifts';
+import { useHasNameTrades } from '../hooks/useNameHistory';
 import { useNameData } from '../hooks/useNameData';
 import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
 import { shortAddress } from '../utils/format';
@@ -51,6 +52,10 @@ export const MyNames = () => {
   const signedIn = Boolean(auth?.address);
   const { reloadMyNames } = useNameData();
   const gifts = useGifts(auth?.address ?? null);
+  // Asked again as names come and go, until the account has sold or bought one.
+  const traded = useHasNameTrades(auth?.address ?? null, names.length);
+  const hasHistory =
+    traded || gifts.incoming.length + gifts.outgoing.length > 0;
   const primaryForSale = usePrimaryForSale();
   // Names with an offer still open, for the rows: no second offer meanwhile.
   const giftOffers = useMemo(() => {
@@ -134,7 +139,7 @@ export const MyNames = () => {
         {/* Signed out, there is no card, and no room is kept for one. */}
         {signedIn ? (
           <StickyCard ref={sticky.cardRef}>
-            <AccountOverview compact={fold.compact} />
+            <AccountOverview compact={fold.compact} history={hasHistory} />
           </StickyCard>
         ) : null}
         <PendingTxsList />
