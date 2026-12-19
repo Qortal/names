@@ -228,14 +228,12 @@
     "title": "Kontoübersicht",
     "names": "Namen",
     "more": "+{{count}} weitere",
-    "costs": "was jede Aktion kostet",
-    "cost_register": "Namen registrieren",
-    "cost_update": "umbenennen",
-    "cost_sell": "zum Verkauf anbieten",
-    "cost_cancel": "Verkauf abbrechen",
-    "cost_buy": "Namen kaufen",
-    "cost_buy_value": "Preis + {{fee}}",
-    "cost_avatar": "Avatar festlegen"
+    "balance": "Guthaben",
+    "name_and_address": "Qortal-Name & Adresse",
+    "show_qr": "Adresse als QR-Code zeigen",
+    "qr_title": "Kontoadresse",
+    "qr_label": "QR-Code der Adresse {{address}}",
+    "qr_hint": "scanne ihn, um die Adresse dieses Kontos zu erhalten, etwa um ihm QORT oder einen Namen zu senden"
   },
   "find": {
     "subtitle": "alle registrierten Namen durchsuchen und ansehen",

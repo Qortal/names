@@ -1,15 +1,29 @@
-import { Avatar, Box, Button, Chip, Typography } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import { styled } from '@mui/material/styles';
+import { Avatar, Box, ButtonBase, Tooltip, Typography } from '@mui/material';
+import {
+  alpha,
+  darken,
+  lighten,
+  styled,
+  type Theme,
+} from '@mui/material/styles';
+import { keyframes } from '@emotion/react';
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import PersonIcon from '@mui/icons-material/Person';
+import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
+import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import { useAtomValue } from 'jotai';
-import { useGlobal, useQortBalance } from 'qapp-core';
-import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { showSuccess, useGlobal, useQortBalance } from 'qapp-core';
+import {
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { useUnitFee } from '../hooks/useNamesApi';
+import { Link as RouterLink } from 'react-router-dom';
 import { usePhoneLayout } from '../hooks/usePhoneLayout';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   allSortedPendingTxsAtom,
   forSaleAtom,
@@ -17,38 +31,190 @@ import {
   namesStatusAtom,
   primaryNameAtom,
 } from '../state/global/names';
-import { formatQort, shortAddress } from '../utils/format';
-import { CopyAddressButton } from './names/CopyAddressButton';
+import { formatQort } from '../utils/format';
+import { copyText } from '../utils/openQortalLink';
+import { AddressQrDialog } from './names/AddressQrDialog';
 import { NameAvatar } from './names/NameAvatar';
-import { nameInitial } from '../utils/avatar';
+import { ScrambleText } from './names/ScrambleText';
 
-const Card = styled('section')(({ theme }) => ({
+/** How far the avatar leans towards the pointer, in degrees. */
+const TILT_DEG = 18;
+
+const isDark = (theme: Theme) => theme.palette.mode === 'dark';
+
+const panelFill = (theme: Theme) =>
+  theme.palette.background.elevated ?? theme.palette.background.paper;
+
+/** The sunken fill of the name pill and the figures, as in Hub's card. */
+const insetFill = (theme: Theme, hover = false) =>
+  isDark(theme)
+    ? alpha(theme.palette.common.black, hover ? 0.3 : 0.24)
+    : alpha(theme.palette.text.primary, hover ? 0.085 : 0.06);
+
+const insetBorder = (theme: Theme) =>
+  isDark(theme)
+    ? alpha(theme.palette.common.white, 0.05)
+    : alpha(theme.palette.text.primary, 0.07);
+
+const srOnly = {
+  border: 0,
+  clip: 'rect(0 0 0 0)',
+  height: '1px',
+  margin: '-1px',
+  overflow: 'hidden',
+  padding: 0,
+  position: 'absolute',
+  whiteSpace: 'nowrap',
+  width: '1px',
+} as const;
+
+const spin = keyframes`
+  to { transform: rotate(1turn); }
+`;
+
+const Panel = styled('section')(({ theme }) => ({
   // The list below takes the remaining height; this card keeps its own.
   flexShrink: 0,
-  backgroundColor: theme.palette.background.paper,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  position: 'relative',
+  isolation: 'isolate',
   overflow: 'hidden',
+  padding: '22px 24px',
+  borderRadius: 14,
+  backgroundColor: panelFill(theme),
+  backgroundImage: isDark(theme)
+    ? 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0) 55%)'
+    : 'linear-gradient(180deg, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0) 55%)',
+  border: `1px solid ${
+    isDark(theme)
+      ? alpha(theme.palette.common.white, 0.082)
+      : alpha(theme.palette.text.primary, 0.08)
+  }`,
+  boxShadow: isDark(theme)
+    ? 'inset 0 1px 0 rgba(255,255,255,0.04), 0 10px 30px rgba(0,0,0,0.22)'
+    : '0 1px 2px rgba(28,36,52,0.06), 0 8px 24px rgba(28,36,52,0.06)',
+  // A soft glow of the accent colour along the top edge.
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    zIndex: -1,
+    pointerEvents: 'none',
+    left: '50%',
+    top: -96,
+    width: '72%',
+    height: 180,
+    transform: 'translateX(-50%)',
+    background: `radial-gradient(closest-side, ${alpha(
+      theme.palette.primary.main,
+      isDark(theme) ? 0.16 : 0.14
+    )}, transparent)`,
+    filter: 'blur(12px)',
+  },
+  [theme.breakpoints.down('sm')]: { padding: 16 },
 }));
 
-const Part = styled('div')(({ theme }) => ({
-  padding: theme.spacing(1.5, 2),
-  '& + &': { borderTop: `1px solid ${theme.palette.divider}` },
+const Tilt = styled('div')(({ theme }) => ({
+  position: 'relative',
+  width: 'fit-content',
+  perspective: 600,
+  '& > .frame': {
+    position: 'relative',
+    transform: 'rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))',
+    transition: 'transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1)',
+  },
+  '&:hover > .frame': {
+    transform:
+      'rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(1.06)',
+  },
+  // The glow behind the frame, in the accent colours, turning while hovered.
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: -6,
+    borderRadius: 28,
+    background: `conic-gradient(from 0deg, ${theme.palette.primary.light}, ${theme.palette.primary.main}, ${theme.palette.secondary.main}, ${theme.palette.primary.light})`,
+    filter: 'blur(14px)',
+    opacity: 0,
+    transition: 'opacity 260ms ease',
+    pointerEvents: 'none',
+  },
+  '&:hover::before': {
+    opacity: isDark(theme) ? 0.42 : 0.5,
+    animation: `${spin} 6s linear infinite`,
+  },
+  '@media (prefers-reduced-motion: reduce)': {
+    '& > .frame, &:hover > .frame': { transform: 'none', transition: 'none' },
+    '&:hover::before': { animation: 'none' },
+  },
 }));
 
-const Label = styled('dt')(({ theme }) => ({
-  ...theme.typography.body2,
+const Frame = styled('div')(({ theme }) => ({
+  display: 'inline-flex',
+  padding: 3,
+  borderRadius: 22,
+  [theme.breakpoints.down('sm')]: { borderRadius: 17 },
+  background: isDark(theme)
+    ? 'linear-gradient(180deg, rgba(255,255,255,0.062) 0%, rgba(255,255,255,0.02) 100%)'
+    : 'linear-gradient(180deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.36) 100%)',
+  backgroundColor: panelFill(theme),
+  border: `1px solid ${
+    isDark(theme)
+      ? alpha(theme.palette.common.white, 0.08)
+      : alpha(theme.palette.common.white, 0.54)
+  }`,
+  boxShadow: isDark(theme)
+    ? '0 1px 4px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -1px 0 rgba(0,0,0,0.18)'
+    : '0 1px 3px rgba(28,36,52,0.08), inset 0 1px 0 rgba(255,255,255,0.42)',
+}));
+
+const Pill = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: 2,
+  flex: '1 1 auto',
+  minWidth: 0,
+  minHeight: 40,
+  padding: 3,
+  borderRadius: 11,
+  backgroundColor: insetFill(theme),
+  border: `1px solid ${insetBorder(theme)}`,
+  boxShadow: isDark(theme)
+    ? 'inset 0 1px 0 rgba(255,255,255,0.018)'
+    : 'inset 0 1px 0 rgba(255,255,255,0.12)',
+  transition: 'background-color 160ms ease',
+  '&:hover': { backgroundColor: insetFill(theme, true) },
+}));
+
+const Tile = styled('div')(({ theme }) => ({
+  minWidth: 0,
+  padding: '10px 12px',
+  borderRadius: 11,
+  backgroundColor: insetFill(theme),
+  border: `1px solid ${insetBorder(theme)}`,
+  [theme.breakpoints.down('sm')]: { padding: '8px 10px' },
+}));
+
+const smallCaps = {
+  fontSize: '0.66rem',
+  letterSpacing: '0.05em',
+  textTransform: 'uppercase',
+} as const;
+
+const iconButtonSx = (theme: Theme) => ({
+  flexShrink: 0,
+  width: 30,
+  height: 30,
+  borderRadius: '8px',
   color: theme.palette.text.secondary,
-}));
-
-const Value = styled('dd')(({ theme }) => ({
-  margin: 0,
-  fontWeight: 700,
-  fontSize: 18,
-  lineHeight: 1.3,
-  fontVariantNumeric: 'tabular-nums',
-  color: theme.palette.text.primary,
-}));
+  transition: 'background-color 140ms ease, color 140ms ease',
+  '&:hover, &.Mui-focusVisible': {
+    color: theme.palette.text.primary,
+    backgroundColor: alpha(theme.palette.text.primary, 0.08),
+  },
+  '&.Mui-focusVisible': {
+    outline: `2px solid ${theme.palette.primary.main}`,
+    outlineOffset: 1,
+  },
+});
 
 /** At most `max` names, then how many more there are. */
 function nameList(names: string[], more: (count: number) => string, max = 3) {
@@ -60,15 +226,38 @@ function Stat({
   label,
   value,
   names,
+  wide = false,
 }: {
   label: string;
   value: ReactNode;
   names?: string;
+  /** A row of its own on a phone (the balance's eight decimals need it). */
+  wide?: boolean;
 }) {
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Label>{label}</Label>
-      <Value>{value}</Value>
+    <Tile sx={wide ? { gridColumn: { xs: '1 / -1', sm: 'auto' } } : undefined}>
+      <Typography
+        component="dt"
+        color="text.secondary"
+        sx={{ ...smallCaps, lineHeight: 1.6 }}
+      >
+        {label}
+      </Typography>
+      <Typography
+        component="dd"
+        sx={{
+          m: 0,
+          fontWeight: 700,
+          fontSize: 18,
+          lineHeight: 1.3,
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {value}
+      </Typography>
       {names ? (
         <Typography
           component="dd"
@@ -81,11 +270,41 @@ function Stat({
           {names}
         </Typography>
       ) : null}
-    </Box>
+    </Tile>
   );
 }
 
-/** The account at a glance: who, what it holds, and what each action costs. */
+/** The avatar in a rounded frame that leans towards the pointer, glowing while hovered. */
+function AvatarFrame({ children }: { children: ReactNode }) {
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const lean = (event: PointerEvent<HTMLDivElement>) => {
+    const box = ref.current;
+    if (!box || reduce || event.pointerType !== 'mouse') return;
+    const rect = box.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    box.style.setProperty('--tilt-x', `${(-y * TILT_DEG).toFixed(2)}deg`);
+    box.style.setProperty('--tilt-y', `${(x * TILT_DEG).toFixed(2)}deg`);
+  };
+  const settle = () => {
+    ref.current?.style.removeProperty('--tilt-x');
+    ref.current?.style.removeProperty('--tilt-y');
+  };
+  return (
+    <Tilt ref={ref} onPointerMove={lean} onPointerLeave={settle}>
+      <Frame className="frame">{children}</Frame>
+    </Tilt>
+  );
+}
+
+/**
+ * The account at a glance, in the look of Hub's own account card: the
+ * primary name's avatar, the name in a pill that turns into the address
+ * while hovered or focused (it copies the address), the address as a QR
+ * code, a way to Settings, and what the account holds.
+ */
 export function AccountOverview() {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
@@ -97,20 +316,11 @@ export function AccountOverview() {
   const status = useAtomValue(namesStatusAtom);
   const forSale = useAtomValue(forSaleAtom);
   const pending = useAtomValue(allSortedPendingTxsAtom);
-  const phone = usePhoneLayout();
-  // Folded on a phone until opened, so the list keeps room on a small screen.
-  const [costsChoice, setCostsChoice] = useState<boolean | null>(null);
-  const costsOpen = costsChoice ?? !phone;
-
-  const fees = {
-    register: useUnitFee('REGISTER_NAME'),
-    update: useUnitFee('UPDATE_NAME'),
-    sell: useUnitFee('SELL_NAME'),
-    cancel: useUnitFee('CANCEL_SELL_NAME'),
-    buy: useUnitFee('BUY_NAME'),
-    // An avatar is a QDN publish: one ARBITRARY transaction.
-    avatar: useUnitFee('ARBITRARY'),
-  };
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  // Beside the name on a phone too, smaller, so the list keeps its room.
+  const avatarSize = usePhoneLayout() ? 60 : 88;
 
   const ownedForSale = useMemo(() => {
     const listed = new Set(forSale.map((item) => item.name));
@@ -126,153 +336,239 @@ export function AccountOverview() {
 
   const loaded = status === 'ready';
   const more = (count: number) => t('core:overview.more', { count });
-  const qort = (value: number | null | undefined) =>
-    value === null || value === undefined ? '…' : formatQort(value);
-  const costs: Array<[string, string]> = [
-    [t('core:overview.cost_register', cap), qort(fees.register)],
-    [t('core:overview.cost_update', cap), qort(fees.update)],
-    [t('core:overview.cost_sell', cap), qort(fees.sell)],
-    [t('core:overview.cost_cancel', cap), qort(fees.cancel)],
-    [
-      t('core:overview.cost_buy', cap),
-      t('core:overview.cost_buy_value', { fee: qort(fees.buy), ...cap }),
-    ],
-    [t('core:overview.cost_avatar', cap), qort(fees.avatar)],
-  ];
+  // The address shows in place of the name while the pill is pointed at or focused.
+  const revealed = Boolean(primaryName) && (hovered || focused);
+  const copy = async () => {
+    if (await copyText(address)) showSuccess(t('core:settings.copied', cap));
+  };
 
   return (
-    <Card aria-label={t('core:overview.title', cap)}>
-      <Part sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        {primaryName ? (
-          <NameAvatar name={primaryName} size={48} />
-        ) : (
-          <Avatar sx={{ width: 48, height: 48 }} alt="">
-            {nameInitial(address)}
-          </Avatar>
-        )}
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+    <Panel aria-labelledby="overview-title">
+      <Box
+        sx={{
+          display: 'grid',
+          alignItems: 'center',
+          gap: { xs: 1.5, sm: '16px' },
+          gridTemplateColumns: {
+            xs: '68px minmax(0, 1fr)',
+            sm: '104px minmax(0, 1fr)',
+          },
+        }}
+      >
+        <Box sx={{ justifySelf: 'center' }}>
+          <AvatarFrame>
+            {primaryName ? (
+              <NameAvatar
+                name={primaryName}
+                size={avatarSize}
+                sx={{ borderRadius: avatarSize > 60 ? '19px' : '14px' }}
+              />
+            ) : (
+              <Avatar
+                aria-hidden
+                variant="rounded"
+                sx={(theme) => ({
+                  width: avatarSize,
+                  height: avatarSize,
+                  borderRadius: avatarSize > 60 ? '19px' : '14px',
+                  bgcolor: isDark(theme) ? '#636772' : '#E7DED0',
+                  color: isDark(theme) ? '#1D2126' : 'text.secondary',
+                })}
+              >
+                <PersonIcon sx={{ fontSize: avatarSize / 2 }} />
+              </Avatar>
+            )}
+          </AvatarFrame>
+        </Box>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            minWidth: 0,
+            pl: { sm: 1.5 },
+          }}
+        >
           <Box
             sx={{
               display: 'flex',
-              alignItems: 'center',
-              gap: 0.75,
-              flexWrap: 'wrap',
+              flexDirection: 'column',
+              gap: 1,
+              width: '100%',
+              maxWidth: 478,
+              minWidth: 0,
             }}
           >
-            <Typography sx={{ fontWeight: 700 }} noWrap>
-              {primaryName || t('core:settings.no_primary_name', cap)}
-            </Typography>
-            {primaryName ? (
-              <Chip
-                size="small"
-                color="success"
-                variant="outlined"
-                icon={<PersonIcon />}
-                label={t('core:names.primary', cap)}
-                sx={(theme) => ({
-                  color:
-                    theme.palette.mode === 'dark'
-                      ? theme.palette.success.light
-                      : theme.palette.success.dark,
-                  '& .MuiChip-icon': { color: 'inherit' },
-                })}
-              />
-            ) : null}
-          </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
             <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ fontFamily: 'ui-monospace, monospace' }}
-              noWrap
-              title={address}
+              id="overview-title"
+              component="h2"
+              sx={{
+                m: 0,
+                fontSize: '0.95rem',
+                fontWeight: 560,
+                letterSpacing: '-0.01em',
+                textAlign: { xs: 'left', sm: 'center' },
+              }}
             >
-              {shortAddress(address)}
+              {t('core:overview.title', cap)}
             </Typography>
-            <CopyAddressButton address={address} size="small" />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Pill
+                onMouseEnter={() => setHovered(true)}
+                onMouseLeave={() => setHovered(false)}
+              >
+                <ButtonBase
+                  onClick={copy}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  title={t('core:settings.copy_address', cap)}
+                  sx={(theme) => ({
+                    flex: '1 1 auto',
+                    minWidth: 0,
+                    minHeight: 32,
+                    justifyContent: 'flex-start',
+                    px: 1,
+                    borderRadius: '8px',
+                    font: 'inherit',
+                    fontSize: '0.86rem',
+                    fontWeight: 560,
+                    color: theme.palette.text.primary,
+                    textAlign: 'left',
+                    '&.Mui-focusVisible': {
+                      outline: `2px solid ${theme.palette.primary.main}`,
+                      outlineOffset: 1,
+                    },
+                  })}
+                >
+                  <Box
+                    component="span"
+                    aria-hidden
+                    sx={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {revealed ? (
+                      <ScrambleText key={address} text={address} />
+                    ) : (
+                      primaryName || address
+                    )}
+                  </Box>
+                  <Box component="span" sx={srOnly}>
+                    {primaryName ? `${primaryName}, ${address}` : address}
+                  </Box>
+                </ButtonBase>
+                <Tooltip title={t('core:overview.show_qr', cap)}>
+                  <ButtonBase
+                    aria-label={t('core:overview.show_qr', cap)}
+                    aria-haspopup="dialog"
+                    onClick={() => setShowQr(true)}
+                    sx={iconButtonSx}
+                  >
+                    <QrCode2RoundedIcon sx={{ fontSize: '1.05rem' }} />
+                  </ButtonBase>
+                </Tooltip>
+                <Tooltip title={t('core:settings.copy_address', cap)}>
+                  <ButtonBase
+                    aria-label={t('core:settings.copy_address', cap)}
+                    onClick={copy}
+                    sx={iconButtonSx}
+                  >
+                    <ContentCopyRoundedIcon sx={{ fontSize: '0.98rem' }} />
+                  </ButtonBase>
+                </Tooltip>
+              </Pill>
+              <Tooltip title={t('core:header.settings', cap)}>
+                <ButtonBase
+                  component={RouterLink}
+                  to="/settings"
+                  aria-label={t('core:header.settings', cap)}
+                  sx={(theme) => ({
+                    flexShrink: 0,
+                    position: 'relative',
+                    width: 40,
+                    height: 40,
+                    borderRadius: '12px',
+                    color: theme.palette.text.primary,
+                    background: isDark(theme)
+                      ? lighten(panelFill(theme), 0.07)
+                      : darken(panelFill(theme), 0.035),
+                    border: `1px solid ${insetBorder(theme)}`,
+                    boxShadow: isDark(theme)
+                      ? 'inset 0 1px 0 rgba(255,255,255,0.075), inset 0 -1px 0 rgba(0,0,0,0.44), 0 4px 8px rgba(0,0,0,0.17)'
+                      : 'inset 0 1px 0 rgba(255,255,255,0.86), inset 0 -1px 0 rgba(104,116,140,0.22), 0 4px 8px rgba(94,108,132,0.11)',
+                    transition:
+                      'transform 90ms ease, filter 120ms ease, box-shadow 140ms ease',
+                    '&:hover': { filter: 'brightness(1.08)' },
+                    '&:active': { transform: 'scale(0.97)' },
+                    '&.Mui-focusVisible': {
+                      outline: `2px solid ${theme.palette.primary.main}`,
+                      outlineOffset: 2,
+                    },
+                  })}
+                >
+                  <SettingsRoundedIcon sx={{ fontSize: '1.1rem' }} />
+                </ButtonBase>
+              </Tooltip>
+            </Box>
+            <Typography
+              color="text.secondary"
+              sx={{ ...smallCaps, textAlign: { xs: 'left', sm: 'center' } }}
+            >
+              {t('core:overview.name_and_address', cap)}
+            </Typography>
           </Box>
         </Box>
-        <Box component="dl" sx={{ m: 0, textAlign: 'right', flexShrink: 0 }}>
-          <Label>{t('core:costs.balance', cap)}</Label>
-          <Value>
-            {qort(balance)}{' '}
-            <Box component="span" sx={{ fontSize: 14, fontWeight: 600 }}>
-              QORT
-            </Box>
-          </Value>
-        </Box>
-      </Part>
-      <Part>
-        <Box
-          component="dl"
-          sx={{
-            m: 0,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: 2,
-          }}
-        >
-          <Stat
-            label={t('core:overview.names', cap)}
-            value={loaded ? names.length : '…'}
-          />
-          <Stat
-            label={t('core:names.for_sale', cap)}
-            value={loaded ? ownedForSale.length : '…'}
-            names={nameList(ownedForSale, more)}
-          />
-          <Stat
-            label={t('core:names.pending', cap)}
-            value={pending.length}
-            names={nameList(pendingNames, more)}
-          />
-        </Box>
-      </Part>
-      <Part>
-        <Typography component="h3" variant="body2" sx={{ m: 0 }}>
-          <Button
-            size="small"
-            color="inherit"
-            aria-expanded={costsOpen}
-            aria-controls="overview-costs"
-            endIcon={costsOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-            onClick={() => setCostsChoice(!costsOpen)}
-            sx={{ ml: -1, fontWeight: 700 }}
-          >
-            {t('core:overview.costs', cap)}
-          </Button>
-        </Typography>
-        <Box
-          id="overview-costs"
-          hidden={!costsOpen}
-          component="dl"
-          sx={{
-            mt: 0.75,
-            mb: 0,
-            mx: 0,
-            display: costsOpen ? 'grid' : 'none',
-            gridTemplateColumns: {
-              xs: 'repeat(2, minmax(0, 1fr))',
-              sm: 'repeat(3, minmax(0, 1fr))',
-            },
-            columnGap: 2,
-            rowGap: 0.75,
-          }}
-        >
-          {costs.map(([label, value]) => (
-            <Box key={label} sx={{ minWidth: 0 }}>
-              <Label>{label}</Label>
-              <Typography
-                component="dd"
-                variant="body2"
-                sx={{ m: 0, fontWeight: 600 }}
-              >
-                {value} QORT
-              </Typography>
-            </Box>
-          ))}
-        </Box>
-      </Part>
-    </Card>
+      </Box>
+      <Box
+        component="dl"
+        sx={{
+          m: 0,
+          mt: '18px',
+          display: 'grid',
+          gap: 1,
+          gridTemplateColumns: {
+            xs: 'repeat(3, minmax(0, 1fr))',
+            sm: 'minmax(0, 1.6fr) repeat(3, minmax(0, 1fr))',
+          },
+        }}
+      >
+        <Stat
+          wide
+          label={t('core:overview.balance', cap)}
+          value={
+            <>
+              {balance === null || balance === undefined
+                ? '…'
+                : formatQort(balance)}{' '}
+              <Box component="span" sx={{ fontSize: 13, fontWeight: 600 }}>
+                QORT
+              </Box>
+            </>
+          }
+        />
+        <Stat
+          label={t('core:overview.names', cap)}
+          value={loaded ? names.length : '…'}
+        />
+        <Stat
+          label={t('core:names.for_sale', cap)}
+          value={loaded ? ownedForSale.length : '…'}
+          names={nameList(ownedForSale, more)}
+        />
+        <Stat
+          label={t('core:names.pending', cap)}
+          value={pending.length}
+          names={nameList(pendingNames, more)}
+        />
+      </Box>
+      {showQr ? (
+        <AddressQrDialog
+          address={address}
+          name={primaryName || null}
+          onClose={() => setShowQr(false)}
+        />
+      ) : null}
+    </Panel>
   );
 }
