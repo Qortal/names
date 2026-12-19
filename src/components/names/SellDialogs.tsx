@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -7,6 +8,8 @@ import {
   DialogTitle,
   InputAdornment,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import { Spacer } from 'qapp-core';
@@ -17,7 +20,16 @@ import type {
   ModalFunctionsSellName,
 } from '../../hooks/useModal';
 import { useUnitFee } from '../../hooks/useNamesApi';
+import { useNow } from '../../hooks/useNow';
+import {
+  auctionFromForm,
+  defaultAuctionValues,
+  type AuctionFormValues,
+  type SaleChoice,
+} from '../../utils/auctionForm';
+import { MAX_AUCTION_DAYS, MAX_BID } from '../../utils/auctionRules';
 import { formatQort } from '../../utils/format';
+import { AuctionFields } from './AuctionFields';
 
 interface PrimarySellWarningProps {
   modalFunctions: ModalFunctions<{ name: string }>;
@@ -77,96 +89,174 @@ interface SellNameModalProps {
   modalFunctionsSellName: ModalFunctionsSellName;
 }
 
+/**
+ * How to sell a name: at a price on chain (SELL_NAME), or by auction (a
+ * listing published under the name, api/auctions.ts). Resolves with a
+ * SaleChoice.
+ */
 export const SellNameModal = ({
   modalFunctionsSellName,
 }: SellNameModalProps) => {
   const { t } = useTranslation();
+  const cap = { postProcess: 'capitalizeFirstChar' };
+  const [how, setHow] = useState<SaleChoice['kind']>('price');
   const [price, setPrice] = useState('');
+  const [auction, setAuction] = useState<AuctionFormValues>(() =>
+    defaultAuctionValues(Date.now())
+  );
+  // What's wrong with the auction shows once Start has been pressed.
+  const [tried, setTried] = useState(false);
   const sellFee = useUnitFee('SELL_NAME');
+  const now = useNow(60_000);
   const isOpen = modalFunctionsSellName?.isShow;
+  const name = String(modalFunctionsSellName?.data ?? '');
   useEffect(() => {
-    if (isOpen) setPrice('');
+    if (!isOpen) return;
+    setHow('price');
+    setPrice('');
+    setAuction(defaultAuctionValues(Date.now()));
+    setTried(false);
   }, [isOpen]);
   // Core amounts have 8 decimals, and a sale price must be above 0.
   const trimmed = price.trim();
   const isValid =
     /^\d+(\.\d{1,8})?$|^\.\d{1,8}$/.test(trimmed) && Number(trimmed) > 0;
+  const built = how === 'auction' ? auctionFromForm(auction, now) : null;
+  const problem = tried && built && 'problem' in built ? built.problem : null;
+
+  const submit = () => {
+    if (how === 'price') {
+      if (isValid)
+        modalFunctionsSellName.onOk({
+          kind: 'price',
+          price: Number(trimmed),
+        } satisfies SaleChoice);
+      return;
+    }
+    // The terms as of now: the end must still be ahead when it's sent.
+    const checked = auctionFromForm(auction, Date.now());
+    setTried(true);
+    if ('terms' in checked)
+      modalFunctionsSellName.onOk({
+        kind: 'auction',
+        terms: checked.terms,
+      } satisfies SaleChoice);
+  };
 
   return (
     <Dialog
       open={modalFunctionsSellName?.isShow}
-      aria-labelledby="alert-dialog-title"
-      aria-describedby="alert-dialog-description"
+      fullWidth
+      maxWidth="sm"
+      aria-labelledby="sell-name-title"
     >
-      <DialogTitle id="alert-dialog-title">
-        {t('core:sell_name.title', {
-          postProcess: 'capitalizeFirstChar',
-        })}
+      <DialogTitle id="sell-name-title">
+        {t('core:sell_name.title', cap)}
       </DialogTitle>
       <DialogContent>
-        <DialogContentText id="alert-dialog-description">
-          {t('core:sell_name.choose_price', {
-            postProcess: 'capitalizeFirstChar',
-          })}
-        </DialogContentText>
-        <Spacer height="20px" />
-        <TextField
-          autoComplete="off"
-          autoFocus
-          fullWidth
-          value={price}
-          onChange={(e) => setPrice(e.target.value.replace(',', '.'))}
-          error={trimmed !== '' && !isValid}
-          helperText={
-            trimmed !== '' && !isValid
-              ? t('core:sell_name.price_invalid', {
-                  postProcess: 'capitalizeFirstChar',
-                })
-              : t('core:sell_name.price_hint', {
-                  postProcess: 'capitalizeFirstChar',
-                })
+        <Typography
+          id="sell-name-how"
+          variant="body2"
+          color="text.secondary"
+          sx={{ mb: 1 }}
+        >
+          {t('core:auction.form.how', cap)}
+        </Typography>
+        <ToggleButtonGroup
+          exclusive
+          value={how}
+          onChange={(_, next: SaleChoice['kind'] | null) =>
+            next && setHow(next)
           }
-          placeholder={t('core:sell_name.choose_price', {
-            postProcess: 'capitalizeFirstChar',
-          })}
-          slotProps={{
-            htmlInput: { inputMode: 'decimal' },
-            input: {
-              endAdornment: (
-                <InputAdornment position="end">QORT</InputAdornment>
-              ),
-            },
+          aria-labelledby="sell-name-how"
+          sx={{
+            mb: 2.5,
+            '& .MuiToggleButton-root': { px: 2.5, textTransform: 'none' },
           }}
-        />
-        {sellFee !== null ? (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-            {t('core:sell_name.fee', {
-              fee: formatQort(sellFee),
-              postProcess: 'capitalizeFirstChar',
+        >
+          <ToggleButton value="price">
+            {t('core:auction.form.at_price', cap)}
+          </ToggleButton>
+          <ToggleButton value="auction">
+            {t('core:auction.form.auction', cap)}
+          </ToggleButton>
+        </ToggleButtonGroup>
+        {how === 'price' ? (
+          <>
+            <DialogContentText>
+              {t('core:sell_name.choose_price', cap)}
+            </DialogContentText>
+            <Spacer height="20px" />
+            <TextField
+              autoComplete="off"
+              autoFocus
+              fullWidth
+              value={price}
+              onChange={(e) => setPrice(e.target.value.replace(',', '.'))}
+              error={trimmed !== '' && !isValid}
+              helperText={
+                trimmed !== '' && !isValid
+                  ? t('core:sell_name.price_invalid', cap)
+                  : t('core:sell_name.price_hint', cap)
+              }
+              placeholder={t('core:sell_name.choose_price', cap)}
+              slotProps={{
+                htmlInput: { inputMode: 'decimal' },
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">QORT</InputAdornment>
+                  ),
+                },
+              }}
+            />
+            {sellFee !== null ? (
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: 1.5 }}
+              >
+                {t('core:sell_name.fee', {
+                  fee: formatQort(sellFee),
+                  ...cap,
+                })}
+              </Typography>
+            ) : null}
+          </>
+        ) : (
+          <AuctionFields
+            name={name}
+            value={auction}
+            onChange={setAuction}
+            now={now}
+          />
+        )}
+        {problem ? (
+          <Alert severity="error" role="alert" sx={{ mt: 2 }}>
+            {t(`core:auction.problem.${problem}`, {
+              max: formatQort(MAX_BID),
+              days: MAX_AUCTION_DAYS,
+              ...cap,
             })}
-          </Typography>
+          </Alert>
         ) : null}
       </DialogContent>
       <DialogActions>
         <Button
           color="primary"
           variant="contained"
-          disabled={!isValid}
-          onClick={() => modalFunctionsSellName.onOk(Number(trimmed))}
-          autoFocus
+          disabled={how === 'price' && !isValid}
+          onClick={submit}
         >
-          {t('core:actions.continue', {
-            postProcess: 'capitalizeFirstChar',
-          })}
+          {how === 'price'
+            ? t('core:actions.continue', cap)
+            : t('core:auction.form.start', cap)}
         </Button>
         <Button
           color="secondary"
           variant="contained"
           onClick={modalFunctionsSellName.onCancel}
         >
-          {t('core:actions.cancel', {
-            postProcess: 'capitalizeFirstChar',
-          })}
+          {t('core:actions.cancel', cap)}
         </Button>
       </DialogActions>
     </Dialog>

@@ -376,7 +376,8 @@ describe('Auctions', () => {
     });
   });
 
-  it("show Q-Shop's auctions read only, with the leading bid worked out from the bids", async () => {
+  it("show an auction with its leading bid, and take a bid in Q-Shop's format", async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
     mockQortalRequest('OPEN_NEW_TAB', true);
     renderMarket();
     const card = await screen.findByRole('article', { name: 'auctioned' });
@@ -394,22 +395,129 @@ describe('Auctions', () => {
     );
     const dialog = screen.getByRole('dialog', { name: 'auctioned' });
     const auction = within(dialog).getByRole('region', { name: 'Auction' });
-    expect(within(auction).getByText('Bob')).toBeInTheDocument();
+    expect(await within(auction).findByText('Bob')).toBeInTheDocument();
     expect(within(auction).getByText('Not met yet')).toBeInTheDocument();
-    // Names writes no auction data: bids are placed in Q-Shop.
-    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    // It isn't for sale at a price: it's bid on.
     expect(
       within(dialog).queryByRole('button', { name: /Buy for/ })
     ).toBeNull();
+    const field = within(auction).getByRole('textbox', { name: 'Your bid' });
+    expect(within(auction).getByText('At least 16 QORT')).toBeInTheDocument();
+    expect(
+      within(auction).getByText(/Your bid is published under alice/)
+    ).toBeInTheDocument();
+
+    await userEvent.type(field, '15.9');
     await userEvent.click(
-      within(auction).getByRole('button', { name: 'Bid in Q-Shop' })
+      within(auction).getByRole('button', { name: 'Place bid' })
     );
-    expect(qortalCalls).toEqual([
+    expect(
+      await within(auction).findByText('Bid at least 16 QORT')
+    ).toBeInTheDocument();
+    expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toHaveLength(0);
+
+    await userEvent.clear(field);
+    await userEvent.type(field, '20');
+    await userEvent.click(
+      within(auction).getByRole('button', { name: 'Place bid' })
+    );
+    expect(
+      await within(auction).findByText('Bid placed: 20 QORT')
+    ).toBeInTheDocument();
+    const [bid] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    expect(bid).toMatchObject({
+      name: 'alice',
+      service: 'DOCUMENT',
+      filename: 'bid.json',
+      title: 'Bid',
+      description: 'bid:20;to:auctioned',
+    });
+    expect(String(bid.identifier)).toMatch(
+      /^q-store-namebid-AUCxxxx1-[A-Za-z0-9]{6}$/
+    );
+    // The bid leads here at once, before the search lists it.
+    expect(await within(auction).findByText('You')).toBeInTheDocument();
+
+    await userEvent.click(
+      within(auction).getByRole('button', { name: 'Open in Q-Shop' })
+    );
+    expect(qortalCallsFor('OPEN_NEW_TAB')).toEqual([
       {
         action: 'OPEN_NEW_TAB',
         qortalLink: 'qortal://APP/Q-Shop/names/auctioned',
       },
     ]);
+  });
+
+  it('start an auction from Sell a name, in its own format, shown at once', async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    mockFetchRoute('/names/spare', {
+      name: 'spare',
+      owner: ME,
+      isForSale: false,
+    });
+    renderMarket({ names: ['alice', 'mine', 'spare'] });
+    await userEvent.click(screen.getByRole('button', { name: 'Sell a name' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Sell a name' })).getByRole(
+        'button',
+        { name: /spare/ }
+      )
+    );
+    const sell = await screen.findByRole('dialog', { name: 'Selling name' });
+    await userEvent.click(
+      within(sell).getByRole('button', { name: 'Auction' })
+    );
+    // Nothing goes out while the terms are wrong.
+    await userEvent.click(
+      within(sell).getByRole('button', { name: 'Start the auction' })
+    );
+    expect(
+      within(sell).getByText('Type a starting bid above 0')
+    ).toBeInTheDocument();
+    await userEvent.type(
+      within(sell).getByRole('textbox', { name: /Starting bid/ }),
+      '10'
+    );
+    await userEvent.type(
+      within(sell).getByRole('textbox', { name: /Buy now/ }),
+      '5'
+    );
+    expect(
+      within(sell).getByText('The buy-now price must be above the starting bid')
+    ).toBeInTheDocument();
+    await userEvent.clear(
+      within(sell).getByRole('textbox', { name: /Buy now/ })
+    );
+    await userEvent.click(
+      within(sell).getByRole('button', { name: 'Start the auction' })
+    );
+    await waitFor(() =>
+      expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toHaveLength(1)
+    );
+    const [listing] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    expect(listing).toMatchObject({
+      name: 'spare',
+      service: 'DOCUMENT',
+      identifier: 'q-store-nameauction',
+      filename: 'auction.json',
+      title: 'Name auction',
+    });
+    expect(String(listing.description)).toMatch(
+      new RegExp(`^nameauc:[A-Za-z0-9]{8};s:\\d+;e:\\d+;b:10;x:5;o:${ME}$`)
+    );
+    const card = await screen.findByRole('article', { name: 'spare' });
+    expect(
+      await within(card).findByText('Starting bid · Ends in 7 days')
+    ).toBeInTheDocument();
+    // In an auction, it can't be put up for sale again meanwhile.
+    await userEvent.click(screen.getByRole('button', { name: 'Sell a name' }));
+    expect(
+      within(screen.getByRole('dialog', { name: 'Sell a name' })).getByRole(
+        'button',
+        { name: /spare/ }
+      )
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it("drop an auction once the name isn't its seller's", async () => {

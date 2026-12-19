@@ -159,6 +159,12 @@ export const allSortedPendingTxsAtom = atom((get) => {
 export const refreshAtom = atom(0);
 
 /**
+ * Bumped after this session starts or ends an auction, bids, or hands a name
+ * over, so the lists and an open auction read it again.
+ */
+export const auctionsVersionAtom = atom(0);
+
+/**
  * Bumped per name after this session publishes its avatar, so every image of
  * that avatar loads again instead of showing the cached one.
  */

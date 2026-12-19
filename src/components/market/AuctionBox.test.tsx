@@ -1,0 +1,352 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createStore, Provider } from 'jotai';
+import { useGlobal } from 'qapp-core';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../i18n/i18n';
+import { resetConfirmCaches } from '../../api/auctionConfirm';
+import { resetAuctionSaleCaches } from '../../api/auctionSale';
+import { resetAuctionCaches, type NameAuction } from '../../api/auctions';
+import { resetNamesApiCaches } from '../../api/names';
+import { HubThemeProvider } from '../../hub-theme';
+import { namesAtom, primaryNameAtom } from '../../state/global/names';
+import {
+  GIVER,
+  GIVER_KEY,
+  REFERENCE,
+  sign,
+  signedSale,
+  TAKER,
+  TAKER_KEY,
+  toBase64,
+} from '../../test/giftFixtures';
+import { makeGlobalMock } from '../../test/qappCoreMock';
+import {
+  fetchCallsFor,
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCallsFor,
+} from '../../test/setup';
+import { TX_EXPIRY_MS } from '../../utils/sellNameTx';
+import { themeConfig, THEME_STORAGE_KEY } from '../../theme/hubThemeConfig';
+import { AuctionBox } from './AuctionBox';
+
+vi.mock('qapp-core', () =>
+  import('../../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
+);
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const NOW = Date.now();
+const SEARCH = /^\/arbitrary\/resources\/search$/;
+
+function auction(live = false): NameAuction {
+  return {
+    name: 'spare',
+    uid: 'AUCxxxx1',
+    owner: GIVER,
+    created: NOW - 3 * DAY,
+    terms: {
+      v: 1,
+      start: NOW - 3 * DAY,
+      end: live ? NOW + DAY : NOW - HOUR,
+      startingBid: 5,
+      extendMinutes: 5,
+    },
+  };
+}
+
+const bidRow = (bidder: string, amount: number, uid: string) => ({
+  name: bidder,
+  service: 'DOCUMENT',
+  identifier: `q-store-namebid-AUCxxxx1-${uid}`,
+  created: NOW - 2 * DAY,
+  metadata: { title: 'Bid', description: `bid:${amount};to:spare` },
+});
+
+/** Core and QDN as the auction's two sides see them. */
+function node({
+  bids = [] as ReturnType<typeof bidRow>[],
+  saleRows = [] as object[],
+} = {}) {
+  mockFetchRoute(SEARCH, (url) => {
+    const identifier = url.searchParams.get('identifier') ?? '';
+    if (identifier === 'q-store-namebid-AUCxxxx1-') return bids;
+    if (identifier === 'q-store-namesale-AUCxxxx1') return saleRows;
+    return [];
+  });
+  mockFetchRoute('/names/', (url) => {
+    const name = decodeURIComponent(url.pathname.slice('/names/'.length));
+    if (name === 'Taker') return { name, owner: TAKER };
+    if (name === 'spare') return { name, owner: GIVER, isForSale: false };
+    return { error: 401, message: 'name unknown' };
+  });
+  mockFetchRoute('/names/primary/', { name: 'Giver' });
+  // No bid found on chain: none is left out as late.
+  mockFetchRoute('/transactions/search', []);
+  mockFetchRoute('/transactions/unitfee', '1000000');
+  mockFetchRoute(`/addresses/${TAKER}`, {
+    address: TAKER,
+    publicKey: TAKER_KEY,
+  });
+  mockFetchRoute(`/addresses/${GIVER}`, {
+    address: GIVER,
+    publicKey: GIVER_KEY,
+    reference: REFERENCE,
+  });
+  mockFetchRoute('/addresses/balance/', '100');
+}
+
+function renderBox({
+  account = GIVER,
+  names = ['Giver', 'spare'],
+  primary = 'Giver',
+  mine = true,
+  live = false,
+} = {}) {
+  vi.mocked(useGlobal).mockReturnValue(
+    makeGlobalMock({
+      address: account,
+      name: primary,
+      publicKey: account === GIVER ? GIVER_KEY : TAKER_KEY,
+    }) as unknown as ReturnType<typeof useGlobal>
+  );
+  const store = createStore();
+  store.set(
+    namesAtom,
+    names.map((name) => ({ name, owner: account }))
+  );
+  store.set(primaryNameAtom, primary);
+  const props = {
+    onBuy: vi.fn(async () => true),
+    onList: vi.fn(async () => true),
+    onEnded: vi.fn(),
+  };
+  render(
+    <Provider store={store}>
+      <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
+        <AuctionBox
+          auction={auction(live)}
+          mine={mine}
+          nameState={{
+            name: 'spare',
+            owner: GIVER,
+            forSale: false,
+            price: null,
+          }}
+          pending={false}
+          buying={false}
+          primaryForSale={false}
+          {...props}
+        />
+      </HubThemeProvider>
+    </Provider>
+  );
+  return { ...props, box: screen.getByRole('region', { name: 'Auction' }) };
+}
+
+beforeEach(() => {
+  resetNamesApiCaches();
+  resetAuctionCaches();
+  resetAuctionSaleCaches();
+  resetConfirmCaches();
+});
+
+describe('the seller', () => {
+  it('ends an auction that has no bids', async () => {
+    node();
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    const { box, onEnded } = renderBox({ live: true });
+    await userEvent.click(
+      await within(box).findByRole('button', { name: 'End auction' })
+    );
+    await waitFor(() => expect(onEnded).toHaveBeenCalled());
+    expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')[0]).toMatchObject({
+      name: 'spare',
+      identifier: 'q-store-nameauction',
+      title: 'deleted',
+      tags: ['deleted'],
+    });
+  });
+
+  it("can't end one that has bids: it runs to its end", async () => {
+    node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
+    const { box } = renderBox({ live: true });
+    expect(
+      await within(box).findByText('It has bids, so it runs to its end')
+    ).toBeInTheDocument();
+    expect(
+      within(box).queryByRole('button', { name: 'End auction' })
+    ).toBeNull();
+    // Nor bid on their own auction.
+    expect(within(box).queryByRole('textbox')).toBeNull();
+  });
+
+  it('closes one that ended without bids', async () => {
+    node();
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    const { box, onEnded } = renderBox();
+    expect(
+      await within(box).findByText('It ended without bids')
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(box).getByRole('button', { name: 'Close it' })
+    );
+    await waitFor(() => expect(onEnded).toHaveBeenCalled());
+  });
+
+  it('signs the sale over to the winner, privately, with a Q-Mail', async () => {
+    node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
+    mockQortalRequest('SIGN_TRANSACTION', (request) =>
+      sign(String(request.unsignedBytes))
+    );
+    mockQortalRequest('PUBLISH_MULTIPLE_QDN_RESOURCES', true);
+    const { box } = renderBox();
+    expect(
+      await within(box).findByText(/^Taker won at 12.5 QORT\. Sign the sale/)
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(box).getByRole('button', { name: 'Sign the sale' })
+    );
+    expect(
+      await within(box).findByText('Signed and sent to Taker, with a Q-Mail')
+    ).toBeInTheDocument();
+    expect(qortalCallsFor('SIGN_TRANSACTION')[0].process).toBe(false);
+    const [publish] = qortalCallsFor('PUBLISH_MULTIPLE_QDN_RESOURCES');
+    expect(publish).toMatchObject({
+      encrypt: true,
+      publicKeys: [GIVER_KEY, TAKER_KEY],
+    });
+    // It shows as signed at once, until when the winner can buy it.
+    expect(
+      await within(box).findByText(/^Signed for Taker at 12.5 QORT/)
+    ).toBeInTheDocument();
+  });
+
+  it('or lists it publicly at the winning bid', async () => {
+    node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
+    const { box, onList } = renderBox();
+    await userEvent.click(
+      await within(box).findByRole('button', {
+        name: 'List publicly at 12.5 QORT',
+      })
+    );
+    expect(onList).toHaveBeenCalledWith('spare', 12.5);
+  });
+
+  it("can't hand over the primary name while owning others", async () => {
+    node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
+    const { box } = renderBox({ names: ['spare', 'other'], primary: 'spare' });
+    expect(
+      await within(box).findByText(/can't sell your primary name/)
+    ).toBeInTheDocument();
+    expect(
+      within(box).queryByRole('button', { name: 'Sign the sale' })
+    ).toBeNull();
+  });
+});
+
+describe('the winner', () => {
+  const winner = {
+    account: TAKER,
+    names: ['Taker'],
+    primary: 'Taker',
+    mine: false,
+  };
+
+  it('waits for the seller to sign the sale', async () => {
+    node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
+    const { box } = renderBox(winner);
+    expect(
+      await within(box).findByText(
+        'You won at 12.5 QORT. Waiting for Giver to sign the sale over to you; then buy it here'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("puts the seller's signed sale on sale, then buys it", async () => {
+    const signedAt = Date.now() - 60_000;
+    const until = signedAt + TX_EXPIRY_MS - 10 * 60_000;
+    const doc = {
+      v: 1,
+      name: 'spare',
+      auction: 'AUCxxxx1',
+      amount: 12.5,
+      buyer: 'Taker',
+      buyerAddress: TAKER,
+      seller: GIVER,
+      sale: signedSale('spare', 12.5, signedAt),
+      until,
+      created: signedAt,
+    };
+    node({
+      bids: [bidRow('Taker', 12.5, 'AAA111')],
+      saleRows: [
+        {
+          name: 'spare',
+          identifier: 'q-store-namesale-AUCxxxx1',
+          metadata: {
+            title: 'Name sale',
+            description: `namesale:AUCxxxx1;to:Taker;b:12.5;u:${until}`,
+          },
+        },
+      ],
+    });
+    let sent = '';
+    mockFetchRoute('/names/spare', () =>
+      sent
+        ? { name: 'spare', owner: GIVER, isForSale: true, salePrice: 12.5 }
+        : { name: 'spare', owner: GIVER, isForSale: false }
+    );
+    mockFetchRoute('/transactions/process', (_url, init) => {
+      sent = String(init?.body);
+      return 'true';
+    });
+    mockQortalRequest('FETCH_QDN_RESOURCE', 'encrypted');
+    mockQortalRequest('DECRYPT_DATA', toBase64(doc));
+    const { box, onBuy } = renderBox(winner);
+    expect(
+      await within(box).findByText(
+        /^You won\. Giver has signed the sale over to you/
+      )
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(box).getByRole('button', { name: 'Buy for 12.5 QORT' })
+    );
+    await waitFor(() => expect(onBuy).toHaveBeenCalledWith('spare'));
+    expect(sent).toBe(doc.sale);
+    expect(fetchCallsFor('/transactions/process')).toHaveLength(1);
+  });
+
+  it('a winning bid the chain confirmed late is left out, and the next one wins', async () => {
+    node({
+      bids: [bidRow('Taker', 12.5, 'AAA111'), bidRow('Mal', 20, 'MMM999')],
+    });
+    mockFetchRoute('/names/Mal', { name: 'Mal', owner: 'QMal' });
+    mockFetchRoute('/transactions/search', (url) =>
+      url.searchParams.get('address') === 'QMal'
+        ? [
+            {
+              name: 'Mal',
+              identifier: 'q-store-namebid-AUCxxxx1-MMM999',
+              timestamp: NOW - 2 * DAY,
+              blockHeight: 99,
+            },
+          ]
+        : []
+    );
+    // Dated two days ago, confirmed an hour ago.
+    mockFetchRoute('/blocks/byheight/', { timestamp: NOW - HOUR });
+    const { box } = renderBox({
+      account: 'QSomeoneE1se',
+      names: ['Other'],
+      primary: 'Other',
+      mine: false,
+    });
+    expect(
+      await within(box).findByText('Won by Taker at 12.5 QORT')
+    ).toBeInTheDocument();
+    expect(within(box).getByText('Winning bid')).toBeInTheDocument();
+    expect(within(box).getByText('Winner')).toBeInTheDocument();
+  });
+});
