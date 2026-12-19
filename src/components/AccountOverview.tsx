@@ -624,6 +624,7 @@ export function AccountOverview({
                 <Fold
                   axis="x"
                   open={!(compact && phone)}
+                  bleed={3}
                   // Folded, it takes back the pill's gap before it too.
                   // Never squeezed by the address shown in the pill, which would
                   // move the buttons from under the pointer.
@@ -694,6 +695,7 @@ export function AccountOverview({
               <Fold
                 axis="x"
                 open={history && !compact}
+                bleed={4}
                 // Only on the full card; closed, it takes back its gap.
                 sx={{ flexShrink: 0, ml: history && !compact ? 0 : -1 }}
               >
