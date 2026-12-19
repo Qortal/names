@@ -1,9 +1,30 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
+import { useQortBalance } from 'qapp-core';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
+import { resetAuctionCaches } from '../api/auctions';
+import { resetNamesApiCaches } from '../api/names';
 import { HubThemeProvider } from '../hub-theme';
+import {
+  forSaleAtom,
+  forSaleStatusAtom,
+  namesAtom,
+  pendingTxsAtom,
+  primaryNameAtom,
+  type NamesForSale,
+  type PendingTxsState,
+} from '../state/global/names';
+import {
+  fetchCallsFor,
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCalls,
+  qortalCallsFor,
+} from '../test/setup';
 import { themeConfig, THEME_STORAGE_KEY } from '../theme/hubThemeConfig';
 import { Market } from './Market';
 
@@ -11,9 +32,61 @@ vi.mock('qapp-core', () =>
   import('../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
 );
 
-function renderMarket(url: string) {
+// Every card at once, keyed as the real grid keys them.
+vi.mock('react-virtuoso', () => ({
+  VirtuosoGrid: <T,>({
+    data,
+    itemContent,
+    computeItemKey,
+  }: {
+    data: T[];
+    itemContent: (index: number, item: T) => ReactNode;
+    computeItemKey: (index: number, item: T) => string;
+  }) => (
+    <div>
+      {data.map((item, i) => (
+        <div key={computeItemKey(i, item)}>{itemContent(i, item)}</div>
+      ))}
+    </div>
+  ),
+}));
+
+const ME = 'QTestAddress';
+const SELLER = 'QSe11erAddressxxxxxxxxxxxxxxxxxxx';
+const DAY = 86_400_000;
+
+const LISTINGS: NamesForSale[] = [
+  { name: 'cheap', owner: SELLER, salePrice: '2.5' as never },
+  { name: 'pricey', owner: SELLER, salePrice: 500 },
+  { name: 'mine', owner: ME, salePrice: 9 },
+];
+
+interface Setup {
+  url?: string;
+  listings?: NamesForSale[];
+  names?: string[];
+  primaryName?: string;
+  pendingTxs?: PendingTxsState;
+}
+
+function renderMarket({
+  url = '/market',
+  listings = LISTINGS,
+  names = ['alice', 'mine'],
+  primaryName = 'alice',
+  pendingTxs = {},
+}: Setup = {}) {
+  const store = createStore();
+  store.set(forSaleAtom, listings);
+  store.set(forSaleStatusAtom, 'ready');
+  store.set(
+    namesAtom,
+    names.map((name) => ({ name, owner: ME }))
+  );
+  store.set(primaryNameAtom, primaryName);
+  store.set(pendingTxsAtom, pendingTxs);
   render(
-    <Provider store={createStore()}>
+    <Provider store={store}>
       <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
         <MemoryRouter initialEntries={[url]}>
           <Market />
@@ -21,18 +94,329 @@ function renderMarket(url: string) {
       </HubThemeProvider>
     </Provider>
   );
+  return store;
 }
+
+/** Core's answer for one name, as /names/<name> gives it. */
+function nameState(name: string) {
+  const listing = LISTINGS.find((item) => item.name === name);
+  if (name === 'auctioned')
+    return { name, owner: SELLER, isForSale: false, salePrice: null };
+  if (!listing) return { error: 401, message: 'name unknown' };
+  return {
+    name,
+    owner: listing.owner,
+    isForSale: true,
+    salePrice: String(listing.salePrice),
+  };
+}
+
+beforeEach(() => {
+  resetNamesApiCaches();
+  resetAuctionCaches();
+  vi.mocked(useQortBalance).mockReturnValue({
+    value: 100,
+    isLoading: false,
+  } as unknown as ReturnType<typeof useQortBalance>);
+  mockFetchRoute('/names', (url) =>
+    nameState(decodeURIComponent(url.pathname.slice('/names/'.length)))
+  );
+  mockFetchRoute('/names/primary', (url) =>
+    url.pathname.endsWith(SELLER) ? { name: 'Shopkeeper' } : {}
+  );
+  mockFetchRoute('/transactions/unitfee', '1000000');
+  mockFetchRoute('/transactions/search', [
+    { type: 'SELL_NAME', name: 'cheap', timestamp: 3000 },
+    { type: 'SELL_NAME', name: 'pricey', timestamp: 2000 },
+  ]);
+  mockFetchRoute('/arbitrary/resources/search', []);
+  mockFetchRoute('/arbitrary/resources/searchsimple', []);
+});
+
+const cardNames = () =>
+  screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'));
 
 describe('Names for sale', () => {
   it('opens filtered to the name a link points at', () => {
-    renderMarket('/market?name=bob%20smith');
+    renderMarket({ url: '/market?name=bob%20smith' });
     expect(screen.getByPlaceholderText('Filter names')).toHaveValue(
       'bob smith'
     );
   });
 
   it('opens unfiltered otherwise', () => {
-    renderMarket('/market');
+    renderMarket();
     expect(screen.getByPlaceholderText('Filter names')).toHaveValue('');
+  });
+
+  it('shows each name as a card with its seller and price, newest listing first', async () => {
+    renderMarket();
+    expect(screen.getByText('3 names for sale')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(cardNames()).toEqual(['cheap', 'pricey', 'mine'])
+    );
+    const cheap = screen.getByRole('article', { name: 'cheap' });
+    expect(within(cheap).getByText('2.5')).toBeInTheDocument();
+    expect(await within(cheap).findByText('By Shopkeeper')).toBeInTheDocument();
+    expect(
+      within(cheap).getByRole('button', { name: 'Buy: cheap' })
+    ).toBeInTheDocument();
+    const mine = screen.getByRole('article', { name: 'mine' });
+    expect(within(mine).getByText('Yours')).toBeInTheDocument();
+    expect(
+      within(mine).getByRole('button', { name: 'Manage: mine' })
+    ).toBeInTheDocument();
+  });
+
+  it('sorts and filters', async () => {
+    renderMarket();
+    await waitFor(() =>
+      expect(cardNames()).toEqual(['cheap', 'pricey', 'mine'])
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Sort by' }));
+    await userEvent.click(
+      screen.getByRole('option', { name: 'Price: high to low' })
+    );
+    expect(cardNames()).toEqual(['pricey', 'mine', 'cheap']);
+    await userEvent.type(screen.getByRole('searchbox'), 'PRI');
+    await waitFor(() => expect(cardNames()).toEqual(['pricey']));
+    expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('searchbox'), 'zzz');
+    expect(
+      await screen.findByText('No names for sale match “PRIzzz”')
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(cardNames()).toHaveLength(3);
+  });
+
+  it('opens a linked name once it is listed', async () => {
+    renderMarket({ url: '/market?name=pricey' });
+    expect(
+      await screen.findByRole('dialog', { name: 'pricey' })
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Buying', () => {
+  it('shows price, fee, total and balance, then sends BUY_NAME with the name only', async () => {
+    mockQortalRequest('BUY_NAME', {
+      signature: 'sig',
+      type: 'BUY_NAME',
+      name: 'cheap',
+      creatorAddress: ME,
+    });
+    renderMarket();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Buy: cheap' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'cheap' });
+    expect(within(dialog).getByText('What comes with it')).toBeInTheDocument();
+    const buy = await within(dialog).findByRole('button', {
+      name: 'Buy for 2.5 QORT',
+    });
+    expect(within(dialog).getByText('2.51 QORT')).toBeInTheDocument();
+    expect(within(dialog).getByText('100 QORT')).toBeInTheDocument();
+    await waitFor(() => expect(buy).toBeEnabled());
+    expect(fetchCallsFor('/names/cheap')).toEqual(['/names/cheap']);
+    await userEvent.click(buy);
+    await waitFor(() =>
+      expect(qortalCallsFor('BUY_NAME')).toEqual([
+        { action: 'BUY_NAME', nameForSale: 'cheap' },
+      ])
+    );
+    // Once sent, the purchase waits for its block.
+    expect(
+      await within(dialog).findByText(
+        'Your purchase is waiting for the next block'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("won't buy while the primary name is for sale", async () => {
+    renderMarket({
+      listings: [...LISTINGS, { name: 'alice', owner: ME, salePrice: 1 }],
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Buy: cheap' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'cheap' });
+    expect(
+      await within(dialog).findByText(
+        "You can't buy a name while your primary name is for sale"
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Buy for 2.5 QORT' })
+    ).toBeDisabled();
+  });
+
+  it("won't buy what the balance doesn't cover", async () => {
+    renderMarket();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Buy: pricey' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'pricey' });
+    expect(
+      await within(dialog).findByText('Not enough QORT for this purchase')
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Buy for 500 QORT' })
+    ).toBeDisabled();
+    expect(qortalCalls).toEqual([]);
+  });
+
+  it('says when a name was sold meanwhile', async () => {
+    mockFetchRoute('/names/cheap', {
+      name: 'cheap',
+      owner: 'QSomeoneE1sexxxxxxxxxxxxxxxxxxxxx',
+      isForSale: false,
+    });
+    renderMarket();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Buy: cheap' })
+    );
+    expect(
+      await screen.findByText('It has changed hands since the list was loaded')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Buy for/ })).toBeNull();
+  });
+});
+
+describe('Selling', () => {
+  it('takes your own listing off sale from its dialog', async () => {
+    mockQortalRequest('CANCEL_SELL_NAME', {
+      signature: 'sig',
+      type: 'CANCEL_SELL_NAME',
+      name: 'mine',
+    });
+    renderMarket();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Manage: mine' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'mine' });
+    expect(
+      await within(dialog).findByText("You're selling it for 9 QORT")
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel sell' })
+    );
+    await waitFor(() =>
+      expect(qortalCallsFor('CANCEL_SELL_NAME')).toEqual([
+        { action: 'CANCEL_SELL_NAME', nameForSale: 'mine' },
+      ])
+    );
+  });
+
+  it('sells one of your names with the same guards as My names', async () => {
+    mockQortalRequest('SELL_NAME', { signature: 'sig', name: 'bob' });
+    renderMarket({ names: ['alice', 'mine', 'bob'] });
+    await userEvent.click(screen.getByRole('button', { name: 'Sell a name' }));
+    const picker = screen.getByRole('dialog', { name: 'Sell a name' });
+    // The primary name while others are owned, and a name already for sale.
+    expect(
+      within(picker).getByRole('button', { name: /alice/ })
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(picker).getByRole('button', { name: /mine/ })
+    ).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(within(picker).getByRole('button', { name: /bob/ }));
+    await userEvent.type(
+      await screen.findByPlaceholderText('Choose selling price'),
+      '4'
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(qortalCallsFor('SELL_NAME')).toEqual([
+        { action: 'SELL_NAME', nameForSale: 'bob', salePrice: 4 },
+      ])
+    );
+  });
+});
+
+describe('Auctions', () => {
+  const auctionRow = (now: number) => ({
+    name: 'auctioned',
+    service: 'DOCUMENT',
+    identifier: 'q-store-nameauction',
+    created: now - DAY,
+    metadata: {
+      title: 'Name auction',
+      description: `nameauc:AUCxxxx1;s:${now - DAY};e:${now + 2 * DAY + 60_000};b:10;r:50;x:5;o:${SELLER}`,
+    },
+  });
+  const bidRow = (
+    name: string,
+    amount: number,
+    created: number,
+    uid: string
+  ) => ({
+    name,
+    service: 'DOCUMENT',
+    identifier: `q-store-namebid-AUCxxxx1-${uid}`,
+    created,
+    metadata: { title: 'Bid', description: `bid:${amount};to:auctioned` },
+  });
+
+  beforeEach(() => {
+    const now = Date.now();
+    mockFetchRoute('/arbitrary/resources/search', (url) => {
+      const identifier = url.searchParams.get('identifier') ?? '';
+      if (identifier === 'q-store-nameauction') return [auctionRow(now)];
+      if (identifier === 'q-store-namebid-AUCxxxx1-')
+        return [
+          bidRow('Ann', 12, now - 5 * 3_600_000, 'AAA111'),
+          bidRow('Bob', 15.5, now - 3_600_000, 'BBB222'),
+        ];
+      return [];
+    });
+  });
+
+  it("show Q-Shop's auctions read only, with the leading bid worked out from the bids", async () => {
+    mockQortalRequest('OPEN_NEW_TAB', true);
+    renderMarket();
+    const card = await screen.findByRole('article', { name: 'auctioned' });
+    expect(await within(card).findByText('15.5')).toBeInTheDocument();
+    expect(
+      within(card).getByText('Leading bid · Ends in 2 days')
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: /Auctions \(1\)/ })
+    );
+    expect(cardNames()).toEqual(['auctioned']);
+
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'View auction: auctioned' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'auctioned' });
+    const auction = within(dialog).getByRole('region', { name: 'Auction' });
+    expect(within(auction).getByText('Bob')).toBeInTheDocument();
+    expect(within(auction).getByText('Not met yet')).toBeInTheDocument();
+    // Names writes no auction data: bids are placed in Q-Shop.
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    expect(
+      within(dialog).queryByRole('button', { name: /Buy for/ })
+    ).toBeNull();
+    await userEvent.click(
+      within(auction).getByRole('button', { name: 'Bid in Q-Shop' })
+    );
+    expect(qortalCalls).toEqual([
+      {
+        action: 'OPEN_NEW_TAB',
+        qortalLink: 'qortal://APP/Q-Shop/names/auctioned',
+      },
+    ]);
+  });
+
+  it("drop an auction once the name isn't its seller's", async () => {
+    mockFetchRoute('/names/auctioned', {
+      name: 'auctioned',
+      owner: 'QSomeoneE1sexxxxxxxxxxxxxxxxxxxxx',
+      isForSale: false,
+    });
+    renderMarket();
+    await waitFor(() =>
+      expect(fetchCallsFor('/names/auctioned')).toHaveLength(1)
+    );
+    expect(screen.queryByRole('article', { name: 'auctioned' })).toBeNull();
   });
 });

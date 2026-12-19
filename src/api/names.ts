@@ -270,8 +270,93 @@ export async function fetchPublished(
   );
 }
 
+/** A name as Core holds it now: its owner, and its price when for sale. */
+export interface NameState {
+  name: string;
+  owner: string;
+  forSale: boolean;
+  price: number | null;
+}
+
+/** The name as Core has it now; null when Core doesn't know it or can't say. */
+export async function fetchNameState(name: string): Promise<NameState | null> {
+  try {
+    const res = await fetch(`/names/${encodeURIComponent(name)}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<NameInfo> & {
+      salePrice?: unknown;
+      error?: unknown;
+    };
+    if (!data || data.error !== undefined || typeof data.owner !== 'string')
+      return null;
+    const price = Number(data.salePrice);
+    return {
+      name: typeof data.name === 'string' ? data.name : name,
+      owner: data.owner,
+      forSale: data.isForSale === true,
+      price: Number.isFinite(price) && price > 0 ? price : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** When each name was last listed, from the latest 100 SELL_NAME transactions. */
+export async function fetchListingTimes(): Promise<Map<string, number>> {
+  const res = await fetch(
+    '/transactions/search?txType=SELL_NAME&confirmationStatus=CONFIRMED&limit=100&reverse=true'
+  );
+  if (!res.ok) throw new Error(`transactions/search failed: ${res.status}`);
+  const rows: unknown = await res.json();
+  const times = new Map<string, number>();
+  if (!Array.isArray(rows)) return times;
+  for (const tx of rows) {
+    const name = (tx as { name?: unknown })?.name;
+    const at = Number((tx as { timestamp?: unknown })?.timestamp);
+    if (typeof name === 'string' && Number.isFinite(at) && !times.has(name))
+      times.set(name, at);
+  }
+  return times;
+}
+
+const primaryNames = new Map<string, Promise<string | null>>();
+/** Runs at most `max` tasks at once, the rest in turn. */
+function limiter(max: number) {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  return async function run<T>(task: () => Promise<T>): Promise<T> {
+    if (active >= max)
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    active++;
+    try {
+      return await task();
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  };
+}
+
+const primaryQueue = limiter(4);
+
+/** An address's primary name, read once a session; null when it has none. */
+export function primaryNameOf(address: string): Promise<string | null> {
+  let hit = primaryNames.get(address);
+  if (!hit) {
+    hit = primaryQueue(async () => {
+      const res = await fetch(`/names/primary/${encodeURIComponent(address)}`);
+      if (!res.ok) return null;
+      const data = (await res.json()) as { name?: unknown } | null;
+      return typeof data?.name === 'string' && data.name ? data.name : null;
+    }).catch(() => null);
+    primaryNames.set(address, hit);
+  }
+  return hit;
+}
+
 /** For tests: forget everything cached this session. */
 export function resetNamesApiCaches(): void {
+  primaryNames.clear();
   feeCache.clear();
   avatarCache.clear();
   avatarInflight.clear();

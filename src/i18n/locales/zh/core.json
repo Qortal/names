@@ -23,7 +23,8 @@
     "publish": "发布",
     "buy": "购买",
     "choose_image": "选择图片",
-    "retry": "重试"
+    "retry": "重试",
+    "confirm_buy": "以 {{price}} QORT 购买"
   },
   "new_name": {
     "choose_name": "选择一个名称",
@@ -46,10 +47,6 @@
     "rules_hint": "{{min}} 到 {{max}} 个字符。看起来相同的名称视为同一个名称。",
     "use_suggestion": "使用“{{suggestion}}”",
     "primary_for_sale": "你的主名称正在出售。取消出售后才能注册新名称。"
-  },
-  "tables": {
-    "name": "名称",
-    "actions": "操作"
   },
   "update_name": {
     "responses": {
@@ -111,12 +108,77 @@
     "preview": "预览效果"
   },
   "market": {
-    "sale_price": "售价",
     "responses": {
       "loading": "正在尝试购买名称...请稍候",
       "success": "名称购买成功",
       "error": "无法购买名称"
-    }
+    },
+    "count_one": "{{count}} 个待售名称",
+    "count_other": "{{count}} 个待售名称",
+    "showing": "显示 {{shown}} / {{total}}",
+    "sort_by": "排序方式",
+    "sort": {
+      "newest": "最新优先",
+      "price_low": "价格：从低到高",
+      "price_high": "价格：从高到低",
+      "name": "名称：A 到 Z",
+      "shortest": "最短优先"
+    },
+    "kind": {
+      "label": "显示",
+      "all": "全部",
+      "price": "立即购买",
+      "auction": "拍卖"
+    },
+    "empty": "目前没有名称在出售",
+    "empty_filter": "没有与“{{filter}}”匹配的在售名称",
+    "no_match": "此分组中没有在售名称",
+    "show_all": "显示全部",
+    "error": "无法加载在售名称",
+    "sell_a_name": "出售名称",
+    "sell_pick": "选择你要出售的名称。",
+    "no_names": "你的账户没有可出售的名称",
+    "by": "卖家：{{seller}}",
+    "auction": "拍卖",
+    "leading_bid": "当前最高出价",
+    "starting_bid": "起拍价",
+    "ends": "{{when}}结束",
+    "opens": "{{when}}开始",
+    "ended": "已结束",
+    "view_auction": "查看拍卖",
+    "manage": "管理",
+    "waiting": "等待下一个区块",
+    "comes_with": "包含的内容",
+    "comes_with_hint": "在 {{name}} 下发布的所有内容都会随名称一起转给买家。私密内容仍然只对原接收者加密可见。",
+    "checking": "正在确认是否仍在出售…",
+    "not_for_sale": "它已不再出售",
+    "changed_hands": "自列表加载以来，它已易主",
+    "buy_title": "立即购买",
+    "price": "价格",
+    "fee": "交易手续费",
+    "total": "合计",
+    "balance": "你的余额",
+    "insufficient": "QORT 不足，无法完成此次购买",
+    "buy_note": "Qortal 会请你确认付款。购买后无法撤销。",
+    "primary_for_sale": "你的主名称正在出售时，无法购买名称",
+    "buy_pending": "你的购买正在等待下一个区块",
+    "yours_for": "你正以 {{price}} QORT 出售它",
+    "also_for_sale": "它也在链上以 {{price}} QORT 出售：任何人都可以按此价格购买",
+    "bids": "出价次数",
+    "leader": "最高出价者",
+    "reserve": "保留价",
+    "reserve_met": "已达到",
+    "reserve_not_met": "尚未达到",
+    "extended": "因最后时刻出价而延长",
+    "row_ends": "结束时间",
+    "row_opens": "开始时间",
+    "row_ended": "结束于",
+    "won_by": "由 {{name}} 以 {{price}} QORT 赢得",
+    "no_winner_reserve": "拍卖结束时未达到保留价：无人中标",
+    "no_bids": "拍卖结束，无人出价",
+    "auction_note": "此拍卖在 Q-Shop 中进行：请在那里出价。Names 仅显示其当前状态。",
+    "bid_in_qshop": "在 Q-Shop 出价",
+    "open_in_qshop": "在 Q-Shop 中打开"
   },
   "pending": {
     "title": "待处理交易",

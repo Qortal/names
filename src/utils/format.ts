@@ -23,3 +23,38 @@ export function formatDate(timestamp: number | undefined): string {
     return '';
   }
 }
+
+export function formatDateTime(timestamp: number | undefined): string {
+  if (!timestamp) return '';
+  try {
+    return new Date(timestamp).toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * How far off a moment is, in the largest whole unit, in the app's language:
+ * "in 2 days", "in 3 hours", "in 45 minutes".
+ */
+export function formatTimeLeft(ms: number, language: string): string {
+  let rtf: Intl.RelativeTimeFormat;
+  try {
+    rtf = new Intl.RelativeTimeFormat(language, { numeric: 'always' });
+  } catch {
+    rtf = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
+  }
+  const left = Math.max(0, ms);
+  if (left >= 86_400_000)
+    return rtf.format(Math.floor(left / 86_400_000), 'day');
+  if (left >= 3_600_000)
+    return rtf.format(Math.floor(left / 3_600_000), 'hour');
+  if (left >= 60_000) return rtf.format(Math.floor(left / 60_000), 'minute');
+  return rtf.format(Math.floor(left / 1000), 'second');
+}

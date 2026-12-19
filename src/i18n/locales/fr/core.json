@@ -23,7 +23,8 @@
     "publish": "publier",
     "buy": "acheter",
     "choose_image": "choisir une image",
-    "retry": "réessayer"
+    "retry": "réessayer",
+    "confirm_buy": "acheter pour {{price}} QORT"
   },
   "new_name": {
     "choose_name": "choisissez un nom",
@@ -46,10 +47,6 @@
     "rules_hint": "de {{min}} à {{max}} caractères. Les noms qui se ressemblent comptent comme un même nom.",
     "use_suggestion": "utiliser « {{suggestion}} »",
     "primary_for_sale": "votre nom principal est en vente. Annulez la vente pour enregistrer un nouveau nom."
-  },
-  "tables": {
-    "name": "nom",
-    "actions": "actions"
   },
   "update_name": {
     "responses": {
@@ -111,12 +108,77 @@
     "preview": "aperçu"
   },
   "market": {
-    "sale_price": "prix de vente",
     "responses": {
       "loading": "tentative d'achat du nom... veuillez patienter",
       "success": "nom acheté avec succès",
       "error": "impossible d’acheter le nom"
-    }
+    },
+    "count_one": "{{count}} nom en vente",
+    "count_other": "{{count}} noms en vente",
+    "showing": "{{shown}} sur {{total}} affichés",
+    "sort_by": "trier par",
+    "sort": {
+      "newest": "plus récents d’abord",
+      "price_low": "prix : croissant",
+      "price_high": "prix : décroissant",
+      "name": "nom : A à Z",
+      "shortest": "plus courts d’abord"
+    },
+    "kind": {
+      "label": "afficher",
+      "all": "tous",
+      "price": "achat immédiat",
+      "auction": "enchères"
+    },
+    "empty": "aucun nom n’est en vente pour le moment",
+    "empty_filter": "aucun nom en vente ne correspond à « {{filter}} »",
+    "no_match": "aucun nom en vente dans ce groupe",
+    "show_all": "tout afficher",
+    "error": "impossible de charger les noms en vente",
+    "sell_a_name": "vendre un nom",
+    "sell_pick": "choisissez un de vos noms à vendre.",
+    "no_names": "votre compte n’a aucun nom à vendre",
+    "by": "par {{seller}}",
+    "auction": "enchère",
+    "leading_bid": "enchère en tête",
+    "starting_bid": "mise de départ",
+    "ends": "se termine {{when}}",
+    "opens": "commence {{when}}",
+    "ended": "terminée",
+    "view_auction": "voir l’enchère",
+    "manage": "gérer",
+    "waiting": "en attente du prochain bloc",
+    "comes_with": "ce qui vient avec",
+    "comes_with_hint": "tout ce qui est publié sous {{name}} revient à son acheteur. Les éléments privés restent chiffrés pour les personnes à qui ils ont été envoyés.",
+    "checking": "vérification qu’il est toujours en vente…",
+    "not_for_sale": "il n’est plus en vente",
+    "changed_hands": "il a changé de propriétaire depuis le chargement de la liste",
+    "buy_title": "l’acheter maintenant",
+    "price": "prix",
+    "fee": "frais de transaction",
+    "total": "total",
+    "balance": "votre solde",
+    "insufficient": "pas assez de QORT pour cet achat",
+    "buy_note": "Qortal vous demandera de confirmer le paiement. Un achat ne peut pas être annulé.",
+    "primary_for_sale": "vous ne pouvez pas acheter de nom tant que votre nom principal est en vente",
+    "buy_pending": "votre achat attend le prochain bloc",
+    "yours_for": "vous le vendez pour {{price}} QORT",
+    "also_for_sale": "il est aussi en vente sur la chaîne à {{price}} QORT : n’importe qui peut l’acheter à ce prix",
+    "bids": "enchères",
+    "leader": "meilleur enchérisseur",
+    "reserve": "prix de réserve",
+    "reserve_met": "atteint",
+    "reserve_not_met": "pas encore atteint",
+    "extended": "prolongée par une enchère tardive",
+    "row_ends": "se termine",
+    "row_opens": "commence",
+    "row_ended": "terminée",
+    "won_by": "remportée par {{name}} à {{price}} QORT",
+    "no_winner_reserve": "elle s’est terminée sous le prix de réserve : pas de gagnant",
+    "no_bids": "elle s’est terminée sans enchères",
+    "auction_note": "cette enchère se déroule dans Q-Shop : c’est là qu’on enchérit. Names montre seulement où elle en est.",
+    "bid_in_qshop": "enchérir dans Q-Shop",
+    "open_in_qshop": "ouvrir dans Q-Shop"
   },
   "pending": {
     "title": "transactions en attente",

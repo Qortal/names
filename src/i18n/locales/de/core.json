@@ -23,7 +23,8 @@
     "publish": "veröffentlichen",
     "buy": "kaufen",
     "choose_image": "Bild auswählen",
-    "retry": "erneut versuchen"
+    "retry": "erneut versuchen",
+    "confirm_buy": "für {{price}} QORT kaufen"
   },
   "new_name": {
     "choose_name": "wähle einen Namen",
@@ -46,10 +47,6 @@
     "rules_hint": "{{min}} bis {{max}} Zeichen. Namen, die gleich aussehen, gelten als derselbe Name.",
     "use_suggestion": "„{{suggestion}}“ verwenden",
     "primary_for_sale": "dein primärer Name steht zum Verkauf. Brich den Verkauf ab, um einen neuen Namen zu registrieren."
-  },
-  "tables": {
-    "name": "Name",
-    "actions": "Aktionen"
   },
   "update_name": {
     "responses": {
@@ -111,12 +108,77 @@
     "preview": "so wird er aussehen"
   },
   "market": {
-    "sale_price": "Verkaufspreis",
     "responses": {
       "loading": "versuche, Namen zu kaufen... bitte warten",
       "success": "Name erfolgreich gekauft",
       "error": "Name konnte nicht gekauft werden"
-    }
+    },
+    "count_one": "{{count}} Name zum Verkauf",
+    "count_other": "{{count}} Namen zum Verkauf",
+    "showing": "{{shown}} von {{total}} angezeigt",
+    "sort_by": "sortieren nach",
+    "sort": {
+      "newest": "neueste zuerst",
+      "price_low": "Preis: aufsteigend",
+      "price_high": "Preis: absteigend",
+      "name": "Name: A bis Z",
+      "shortest": "kürzeste zuerst"
+    },
+    "kind": {
+      "label": "anzeigen",
+      "all": "alle",
+      "price": "sofort kaufen",
+      "auction": "Auktionen"
+    },
+    "empty": "derzeit stehen keine Namen zum Verkauf",
+    "empty_filter": "keine Namen zum Verkauf passen zu „{{filter}}“",
+    "no_match": "keine Namen zum Verkauf in dieser Auswahl",
+    "show_all": "alle anzeigen",
+    "error": "die Namen zum Verkauf konnten nicht geladen werden",
+    "sell_a_name": "Namen verkaufen",
+    "sell_pick": "wähle einen deiner Namen zum Verkaufen.",
+    "no_names": "dein Konto hat keine Namen zum Verkaufen",
+    "by": "von {{seller}}",
+    "auction": "Auktion",
+    "leading_bid": "Höchstgebot",
+    "starting_bid": "Startgebot",
+    "ends": "endet {{when}}",
+    "opens": "beginnt {{when}}",
+    "ended": "beendet",
+    "view_auction": "Auktion ansehen",
+    "manage": "verwalten",
+    "waiting": "wartet auf den nächsten Block",
+    "comes_with": "was dazugehört",
+    "comes_with_hint": "alles, was unter {{name}} veröffentlicht wurde, geht mit an den Käufer. Private Inhalte bleiben für die Personen verschlüsselt, an die sie gesendet wurden.",
+    "checking": "es wird geprüft, ob er noch zum Verkauf steht…",
+    "not_for_sale": "er steht nicht mehr zum Verkauf",
+    "changed_hands": "der Name hat den Besitzer gewechselt, seit die Liste geladen wurde",
+    "buy_title": "jetzt kaufen",
+    "price": "Preis",
+    "fee": "Transaktionsgebühr",
+    "total": "gesamt",
+    "balance": "dein Guthaben",
+    "insufficient": "nicht genug QORT für diesen Kauf",
+    "buy_note": "Qortal bittet dich, die Zahlung zu bestätigen. Ein Kauf kann nicht rückgängig gemacht werden.",
+    "primary_for_sale": "du kannst keinen Namen kaufen, solange dein primärer Name zum Verkauf steht",
+    "buy_pending": "dein Kauf wartet auf den nächsten Block",
+    "yours_for": "du verkaufst ihn für {{price}} QORT",
+    "also_for_sale": "er steht auch on-chain für {{price}} QORT zum Verkauf: jeder kann ihn zu diesem Preis kaufen",
+    "bids": "Gebote",
+    "leader": "Höchstbietender",
+    "reserve": "Mindestpreis",
+    "reserve_met": "erreicht",
+    "reserve_not_met": "noch nicht erreicht",
+    "extended": "durch ein spätes Gebot verlängert",
+    "row_ends": "endet",
+    "row_opens": "beginnt",
+    "row_ended": "beendet",
+    "won_by": "gewonnen von {{name}} für {{price}} QORT",
+    "no_winner_reserve": "sie endete unter dem Mindestpreis: kein Gewinner",
+    "no_bids": "sie endete ohne Gebote",
+    "auction_note": "diese Auktion läuft in Q-Shop: dort werden Gebote abgegeben. Names zeigt nur ihren Stand.",
+    "bid_in_qshop": "in Q-Shop bieten",
+    "open_in_qshop": "in Q-Shop öffnen"
   },
   "pending": {
     "title": "ausstehende Transaktionen",

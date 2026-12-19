@@ -6,6 +6,3 @@ export enum Availability {
   NOT_AVAILABLE = 'not-available',
   ERROR = 'error',
 }
-
-export type SortDirection = 'asc' | 'desc';
-export type SortBy = 'name' | 'salePrice';
