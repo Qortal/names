@@ -31,7 +31,11 @@ const pendingContext = {
   setHasAvatar: () => {},
 };
 
-function renderOverview(primaryName = 'alice', pendingName = 'fay') {
+function renderOverview(
+  primaryName = 'alice',
+  pendingName = 'fay',
+  compact = false
+) {
   const store = createStore();
   store.set(primaryNameAtom, primaryName);
   store.set(
@@ -65,7 +69,7 @@ function renderOverview(primaryName = 'alice', pendingName = 'fay') {
     <Provider store={store}>
       <PendingTxsContext.Provider value={pendingContext}>
         <MemoryRouter>
-          <AccountOverview />
+          <AccountOverview compact={compact} />
         </MemoryRouter>
       </PendingTxsContext.Provider>
     </Provider>
@@ -260,6 +264,36 @@ describe('Account overview', () => {
       renderOverview('');
       expect(screen.queryByRole('button', { name: /avatar/ })).toBeNull();
     });
+  });
+
+  it('folds to one slim row that keeps the name and the balance', () => {
+    renderOverview('alice', 'fay', true);
+    const card = screen.getByRole('region', { name: 'Account overview' });
+    expect(card).toHaveAttribute('data-compact');
+    expect(within(card).getByText('alice')).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        (_, el) => el?.textContent === 'Balance: 100 QORT',
+        { selector: 'span' }
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByRole('link', { name: 'Settings' })
+    ).toBeInTheDocument();
+    // The title and the figures fold away, out of reach until it opens.
+    expect(
+      within(card).getByText('Account overview').closest('[inert]')
+    ).not.toBeNull();
+    expect(within(card).getByText('Names').closest('[inert]')).not.toBeNull();
+  });
+
+  it('keeps the title and the figures within reach while open', () => {
+    renderOverview('alice');
+    const card = screen.getByRole('region', { name: 'Account overview' });
+    expect(
+      within(card).getByText('Account overview').closest('[inert]')
+    ).toBeNull();
+    expect(within(card).getByText('Names').closest('[inert]')).toBeNull();
   });
 
   it('strikes a primary name that hides characters', () => {

@@ -16,6 +16,7 @@ import { PendingTxsList } from '../components/PendingTxsList';
 import { AccountOverview } from '../components/AccountOverview';
 import { GiftsCard } from '../components/gifts/GiftsCard';
 import { NamesToolbar } from '../components/names/NamesToolbar';
+import { useCompactOnScroll } from '../hooks/useCompactOnScroll';
 import { useGifts } from '../hooks/useGifts';
 import { useNameData } from '../hooks/useNameData';
 import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
@@ -47,6 +48,9 @@ export const MyNames = () => {
   const [value, setValue] = useState('');
   const [filterValue, setFilterValue] = useState('');
   const [sort, setSort] = useAtom(myNamesSortAtom);
+  // The account card folds to a slim bar while the names scroll, and the
+  // primary name's row into it.
+  const fold = useCompactOnScroll();
 
   useEffect(() => {
     const handler = setTimeout(() => setFilterValue(value), 300);
@@ -84,7 +88,7 @@ export const MyNames = () => {
         subtitle={subtitle && strikeNames(subtitle, [primaryName])}
       />
       <PageBody $maxWidth={880} sx={{ flex: 1, minHeight: 0 }}>
-        <AccountOverview />
+        <AccountOverview compact={fold.compact} />
         <PendingTxsList />
         <GiftsCard
           incoming={gifts.incoming}
@@ -109,9 +113,12 @@ export const MyNames = () => {
               onSort={setSort}
               tools={otherNames > 1}
               action={<RegisterName />}
+              onSearchFocus={fold.hold}
             />
           }
           sort={sort}
+          scrollerRef={fold.scrollerRef}
+          compact={fold.compact}
           giftOffers={giftOffers}
           onGiftSent={() => void gifts.reload()}
         />

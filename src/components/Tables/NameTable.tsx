@@ -67,6 +67,7 @@ import { scheduledPhase } from '../../utils/auctionRules';
 import { sortMyNames, type MyNamesSort } from '../../utils/myNamesSort';
 import { formatQort } from '../../utils/format';
 import { SaleDialog } from '../market/SaleDialog';
+import { Fold } from '../names/Fold';
 import {
   EmptyState,
   ErrorState,
@@ -109,6 +110,13 @@ interface NameTableProps {
   toolbar?: ReactNode;
   /** The order of the names under the primary one. */
   sort?: MyNamesSort;
+  /** Given the element that scrolls the names under the primary one. */
+  scrollerRef?: (node: HTMLElement | Window | null) => void;
+  /**
+   * The account card above is folded to its slim bar, which shows the
+   * primary name: its row folds away too, until the names are back at the top.
+   */
+  compact?: boolean;
   /** Names offered to someone (open or on sale for them), by who it's for. */
   giftOffers?: Record<string, string>;
   onGiftSent?: () => void;
@@ -125,6 +133,8 @@ export const NameTable = ({
   registerAction,
   toolbar,
   sort = 'oldest',
+  scrollerRef,
+  compact = false,
   giftOffers = {},
   onGiftSent,
 }: NameTableProps) => {
@@ -493,6 +503,7 @@ export const NameTable = ({
       list = (
         <Virtuoso
           data={others}
+          scrollerRef={scrollerRef}
           style={{ flex: 1 }}
           computeItemKey={(_index, row) => row.name}
           itemContent={(_index, row) => renderRow(row)}
@@ -511,7 +522,7 @@ export const NameTable = ({
     }
     body = (
       <>
-        {pinned ? renderRow(pinned) : null}
+        {pinned ? <Fold open={!compact}>{renderRow(pinned)}</Fold> : null}
         {toolbar}
         {list}
       </>

@@ -24,6 +24,8 @@ interface NamesToolbarProps {
   tools: boolean;
   /** The New name button. */
   action: ReactNode;
+  /** Told when the search gains or loses the focus. */
+  onSearchFocus?: (focused: boolean) => void;
 }
 
 /**
@@ -37,6 +39,7 @@ export function NamesToolbar({
   onSort,
   tools,
   action,
+  onSearchFocus,
 }: NamesToolbarProps) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
@@ -127,7 +130,11 @@ export function NamesToolbar({
         borderColor: 'divider',
       }}
     >
-      <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Box
+        sx={{ flex: 1, minWidth: 0 }}
+        onFocus={() => onSearchFocus?.(true)}
+        onBlur={() => onSearchFocus?.(false)}
+      >
         {tools ? (
           <PageSearch
             label={t('core:search.my_names', cap)}

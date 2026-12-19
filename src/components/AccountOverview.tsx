@@ -36,10 +36,12 @@ import {
   pendingTxsAtom,
   primaryNameAtom,
 } from '../state/global/names';
+import { FOLD_MS } from '../utils/fold';
 import { formatQort } from '../utils/format';
 import { copyText } from '../utils/openQortalLink';
 import { AddressQrDialog } from './names/AddressQrDialog';
 import { AvatarDialog } from './names/AvatarDialog';
+import { Fold } from './names/Fold';
 import { NameAvatar } from './names/NameAvatar';
 import { ScrambleText } from './names/ScrambleText';
 import { NameText } from './names/NameText';
@@ -81,13 +83,16 @@ const spin = keyframes`
   to { transform: rotate(1turn); }
 `;
 
-const Panel = styled('section')(({ theme }) => ({
+const Panel = styled('section', {
+  shouldForwardProp: (prop) => prop !== '$compact',
+})<{ $compact: boolean }>(({ theme, $compact }) => ({
   // The list below takes the remaining height; this card keeps its own.
   flexShrink: 0,
   position: 'relative',
   isolation: 'isolate',
   overflow: 'hidden',
-  padding: '22px 24px',
+  padding: $compact ? '6px 10px' : '22px 24px',
+  transition: `padding ${FOLD_MS}ms ease`,
   borderRadius: 14,
   backgroundColor: panelFill(theme),
   backgroundImage: isDark(theme)
@@ -118,7 +123,8 @@ const Panel = styled('section')(({ theme }) => ({
     )}, transparent)`,
     filter: 'blur(12px)',
   },
-  [theme.breakpoints.down('sm')]: { padding: 16 },
+  [theme.breakpoints.down('sm')]: { padding: $compact ? '5px 8px' : 16 },
+  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
 }));
 
 const Tilt = styled('div')(({ theme }) => ({
@@ -156,11 +162,14 @@ const Tilt = styled('div')(({ theme }) => ({
   },
 }));
 
-const Frame = styled('div')(({ theme }) => ({
+const Frame = styled('div', {
+  shouldForwardProp: (prop) => prop !== '$compact',
+})<{ $compact: boolean }>(({ theme, $compact }) => ({
   display: 'inline-flex',
   padding: 3,
-  borderRadius: 22,
-  [theme.breakpoints.down('sm')]: { borderRadius: 17 },
+  borderRadius: $compact ? 11 : 22,
+  transition: `border-radius ${FOLD_MS}ms ease`,
+  [theme.breakpoints.down('sm')]: { borderRadius: $compact ? 11 : 17 },
   background: isDark(theme)
     ? 'linear-gradient(180deg, rgba(255,255,255,0.062) 0%, rgba(255,255,255,0.02) 100%)'
     : 'linear-gradient(180deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.36) 100%)',
@@ -315,7 +324,13 @@ function CameraBadge() {
 }
 
 /** The avatar in a rounded frame that leans towards the pointer, glowing while hovered. */
-function AvatarFrame({ children }: { children: ReactNode }) {
+function AvatarFrame({
+  children,
+  compact,
+}: {
+  children: ReactNode;
+  compact: boolean;
+}) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const lean = (event: PointerEvent<HTMLDivElement>) => {
@@ -334,7 +349,9 @@ function AvatarFrame({ children }: { children: ReactNode }) {
   };
   return (
     <Tilt ref={ref} onPointerMove={lean} onPointerLeave={settle}>
-      <Frame className="frame">{children}</Frame>
+      <Frame className="frame" $compact={compact}>
+        {children}
+      </Frame>
     </Tilt>
   );
 }
@@ -345,7 +362,12 @@ function AvatarFrame({ children }: { children: ReactNode }) {
  * while hovered or focused (it copies the address), the address as a QR
  * code, a way to Settings, and what the account holds.
  */
-export function AccountOverview() {
+export function AccountOverview({
+  compact = false,
+}: {
+  /** Folded to one slim row (avatar, name, balance, Settings) while the list scrolls. */
+  compact?: boolean;
+}) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const { auth } = useGlobal();
@@ -363,8 +385,14 @@ export function AccountOverview() {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [showQr, setShowQr] = useState(false);
-  // Beside the name on a phone too, smaller, so the list keeps its room.
-  const avatarSize = usePhoneLayout() ? 60 : 88;
+  const phone = usePhoneLayout();
+  // Folded, as tall as the pill and Settings beside it (40 with its frame).
+  const avatarSize = compact ? 32 : phone ? 60 : 88;
+  const avatarRadius = compact ? '8px' : avatarSize > 60 ? '19px' : '14px';
+  const avatarMotion = {
+    transition: `width ${FOLD_MS}ms ease, height ${FOLD_MS}ms ease, border-radius ${FOLD_MS}ms ease`,
+    '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+  };
 
   const ownedForSale = useMemo(() => {
     const listed = new Set(forSale.map((item) => item.name));
@@ -379,6 +407,14 @@ export function AccountOverview() {
   if (!address) return null;
 
   const loaded = status === 'ready';
+  const compactBalance =
+    balance === null || balance === undefined
+      ? '…'
+      : phone
+        ? Number(balance).toLocaleString(undefined, {
+            maximumFractionDigits: 2,
+          })
+        : formatQort(balance);
   const more = (count: number) => t('core:overview.more', { count });
   // The address shows in place of the name while the pill is pointed at or focused.
   const revealed = Boolean(primaryName) && (hovered || focused);
@@ -400,16 +436,21 @@ export function AccountOverview() {
   };
 
   return (
-    <Panel aria-labelledby="overview-title">
+    <Panel
+      aria-labelledby="overview-title"
+      $compact={compact}
+      data-compact={compact ? '' : undefined}
+    >
       <Box
         sx={{
           display: 'grid',
           alignItems: 'center',
-          gap: { xs: 1.5, sm: '16px' },
-          gridTemplateColumns: {
-            xs: '68px minmax(0, 1fr)',
-            sm: '104px minmax(0, 1fr)',
-          },
+          gap: compact ? '10px' : { xs: '12px', sm: '16px' },
+          gridTemplateColumns: compact
+            ? '40px minmax(0, 1fr)'
+            : { xs: '68px minmax(0, 1fr)', sm: '104px minmax(0, 1fr)' },
+          transition: `grid-template-columns ${FOLD_MS}ms ease, gap ${FOLD_MS}ms ease`,
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         }}
       >
         <Box sx={{ justifySelf: 'center' }}>
@@ -423,32 +464,33 @@ export function AccountOverview() {
               disabled={!canChangeAvatar}
               onClick={changeAvatar}
               sx={(theme) => ({
-                borderRadius: '22px',
+                borderRadius: compact ? '11px' : '22px',
                 '&.Mui-focusVisible': {
                   outline: `2px solid ${theme.palette.primary.main}`,
                   outlineOffset: 3,
                 },
               })}
             >
-              <AvatarFrame>
+              <AvatarFrame compact={compact}>
                 <NameAvatar
                   name={primaryName}
                   size={avatarSize}
                   viewable={false}
-                  sx={{ borderRadius: avatarSize > 60 ? '19px' : '14px' }}
+                  sx={{ borderRadius: avatarRadius, ...avatarMotion }}
                 />
-                {canChangeAvatar ? <CameraBadge /> : null}
+                {canChangeAvatar && !compact ? <CameraBadge /> : null}
               </AvatarFrame>
             </ButtonBase>
           ) : (
-            <AvatarFrame>
+            <AvatarFrame compact={compact}>
               <Avatar
                 aria-hidden
                 variant="rounded"
                 sx={(theme) => ({
+                  ...avatarMotion,
                   width: avatarSize,
                   height: avatarSize,
-                  borderRadius: avatarSize > 60 ? '19px' : '14px',
+                  borderRadius: avatarRadius,
                   bgcolor: isDark(theme) ? '#636772' : '#E7DED0',
                   color: isDark(theme) ? '#1D2126' : 'text.secondary',
                 })}
@@ -463,32 +505,41 @@ export function AccountOverview() {
             display: 'flex',
             justifyContent: 'center',
             minWidth: 0,
-            pl: { sm: 1.5 },
+            pl: compact ? 0 : { sm: 1.5 },
+            transition: `padding ${FOLD_MS}ms ease`,
+            '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
           }}
         >
           <Box
             sx={{
               display: 'flex',
               flexDirection: 'column',
-              gap: 1,
+              rowGap: compact ? 0 : 1,
+              // Folded, the row runs the card's width, so the pill between
+              // the avatar and the balance has room for the name and for the
+              // whole address it turns into.
+              transition: `row-gap ${FOLD_MS}ms ease, max-width ${FOLD_MS}ms ease`,
+              '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
               width: '100%',
-              maxWidth: 478,
+              maxWidth: compact ? '100%' : 478,
               minWidth: 0,
             }}
           >
-            <Typography
-              id="overview-title"
-              component="h2"
-              sx={{
-                m: 0,
-                fontSize: '0.95rem',
-                fontWeight: 560,
-                letterSpacing: '-0.01em',
-                textAlign: { xs: 'left', sm: 'center' },
-              }}
-            >
-              {t('core:overview.title', cap)}
-            </Typography>
+            <Fold open={!compact}>
+              <Typography
+                id="overview-title"
+                component="h2"
+                sx={{
+                  m: 0,
+                  fontSize: '0.95rem',
+                  fontWeight: 560,
+                  letterSpacing: '-0.01em',
+                  textAlign: { xs: 'left', sm: 'center' },
+                }}
+              >
+                {t('core:overview.title', cap)}
+              </Typography>
+            </Fold>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Pill
                 onMouseEnter={() => setHovered(true)}
@@ -540,26 +591,67 @@ export function AccountOverview() {
                       : address}
                   </Box>
                 </ButtonBase>
-                <Tooltip title={t('core:overview.show_qr', cap)}>
-                  <ButtonBase
-                    aria-label={t('core:overview.show_qr', cap)}
-                    aria-haspopup="dialog"
-                    onClick={() => setShowQr(true)}
-                    sx={iconButtonSx}
-                  >
-                    <QrCode2RoundedIcon sx={{ fontSize: '1.05rem' }} />
-                  </ButtonBase>
-                </Tooltip>
-                <Tooltip title={t('core:settings.copy_address', cap)}>
-                  <ButtonBase
-                    aria-label={t('core:settings.copy_address', cap)}
-                    onClick={copy}
-                    sx={iconButtonSx}
-                  >
-                    <ContentCopyRoundedIcon sx={{ fontSize: '0.98rem' }} />
-                  </ButtonBase>
-                </Tooltip>
+                {/* On a slim phone card the pill itself still copies. */}
+                <Fold
+                  axis="x"
+                  open={!(compact && phone)}
+                  // Folded, it takes back the pill's gap before it too.
+                  // Never squeezed by the address shown in the pill, which would
+                  // move the buttons from under the pointer.
+                  sx={{ flexShrink: 0, ml: compact && phone ? '-2px' : 0 }}
+                >
+                  <Tooltip title={t('core:overview.show_qr', cap)}>
+                    <ButtonBase
+                      aria-label={t('core:overview.show_qr', cap)}
+                      aria-haspopup="dialog"
+                      onClick={() => setShowQr(true)}
+                      sx={iconButtonSx}
+                    >
+                      <QrCode2RoundedIcon sx={{ fontSize: '1.05rem' }} />
+                    </ButtonBase>
+                  </Tooltip>
+                  <Tooltip title={t('core:settings.copy_address', cap)}>
+                    <ButtonBase
+                      aria-label={t('core:settings.copy_address', cap)}
+                      onClick={copy}
+                      sx={iconButtonSx}
+                    >
+                      <ContentCopyRoundedIcon sx={{ fontSize: '0.98rem' }} />
+                    </ButtonBase>
+                  </Tooltip>
+                </Fold>
               </Pill>
+              <Fold
+                axis="x"
+                open={compact}
+                // Open only on the slim card; closed, it takes back its gap.
+                sx={{ flexShrink: 0, ml: compact ? 0 : -1 }}
+              >
+                {/* Only while folded, or the balance would be there twice. */}
+                {compact ? (
+                  <Typography
+                    component="span"
+                    sx={{
+                      px: 0.5,
+                      fontWeight: 700,
+                      fontSize: '0.9rem',
+                      fontVariantNumeric: 'tabular-nums',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Box component="span" sx={srOnly}>
+                      {`${t('core:overview.balance', cap)}: `}
+                    </Box>
+                    {compactBalance}{' '}
+                    <Box
+                      component="span"
+                      sx={{ fontSize: 11, fontWeight: 600 }}
+                    >
+                      QORT
+                    </Box>
+                  </Typography>
+                ) : null}
+              </Fold>
               <Tooltip title={t('core:header.settings', cap)}>
                 <ButtonBase
                   component={RouterLink}
@@ -593,59 +685,63 @@ export function AccountOverview() {
                 </ButtonBase>
               </Tooltip>
             </Box>
-            <Typography
-              color="text.secondary"
-              sx={{ ...smallCaps, textAlign: { xs: 'left', sm: 'center' } }}
-            >
-              {t('core:overview.name_and_address', cap)}
-            </Typography>
+            <Fold open={!compact}>
+              <Typography
+                color="text.secondary"
+                sx={{ ...smallCaps, textAlign: { xs: 'left', sm: 'center' } }}
+              >
+                {t('core:overview.name_and_address', cap)}
+              </Typography>
+            </Fold>
           </Box>
         </Box>
       </Box>
-      <Box
-        component="dl"
-        sx={{
-          m: 0,
-          mt: '18px',
-          display: 'grid',
-          gap: 1,
-          gridTemplateColumns: {
-            xs: 'repeat(3, minmax(0, 1fr))',
-            sm: 'minmax(0, 1.6fr) repeat(3, minmax(0, 1fr))',
-          },
-        }}
-      >
-        <Stat
-          wide
-          label={t('core:overview.balance', cap)}
-          value={
-            <>
-              {balance === null || balance === undefined
-                ? '…'
-                : formatQort(balance)}{' '}
-              <Box component="span" sx={{ fontSize: 13, fontWeight: 600 }}>
-                QORT
-              </Box>
-            </>
-          }
-        />
-        <Stat
-          label={t('core:overview.names', cap)}
-          value={loaded ? names.length : '…'}
-        />
-        <Stat
-          label={t('core:names.for_sale', cap)}
-          value={loaded ? ownedForSale.length : '…'}
-          names={nameList(ownedForSale, more)}
-          listed={ownedForSale}
-        />
-        <Stat
-          label={t('core:names.pending', cap)}
-          value={pending.length}
-          names={nameList(pendingNames, more)}
-          listed={pendingNames}
-        />
-      </Box>
+      <Fold open={!compact}>
+        <Box
+          component="dl"
+          sx={{
+            m: 0,
+            mt: '18px',
+            display: 'grid',
+            gap: 1,
+            gridTemplateColumns: {
+              xs: 'repeat(3, minmax(0, 1fr))',
+              sm: 'minmax(0, 1.6fr) repeat(3, minmax(0, 1fr))',
+            },
+          }}
+        >
+          <Stat
+            wide
+            label={t('core:overview.balance', cap)}
+            value={
+              <>
+                {balance === null || balance === undefined
+                  ? '…'
+                  : formatQort(balance)}{' '}
+                <Box component="span" sx={{ fontSize: 13, fontWeight: 600 }}>
+                  QORT
+                </Box>
+              </>
+            }
+          />
+          <Stat
+            label={t('core:overview.names', cap)}
+            value={loaded ? names.length : '…'}
+          />
+          <Stat
+            label={t('core:names.for_sale', cap)}
+            value={loaded ? ownedForSale.length : '…'}
+            names={nameList(ownedForSale, more)}
+            listed={ownedForSale}
+          />
+          <Stat
+            label={t('core:names.pending', cap)}
+            value={pending.length}
+            names={nameList(pendingNames, more)}
+            listed={pendingNames}
+          />
+        </Box>
+      </Fold>
       {avatarModal.isShow ? (
         <AvatarDialog modalFunctionsAvatar={avatarModal} />
       ) : null}

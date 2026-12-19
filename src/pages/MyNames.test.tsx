@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import type { ReactNode } from 'react';
@@ -43,11 +49,13 @@ vi.mock('react-virtuoso', () => ({
   Virtuoso: <T,>({
     data,
     itemContent,
+    scrollerRef,
   }: {
     data: T[];
     itemContent: (index: number, item: T) => ReactNode;
+    scrollerRef?: (node: HTMLElement | null) => void;
   }) => (
-    <div data-testid="rows">
+    <div data-testid="rows" ref={scrollerRef}>
       {data.map((item, i) => (
         <div key={i}>{itemContent(i, item)}</div>
       ))}
@@ -194,6 +202,33 @@ describe('My names', () => {
     await waitFor(() =>
       expect(rowNames()).toEqual(['charlie', 'Bravo', 'alpha'])
     );
+  });
+
+  it('folds the account card while the names are scrolled down', () => {
+    renderPage(
+      Array.from({ length: 30 }, (_, i) => `name${i}`),
+      { primary: 'name0' }
+    );
+    const card = screen.getByRole('region', { name: 'Account overview' });
+    const rows = screen.getByTestId('rows');
+    let top = 0;
+    Object.defineProperty(rows, 'clientHeight', { value: 400 });
+    Object.defineProperty(rows, 'scrollHeight', { value: 29 * 64 });
+    Object.defineProperty(rows, 'scrollTop', { get: () => top });
+    const scrollTo = (value: number) => {
+      top = value;
+      fireEvent.scroll(rows);
+    };
+    // The primary name's row folds into the slim bar with it.
+    const primaryRow = () => screen.getByText('Primary').closest('[inert]');
+    expect(card).not.toHaveAttribute('data-compact');
+    expect(primaryRow()).toBeNull();
+    scrollTo(200);
+    expect(card).toHaveAttribute('data-compact');
+    expect(primaryRow()).not.toBeNull();
+    scrollTo(0);
+    expect(card).not.toHaveAttribute('data-compact');
+    expect(primaryRow()).toBeNull();
   });
 
   it('keeps only New name while there is nothing to search or sort', () => {
