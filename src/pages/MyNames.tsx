@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { TextField } from '@mui/material';
 import { useAtomValue } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +11,7 @@ import { NameTable } from '../components/Tables/NameTable';
 import RegisterName from '../components/RegisterName';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PageBody } from '../components/layout/PageBody';
+import { PageSearch } from '../components/layout/PageSearch';
 import { PendingTxsList } from '../components/PendingTxsList';
 import { AccountOverview } from '../components/AccountOverview';
 import { GiftsCard } from '../components/gifts/GiftsCard';
@@ -19,9 +19,6 @@ import { useGifts } from '../hooks/useGifts';
 import { useNameData } from '../hooks/useNameData';
 import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
 import { shortAddress } from '../utils/format';
-
-// A filter only helps once the list is longer than a screen's worth of rows.
-const FILTER_MIN_NAMES = 6;
 
 export const MyNames = () => {
   const { t } = useTranslation(['core']);
@@ -53,8 +50,7 @@ export const MyNames = () => {
     return () => clearTimeout(handler);
   }, [value]);
 
-  const showFilter = names.length >= FILTER_MIN_NAMES;
-  const activeFilter = showFilter ? filterValue : '';
+  const activeFilter = filterValue;
 
   const filteredNames = useMemo(() => {
     const lowerFilter = activeFilter.trim().toLowerCase();
@@ -83,28 +79,16 @@ export const MyNames = () => {
         title={t('core:header.my_names', cap)}
         subtitle={subtitle}
         actions={<RegisterName />}
-      >
-        {showFilter ? (
-          <TextField
-            placeholder={t('core:inputs.filter_names', cap)}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            size="small"
-            type="search"
-            slotProps={{
-              htmlInput: { 'aria-label': t('core:inputs.filter_names', cap) },
-            }}
-            // On a phone the filter takes its own row under the title.
-            sx={{
-              ml: 'auto',
-              minWidth: 0,
-              order: { xs: 3, sm: 0 },
-              flexBasis: { xs: '100%', sm: 'auto' },
-              maxWidth: { xs: 'none', sm: 260 },
-            }}
-          />
-        ) : null}
-      </PageHeader>
+        search={
+          signedIn ? (
+            <PageSearch
+              label={t('core:search.my_names', cap)}
+              value={value}
+              onChange={setValue}
+            />
+          ) : undefined
+        }
+      />
       <PageBody $maxWidth={880} sx={{ flex: 1, minHeight: 0 }}>
         <AccountOverview />
         <PendingTxsList />

@@ -1,10 +1,4 @@
-import {
-  Box,
-  ButtonBase,
-  Chip,
-  CircularProgress,
-  TextField,
-} from '@mui/material';
+import { Box, ButtonBase, Chip, CircularProgress } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import { useGlobal } from 'qapp-core';
@@ -14,6 +8,7 @@ import { Virtuoso } from 'react-virtuoso';
 import type { NameInfo } from '../api/names';
 import { PageBody } from '../components/layout/PageBody';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageSearch } from '../components/layout/PageSearch';
 import {
   EmptyState,
   ErrorState,
@@ -161,29 +156,14 @@ export const FindName = () => {
       <PageHeader
         title={t('core:header.find', cap)}
         subtitle={t('core:find.subtitle', cap)}
-      >
-        <TextField
-          placeholder={t('core:find.search', cap)}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          size="small"
-          type="search"
-          autoComplete="off"
-          slotProps={{
-            htmlInput: {
-              'aria-label': t('core:find.search', cap),
-              spellCheck: false,
-            },
-          }}
-          sx={{
-            ml: 'auto',
-            minWidth: 0,
-            order: { xs: 3, sm: 0 },
-            flexBasis: { xs: '100%', sm: 280 },
-            maxWidth: { xs: 'none', sm: 320 },
-          }}
-        />
-      </PageHeader>
+        search={
+          <PageSearch
+            label={t('core:search.all', cap)}
+            value={value}
+            onChange={setValue}
+          />
+        }
+      />
       <PageBody $maxWidth={880} sx={{ flex: 1, minHeight: 0 }}>
         <ListCard aria-busy={list.status === 'loading'}>{body}</ListCard>
       </PageBody>

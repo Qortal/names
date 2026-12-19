@@ -110,10 +110,9 @@ describe('Find a name', () => {
   it('searches Core when a query is typed', async () => {
     renderPage();
     await screen.findByRole('button', { name: 'alice' });
-    await userEvent.type(
-      screen.getByRole('searchbox', { name: 'Search names' }),
-      'bo'
-    );
+    const search = screen.getByRole('searchbox', { name: 'Search all names' });
+    expect(search.closest('[data-page-search]')).not.toBeNull();
+    await userEvent.type(search, 'bo');
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'alice' })).toBeNull()
     );

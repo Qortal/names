@@ -139,14 +139,18 @@ const cardNames = () =>
 describe('Names for sale', () => {
   it('opens filtered to the name a link points at', () => {
     renderMarket({ url: '/market?name=bob%20smith' });
-    expect(screen.getByPlaceholderText('Filter names')).toHaveValue(
+    expect(screen.getByPlaceholderText('Search names for sale')).toHaveValue(
       'bob smith'
     );
   });
 
-  it('opens unfiltered otherwise', () => {
+  it('opens unfiltered otherwise, its search where every page has one', () => {
     renderMarket();
-    expect(screen.getByPlaceholderText('Filter names')).toHaveValue('');
+    const search = screen.getByRole('searchbox', {
+      name: 'Search names for sale',
+    });
+    expect(search).toHaveValue('');
+    expect(search.closest('[data-page-search]')).not.toBeNull();
   });
 
   it('shows each name as a card with its seller and price, newest listing first', async () => {

@@ -112,15 +112,19 @@ describe('My names', () => {
     expect(rowNames()).toEqual(['alice', 'bob', 'carol']);
   });
 
-  it('has no filter for a short list', () => {
-    renderPage(['a1', 'a2', 'a3', 'a4', 'a5']);
-    expect(screen.queryByRole('searchbox')).toBeNull();
+  it('has a search over the names, however few', async () => {
+    renderPage(['amber', 'bob', 'ember']);
+    const search = screen.getByRole('searchbox', { name: 'Search your names' });
+    // In the header's search slot, where every page has its search.
+    expect(search.closest('[data-page-search]')).not.toBeNull();
+    await userEvent.type(search, 'er');
+    await waitFor(() => expect(rowNames()).toEqual(['amber', 'ember']));
   });
 
   it('filters a longer list', async () => {
     renderPage(['amber', 'bob', 'cedar', 'dune', 'ember', 'fern']);
     await userEvent.type(
-      screen.getByRole('searchbox', { name: 'Filter names' }),
+      screen.getByRole('searchbox', { name: 'Search your names' }),
       'er'
     );
     await waitFor(() => expect(rowNames()).toEqual(['amber', 'ember', 'fern']));
