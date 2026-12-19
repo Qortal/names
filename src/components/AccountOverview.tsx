@@ -622,7 +622,9 @@ export function AccountOverview({
                   $axis="x"
                   $open={!(compact && phone)}
                   // Folded, it takes back the pill's gap before it too.
-                  sx={{ ml: compact && phone ? '-2px' : 0 }}
+                  // Never squeezed by the address shown in the pill, which would
+                  // move the buttons from under the pointer.
+                  sx={{ flexShrink: 0, ml: compact && phone ? '-2px' : 0 }}
                 >
                   <div>
                     <Tooltip title={t('core:overview.show_qr', cap)}>
