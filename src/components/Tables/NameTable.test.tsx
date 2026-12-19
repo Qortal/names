@@ -380,6 +380,21 @@ describe('NameTable on a phone', () => {
       within(menu).getByRole('menuitem', { name: 'Give' })
     ).toHaveAttribute('aria-disabled', 'true');
   });
+
+  it('keeps the row lit while its menu is open', async () => {
+    setPhone(true);
+    renderTable({ names: owned('carol', 'dave') });
+    // Found before the menu opens and hides the page from queries.
+    const carol = row('carol');
+    const dave = row('dave');
+    await userEvent.click(
+      within(carol).getByRole('button', { name: 'More actions' })
+    );
+    expect(carol).toHaveAttribute('data-active');
+    expect(dave).not.toHaveAttribute('data-active');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(carol).not.toHaveAttribute('data-active'));
+  });
 });
 
 describe('Giving a name', () => {
