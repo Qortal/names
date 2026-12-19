@@ -6,8 +6,10 @@
     "settings": "设置",
     "find": "查找名称"
   },
-  "inputs": {
-    "filter_names": "筛选名称"
+  "search": {
+    "my_names": "搜索你的名称",
+    "market": "搜索出售中的名称",
+    "all": "搜索所有名称"
   },
   "actions": {
     "new_name": "新名称",
@@ -237,7 +239,6 @@
   },
   "find": {
     "subtitle": "搜索并浏览所有已注册的名称",
-    "search": "搜索名称",
     "empty": "没有包含“{{query}}”的名称",
     "error": "无法加载名称",
     "loading_more": "正在加载更多名称",

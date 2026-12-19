@@ -2,7 +2,6 @@ import {
   Box,
   Button,
   Chip,
-  InputAdornment,
   MenuItem,
   Skeleton,
   TextField,
@@ -28,6 +27,7 @@ import { useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
 import { PageBody } from '../components/layout/PageBody';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageSearch } from '../components/layout/PageSearch';
 import { SaleCard } from '../components/market/SaleCard';
 import { SaleDialog } from '../components/market/SaleDialog';
 import { SellPicker } from '../components/market/SellPicker';
@@ -250,36 +250,14 @@ export const Market = () => {
             </Button>
           ) : undefined
         }
-      >
-        <TextField
-          placeholder={t('core:inputs.filter_names', cap)}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          size="small"
-          type="search"
-          autoComplete="off"
-          slotProps={{
-            htmlInput: {
-              'aria-label': t('core:inputs.filter_names', cap),
-              spellCheck: false,
-            },
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            },
-          }}
-          sx={{
-            ml: { sm: 'auto' },
-            minWidth: 0,
-            order: { xs: 3, sm: 0 },
-            flexBasis: { xs: '100%', sm: 260 },
-            maxWidth: { xs: 'none', sm: 300 },
-          }}
-        />
-      </PageHeader>
+        search={
+          <PageSearch
+            label={t('core:search.market', cap)}
+            value={text}
+            onChange={setText}
+          />
+        }
+      />
       <PageBody $maxWidth={1200} sx={{ flex: 1, minHeight: 0, gap: 2 }}>
         <Box
           sx={{

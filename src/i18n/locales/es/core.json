@@ -6,8 +6,10 @@
     "settings": "ajustes",
     "find": "buscar un nombre"
   },
-  "inputs": {
-    "filter_names": "filtrar nombres"
+  "search": {
+    "my_names": "buscar en tus nombres",
+    "market": "buscar nombres en venta",
+    "all": "buscar en todos los nombres"
   },
   "actions": {
     "new_name": "nuevo nombre",
@@ -237,7 +239,6 @@
   },
   "find": {
     "subtitle": "busca y explora todos los nombres registrados",
-    "search": "buscar nombres",
     "empty": "ningún nombre contiene «{{query}}»",
     "error": "no se pudieron cargar los nombres",
     "loading_more": "cargando más nombres",

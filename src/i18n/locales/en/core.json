@@ -6,8 +6,10 @@
     "settings": "settings",
     "find": "find a name"
   },
-  "inputs": {
-    "filter_names": "filter names"
+  "search": {
+    "my_names": "search your names",
+    "market": "search names for sale",
+    "all": "search all names"
   },
   "actions": {
     "new_name": "new name",
@@ -237,7 +239,6 @@
   },
   "find": {
     "subtitle": "search and browse every registered name",
-    "search": "search names",
     "empty": "no names contain “{{query}}”",
     "error": "could not load the names",
     "loading_more": "loading more names",
