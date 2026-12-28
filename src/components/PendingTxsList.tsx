@@ -2,12 +2,9 @@ import { CircularProgress, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { NameAvatar } from './names/NameAvatar';
-import {
-  allSortedPendingTxsAtom,
-  NameTransactions,
-} from '../state/global/names';
+import { allSortedPendingTxsAtom } from '../state/global/names';
+import { describeTx } from '../utils/describeTx';
 import { strikeNames } from '../utils/strikeNames';
 
 const Card = styled('section')(({ theme }) => ({
@@ -29,36 +26,23 @@ const Line = styled('div')(({ theme }) => ({
   minHeight: 28,
 }));
 
-function describePendingTx(tx: NameTransactions, t: TFunction): string {
-  const options = { postProcess: 'capitalizeFirstChar' };
-  switch (tx.type) {
-    case 'UPDATE_NAME':
-      return t('core:pending.UPDATE_NAME', {
-        name: tx.name,
-        newName: tx.newName,
-        ...options,
-      });
-    default:
-      return t(`core:pending.${tx.type}`, { name: tx.name, ...options });
-  }
-}
-
-/** The transactions this session sent that are not in a block yet. */
+/** The account's transactions on names that are not in a block yet. */
 export const PendingTxsList = () => {
   const { t } = useTranslation(['core']);
+  const cap = { postProcess: 'capitalizeFirstChar' };
   const allTxs = useAtomValue(allSortedPendingTxsAtom);
   if (allTxs.length === 0) return null;
   return (
     <Card aria-live="polite">
       <Typography component="h2" sx={{ fontWeight: 700, fontSize: 14 }}>
-        {t('core:pending.title', { postProcess: 'capitalizeFirstChar' })}
+        {t('core:pending.title', cap)}
       </Typography>
       {allTxs.map((tx) => (
         <Line key={tx.signature}>
           <CircularProgress size={16} aria-hidden />
           <NameAvatar name={tx.name} size={24} />
           <Typography variant="body2">
-            {strikeNames(describePendingTx(tx, t), [
+            {strikeNames(describeTx(tx, t, cap), [
               tx.name,
               tx.type === 'UPDATE_NAME' ? tx.newName : undefined,
             ])}
@@ -69,7 +53,7 @@ export const PendingTxsList = () => {
         </Line>
       ))}
       <Typography variant="body2" color="text.secondary">
-        {t('core:pending.hint', { postProcess: 'capitalizeFirstChar' })}
+        {t('core:pending.hint', cap)}
       </Typography>
     </Card>
   );

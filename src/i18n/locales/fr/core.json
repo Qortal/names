@@ -46,6 +46,7 @@
     "name_is_address": "un nom ne peut pas être une adresse Qortal",
     "name_looks_like": "{{name}} ressemble trop à {{taken}}, qui est déjà enregistré",
     "name_unchanged": "c'est déjà l'écriture actuelle du nom",
+    "name_waiting": "{{name}} est déjà en route : il attend le prochain bloc",
     "check_failed": "impossible de vérifier ce nom",
     "rules_hint": "de {{min}} à {{max}} caractères. Les noms qui se ressemblent comptent comme un même nom.",
     "use_suggestion": "utiliser « {{suggestion}} »",
@@ -329,6 +330,8 @@
     "BUY_NAME": "achat de {{name}}",
     "unanswered": "pas encore de réponse, recherche en cours",
     "no_answer": "Qortal n'a pas répondu à temps, mais l'opération est peut-être passée quand même. Names continue de la chercher : attendez le résultat avant de réessayer",
+    "dropped": "cela n'a pas abouti et n'a rien coûté : {{what}}. Vous pouvez réessayer",
+    "lost": "cela n'a pas abouti et n'a rien coûté : {{what}}. {{name}} appartient maintenant à quelqu'un d'autre",
     "hint": "confirmé au prochain bloc, généralement en une à deux minutes"
   },
   "settings": {

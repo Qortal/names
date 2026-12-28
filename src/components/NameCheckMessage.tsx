@@ -114,7 +114,11 @@ export const NameCheckMessage = ({
             })
           : check.problem === 'address'
             ? t('core:new_name.name_is_address', opts)
-            : t('core:new_name.name_unchanged', opts);
+            : check.problem === 'waiting'
+              ? strikeNames(t('core:new_name.name_waiting', { name: typed }), [
+                  typed,
+                ])
+              : t('core:new_name.name_unchanged', opts);
       return line(<ErrorIcon sx={iconSx} />, text);
     }
     case Availability.ERROR:

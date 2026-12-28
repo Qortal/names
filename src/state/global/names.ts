@@ -150,14 +150,23 @@ export const forSaleStatusAtom = atom<ListStatus>('idle');
 export const namesStatusAtom = atom<ListStatus>('idle');
 export const pendingTxsAtom = atom<PendingTxsState>({});
 
-/** Keeps a transaction in the waiting list until a block has it. */
+/** Stands in for the signature of a transaction nobody said was sent. */
+export const unansweredSignature = (type: NameTx['type'], name: string) =>
+  `unanswered:${type}:${name}`;
+
+/**
+ * Keeps a transaction in the waiting list until a block has it, in place of
+ * the same one still unanswered.
+ */
 export const trackTxAtom = atom(
   null,
   (_get, set, tx: NameTx, status: AdditionalFields['status'] = 'PENDING') => {
-    set(pendingTxsAtom, (prev) => ({
-      ...prev,
-      [tx.type]: { ...prev[tx.type], [tx.signature]: { ...tx, status } },
-    }));
+    set(pendingTxsAtom, (prev) => {
+      const category = { ...prev[tx.type] };
+      delete category[unansweredSignature(tx.type, tx.name)];
+      category[tx.signature] = { ...tx, status };
+      return { ...prev, [tx.type]: category };
+    });
   }
 );
 
@@ -241,6 +250,16 @@ export const allSortedPendingTxsAtom = atom((get) => {
     .filter((tx) => typeof tx.timestamp === 'number');
 
   return allTxs.sort((a, b) => b.timestamp - a.timestamp);
+});
+
+/** Names the account registers or renames to, in lower case. */
+export const namesOnTheirWayAtom = atom((get) => {
+  const { REGISTER_NAME = {}, UPDATE_NAME = {} } = get(pendingTxsAtom);
+  return new Set(
+    [...Object.values(REGISTER_NAME), ...Object.values(UPDATE_NAME)].map((tx) =>
+      (tx.type === 'UPDATE_NAME' ? tx.newName : tx.name).toLowerCase()
+    )
+  );
 });
 
 export const refreshAtom = atom(0);
