@@ -6,7 +6,12 @@ import '../../i18n/i18n';
 import { resetGiftCaches } from '../../api/gifts';
 import { resetNamesApiCaches } from '../../api/names';
 import type { ModalFunctionsSellName } from '../../hooks/useModal';
-import { GIVER, giftPackage, toBase64 } from '../../test/giftFixtures';
+import {
+  GIVER,
+  giftPackage,
+  mockSales,
+  toBase64,
+} from '../../test/giftFixtures';
 import { makeGlobalMock } from '../../test/qappCoreMock';
 import { mockFetchRoute, mockQortalRequest } from '../../test/setup';
 import { SellNameModal } from './SellDialogs';
@@ -50,6 +55,7 @@ describe('an auction of a name offered as a gift', () => {
     mockFetchRoute('/names/', { name: 'Giver', owner: GIVER });
     mockQortalRequest('FETCH_QDN_RESOURCE', 'ZW5jcnlwdGVk');
     mockQortalRequest('DECRYPT_DATA', toBase64(pkg));
+    mockSales(false);
     return [
       {
         name: 'Giver',

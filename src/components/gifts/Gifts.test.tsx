@@ -23,6 +23,7 @@ import {
   GIVER,
   GIVER_KEY,
   makeGift,
+  mockSales,
   OTHER,
   REFERENCE,
   sign,
@@ -93,6 +94,7 @@ function mockNode(spare: () => object = () => notForSale) {
   );
   mockFetchRoute('/transactions/unitfee', '1000000');
   mockFetchRoute('/transactions/unconfirmed', []);
+  mockSales(false);
   mockFetchRoute('/arbitrary/resources/search', []);
   mockFetchRoute('/arbitrary/resources/searchsimple', []);
 }
@@ -823,7 +825,7 @@ describe('Accepting a gift', () => {
     mockNode();
     const gift = makeGift('spare', 2.5);
     const statuses: Array<[GiftStatus, RegExp]> = [
-      ['expired', /^The offer ran out on .+: Giver has to make it again$/],
+      ['expired', /^The offer ran out: Giver has to make it again$/],
       ['taken', /^Someone else holds spare now$/],
       ['elsewhere', /^The owner has spare on sale at another price/],
       ['given', /^The name is yours now$/],

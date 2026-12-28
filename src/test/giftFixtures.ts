@@ -4,7 +4,7 @@
  */
 import { giftFromPackage, type Gift, type GiftPackage } from '../api/gifts';
 import { base58Decode, base58Encode } from '../utils/base58';
-import { encodeSellName, toAtomic } from '../utils/sellNameTx';
+import { decodeSellName, encodeSellName, toAtomic } from '../utils/sellNameTx';
 import { mockFetchRoute } from './setup';
 
 export const GIVER = 'QGiverAddressxxxxxxxxxxxxxxxxxxxxx';
@@ -27,10 +27,26 @@ export const fromBase64 = (data: string) =>
     )
   );
 
-/** Hub's SIGN_TRANSACTION: the bytes, with a signature after them. */
-export const sign = (unsigned: string) =>
-  base58Encode(
-    new Uint8Array([...base58Decode(unsigned)!, ...new Uint8Array(64).fill(7)])
+/** Hub's SIGN_TRANSACTION: the bytes, with a signature of their own after them. */
+export const sign = (unsigned: string) => {
+  const bytes = base58Decode(unsigned)!;
+  const signature = new Uint8Array(64).fill(7);
+  bytes.forEach((byte, i) => {
+    signature[i % 64] = signature[i % 64] * 31 + byte;
+  });
+  return base58Encode(new Uint8Array([...bytes, ...signature]));
+};
+
+/** The signature of a signed sale, as Core names it by. */
+export const signatureOf = (signed: string) =>
+  base58Encode(decodeSellName(base58Decode(signed)!)!.signature!);
+
+/** The node's answer for signed sales: a block has them all, or it knows none. */
+export const mockSales = (used: boolean) =>
+  mockFetchRoute('/transactions/signature/', () =>
+    used
+      ? { creatorAddress: GIVER, blockHeight: 100 }
+      : new Response('{"error":311}', { status: 404 })
   );
 
 export function signedSale(name: string, amount: number, timestamp = NOW) {

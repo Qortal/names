@@ -8,7 +8,7 @@
  * buy it first, paying the seller the same.
  *
  * Core takes a signed transaction into a block within 24 hours of its time
- * or never.
+ * or never, and only once.
  */
 import { base58Decode, base58Encode } from '../utils/base58';
 import { hubKeepsPrice } from '../utils/hubPrice';
@@ -22,6 +22,7 @@ import {
   type SellNameTx,
 } from '../utils/sellNameTx';
 import { fetchNameState, fetchPrimaryName, type NameState } from './names';
+import { findTx } from './publishes';
 
 /** How often the buyer's app looks whether the sale is in a block yet, and for how long. */
 export const LISTING_POLL_MS = 4_000;
@@ -117,6 +118,13 @@ export function messageOf(error: unknown): string {
   if (typeof record?.message === 'string') return record.message;
   if (typeof record?.error === 'string') return record.error;
   return '';
+}
+
+/** Whether a block has the signed sale: it can't be sent again. Throws when the node can't say. */
+export async function isSaleUsed(tx: SellNameTx): Promise<boolean> {
+  if (!tx.signature) return false;
+  const sent = await findTx(base58Encode(tx.signature));
+  return sent?.blockHeight !== undefined;
 }
 
 // ------------------------------------------------------------ the seller
@@ -253,8 +261,9 @@ const sleepFor = (ms: number) =>
 /**
  * The buyer's side up to the purchase: check that Hub can buy at the price
  * (utils/hubPrice), that the name is still the seller's and not on sale at
- * another price, that the signed sale is the owner's and in time, that the
- * buyer's primary name isn't for sale (Core refuses their purchase then),
+ * another price, that the signed sale is the owner's, in time and wasn't used
+ * before, that the buyer's primary name isn't for sale (Core refuses their
+ * purchase then),
  * and that both can pay (the buyer the price and the purchase's fee, beside
  * what they sent before; the seller the sale's fee), so it isn't put on sale
  * with nobody able to buy it; send the signed sale; wait for it to be in a
@@ -295,13 +304,16 @@ export async function listSignedSale(args: {
   if (!hubKeepsPrice(fromAtomic(tx.amount))) return fail('hub_cuts');
   let listed: boolean;
   try {
+    // Asked for first: once it was in a block, the name is on sale by it, or
+    // was taken off since.
+    const used = await isSaleUsed(tx);
     const state = await fetchNameState(name);
     if (!state) return fail('node');
     if (state.owner !== seller) return fail('changed_hands');
     listed = state.forSale;
     if (listed && !atPrice(state)) return fail('other_price');
     if (!listed) {
-      if (args.until <= now()) return fail('expired');
+      if (used || args.until <= now()) return fail('expired');
       const [account, buyFee, mine, theirs, waiting, primary] =
         await Promise.all([
           accountOf(seller),

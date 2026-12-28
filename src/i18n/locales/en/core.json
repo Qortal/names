@@ -528,7 +528,7 @@
       },
       "status": {
         "given": "the name is yours now",
-        "expired": "the offer ran out on {{until}}: {{giver}} has to make it again",
+        "expired": "the offer ran out: {{giver}} has to make it again",
         "taken": "someone else holds {{name}} now",
         "gone": "{{name}} was renamed, so this offer can't go through",
         "elsewhere": "the owner has {{name}} on sale at another price, so this offer can't go through",

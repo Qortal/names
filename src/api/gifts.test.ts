@@ -9,6 +9,8 @@ import { base58Decode, base58Encode } from '../utils/base58';
 import { decodeSellName, TX_EXPIRY_MS } from '../utils/sellNameTx';
 import {
   abbreviateAddress,
+  fetchGiftStatus,
+  fetchOpenOffer,
   GIFT_MARGIN_MS,
   giftFromPackage,
   giftIdentifier,
@@ -36,6 +38,7 @@ import {
   publishedBy,
   REFERENCE,
   sign,
+  signatureOf,
   signedSale,
   TAKER,
   TAKER_KEY,
@@ -47,6 +50,18 @@ function gift(name = 'spare', amount = 2.5): Gift {
 }
 
 const ROW = GIFT_ROW;
+
+/** The node's answer for a gift's own sale: the block that has it, null: it doesn't know it. */
+const mockSale = (block: number | null | (() => Response), of = gift()) =>
+  mockFetchRoute(
+    `/transactions/signature/${signatureOf(of.pkg.sellerSignedTransaction)}`,
+    () =>
+      typeof block === 'function'
+        ? block()
+        : block === null
+          ? new Response('{"error":311}', { status: 404 })
+          : { creatorAddress: GIVER, blockHeight: block }
+  );
 
 const state = (
   owner: string,
@@ -109,6 +124,32 @@ describe("a gift package, in Q-Assets' format", () => {
     expect(giftStatus(g, state(OTHER), NOW)).toBe('taken');
     expect(giftStatus(g, state(''), NOW)).toBe('gone');
     expect(giftStatus(g, null, NOW)).toBe('unknown');
+  });
+
+  it('is over once its sale was in a block and the name is off sale again', async () => {
+    const node = { name: 'spare', owner: GIVER, isForSale: false };
+    mockFetchRoute('/names/spare', node);
+    const status = () => fetchGiftStatus(gift(), NOW);
+    mockSale(null);
+    expect(await status()).toBe('open');
+    mockSale(() => new Response('busy', { status: 503 }));
+    expect(await status()).toBe('open');
+    // Core takes a sale once, so they can't put it on sale again.
+    mockSale(200);
+    expect(await status()).toBe('expired');
+    // A block may have it only since the name was read: then it is on sale.
+    resetGiftCaches();
+    mockSale(() => {
+      mockFetchRoute('/names/spare', {
+        ...node,
+        isForSale: true,
+        salePrice: '2.5',
+      });
+      return new Response(
+        JSON.stringify({ creatorAddress: GIVER, blockHeight: 200 })
+      );
+    });
+    expect(await status()).toBe('listed');
   });
 });
 
@@ -367,6 +408,31 @@ describe("reading an account's gifts", () => {
 
   const namesOf = async () =>
     (await loadGifts(TAKER)).incoming.map((g) => g.pkg.transferName);
+
+  it('says which offer of a name can still be taken', async () => {
+    vi.useFakeTimers({ now: NOW + 1_000 });
+    try {
+      const { outgoing } = await loadGifts(TAKER);
+      const offered = async () =>
+        (await fetchOpenOffer('extra', TAKER))?.pkg.transferName ?? null;
+      mockSale(null, outgoing[0]);
+      expect(await offered()).toBe('extra');
+      expect(await fetchOpenOffer('spare', TAKER)).toBeNull();
+      // Core still takes its sale in the last minutes of its day.
+      vi.setSystemTime(NOW + TX_EXPIRY_MS - 1);
+      expect(await offered()).toBe('extra');
+      vi.setSystemTime(NOW + TX_EXPIRY_MS);
+      expect(await offered()).toBeNull();
+      // Not once a block had it.
+      vi.setSystemTime(NOW + 1_000);
+      mockSale(() => new Response('busy', { status: 503 }), outgoing[0]);
+      await expect(offered()).rejects.toThrow();
+      mockSale(200, outgoing[0]);
+      expect(await offered()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("opens one later that couldn't be opened, without holding up the others", async () => {
     const fetch = vi.fn();
@@ -653,6 +719,7 @@ describe("the recipient's side", () => {
       listedAt = 2.5;
       return { type: 'SELL_NAME' };
     });
+    mockSale(null);
   });
 
   async function run(
@@ -679,8 +746,18 @@ describe("the recipient's side", () => {
   });
 
   it('goes straight to buying when it is already on sale at the price', async () => {
+    mockSale(200);
     listedAt = 2.5;
     expect((await run()).result).toEqual({ kind: 'listed' });
+    expect(processed).toEqual([]);
+  });
+
+  it("doesn't wait for a sale that a block had before", async () => {
+    mockSale(200);
+    expect((await run()).result).toEqual({ kind: 'failed', reason: 'expired' });
+    resetGiftCaches();
+    mockSale(() => new Response('busy', { status: 503 }));
+    expect((await run()).result).toEqual({ kind: 'failed', reason: 'node' });
     expect(processed).toEqual([]);
   });
 
