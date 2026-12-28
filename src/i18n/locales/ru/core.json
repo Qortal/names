@@ -28,6 +28,7 @@
     "choose_image": "выбрать изображение",
     "retry": "повторить",
     "check_again": "проверить снова",
+    "sign_in": "войти",
     "confirm_buy": "купить за {{price}} QORT"
   },
   "new_name": {

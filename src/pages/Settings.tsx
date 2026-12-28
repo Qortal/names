@@ -9,6 +9,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { PageBody } from '../components/layout/PageBody';
 import { CopyAddressButton } from '../components/names/CopyAddressButton';
 import { NameAvatar } from '../components/names/NameAvatar';
+import { SignInButton } from '../components/SignInButton';
 import { nameInitial } from '../utils/avatar';
 import { shortAddress } from '../utils/format';
 import { NameText } from '../components/names/NameText';
@@ -101,6 +102,7 @@ export const Settings = () => {
                     : t('core:settings.not_signed_in', cap)}
                 </Typography>
               </Copy>
+              {address ? null : <SignInButton />}
             </Row>
             {address ? (
               <Row>
