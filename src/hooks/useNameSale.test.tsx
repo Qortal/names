@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { showError } from 'qapp-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
 import {
@@ -204,5 +204,45 @@ describe('buying a name', () => {
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
     expect(showError).toHaveBeenCalledWith('User declined request');
     expect(store.get(pendingTxsAtom)).toEqual({});
+  });
+});
+
+describe('an approval after 40 seconds', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['CANCEL_SELL_NAME', 'take alice off sale', 'alice'],
+    ['BUY_NAME', 'buy bob', 'bob'],
+  ] as const)('%s: it was sent', async (action, button, name) => {
+    mockQortalRequest(
+      action,
+      () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                type: action,
+                signature: 'slow',
+                name,
+                creatorAddress: 'QTestAddress',
+                timestamp: Date.now(),
+              }),
+            40_000
+          )
+        )
+    );
+    const onResult = vi.fn();
+    const store = setup({ onResult });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole('button', { name: button }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45_000);
+    });
+    expect(showError).not.toHaveBeenCalled();
+    expect(onResult).toHaveBeenCalledWith(true);
+    expect(Object.keys(store.get(pendingTxsAtom)[action] ?? {})).toEqual([
+      'slow',
+    ]);
   });
 });

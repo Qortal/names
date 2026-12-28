@@ -1,16 +1,15 @@
 import { useSetAtom } from 'jotai';
-import { dismissToast, showError, showLoading, showSuccess } from 'qapp-core';
+import {
+  dismissToast,
+  showError,
+  showLoading,
+  showSuccess,
+  useGlobal,
+} from 'qapp-core';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sendNameAction, type NameAction } from '../api/nameActions';
 import { trackTxAtom } from '../state/global/names';
-
-/** The five actions on a name, as Hub takes them. */
-export type NameAction =
-  | { action: 'REGISTER_NAME'; name: string }
-  | { action: 'UPDATE_NAME'; oldName: string; newName: string }
-  | { action: 'SELL_NAME'; nameForSale: string; salePrice: number }
-  | { action: 'CANCEL_SELL_NAME'; nameForSale: string }
-  | { action: 'BUY_NAME'; nameForSale: string };
 
 /** What each says while it is sent, once it was, and when it wasn't. */
 const TEXTS = {
@@ -41,14 +40,19 @@ const TEXTS = {
   },
 } as const;
 
+/** Long enough to read what to do when no answer came. */
+const NO_ANSWER_TOAST_MS = 15_000;
+
 /**
  * Sends one of the actions on a name: Hub asks the person, signs it and sends
  * it. It says how that went, and keeps the transaction in the waiting list
- * until a block has it (state/contexts/PendingTxsProvider). Resolves to
- * whether it was sent.
+ * until a block has it (state/contexts/PendingTxsProvider). Resolves to false
+ * only when it wasn't sent: without an answer it may have been, so it waits
+ * in the list too, where the node is asked for it.
  */
 export function useNameAction() {
   const { t } = useTranslation(['core']);
+  const address = useGlobal().auth?.address ?? '';
   const track = useSetAtom(trackTxAtom);
 
   return useCallback(
@@ -57,17 +61,28 @@ export function useNameAction() {
       const texts = TEXTS[action.action];
       const loadId = showLoading(t(texts.loading, cap));
       try {
-        const res = await qortalRequest(action);
-        track({ ...res, type: action.action });
-        showSuccess(t(texts.success, cap));
-        return true;
-      } catch (error) {
-        showError(error instanceof Error ? error.message : t(texts.error, cap));
-        return false;
+        const outcome = await sendNameAction(action, address);
+        switch (outcome.kind) {
+          case 'sent':
+            track(outcome.tx);
+            showSuccess(t(texts.success, cap));
+            return true;
+          case 'unknown':
+            track(outcome.tx, 'UNANSWERED');
+            showError(t('core:pending.no_answer', cap), NO_ANSWER_TOAST_MS);
+            return true;
+          case 'failed':
+            showError(
+              outcome.error instanceof Error
+                ? outcome.error.message
+                : t(texts.error, cap)
+            );
+            return false;
+        }
       } finally {
         dismissToast(loadId);
       }
     },
-    [t, track]
+    [t, address, track]
   );
 }

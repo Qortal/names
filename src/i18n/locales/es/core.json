@@ -327,6 +327,8 @@
     "SELL_NAME": "poniendo {{name}} en venta",
     "CANCEL_SELL_NAME": "retirando {{name}} de la venta",
     "BUY_NAME": "comprando {{name}}",
+    "unanswered": "aún sin respuesta, buscándola",
+    "no_answer": "Qortal no respondió a tiempo, pero puede que se haya enviado igualmente. Names sigue buscándola: espera el resultado antes de intentarlo de nuevo",
     "hint": "se confirma con el siguiente bloque, normalmente en uno o dos minutos"
   },
   "settings": {

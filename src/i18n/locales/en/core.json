@@ -327,6 +327,8 @@
     "SELL_NAME": "listing {{name}} for sale",
     "CANCEL_SELL_NAME": "removing {{name}} from sale",
     "BUY_NAME": "buying {{name}}",
+    "unanswered": "no answer yet, looking for it",
+    "no_answer": "Qortal didn't answer in time, but it may still have gone through. Names keeps looking for it: wait for that before you try again",
     "hint": "confirmed with the next block, usually within a minute or two"
   },
   "settings": {

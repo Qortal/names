@@ -21,7 +21,11 @@ export const isNamePendingTx = (
 };
 
 interface AdditionalFields {
-  status: 'PENDING';
+  /**
+   * PENDING: sent, and waiting for its block. UNANSWERED: nobody said whether
+   * it was sent, so the node is asked for it, and its signature is made up.
+   */
+  status: 'PENDING' | 'UNANSWERED';
 }
 interface RegisterNameTransaction {
   type: 'REGISTER_NAME';
@@ -146,15 +150,15 @@ export const namesStatusAtom = atom<ListStatus>('idle');
 export const pendingTxsAtom = atom<PendingTxsState>({});
 
 /** Keeps a transaction in the waiting list until a block has it. */
-export const trackTxAtom = atom(null, (_get, set, tx: NameTx) => {
-  set(pendingTxsAtom, (prev) => ({
-    ...prev,
-    [tx.type]: {
-      ...prev[tx.type],
-      [tx.signature]: { ...tx, status: 'PENDING' },
-    },
-  }));
-});
+export const trackTxAtom = atom(
+  null,
+  (_get, set, tx: NameTx, status: AdditionalFields['status'] = 'PENDING') => {
+    set(pendingTxsAtom, (prev) => ({
+      ...prev,
+      [tx.type]: { ...prev[tx.type], [tx.signature]: { ...tx, status } },
+    }));
+  }
+);
 
 /** Takes a transaction out of the waiting list. */
 export const untrackTxAtom = atom(

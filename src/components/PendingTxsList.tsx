@@ -62,6 +62,9 @@ export const PendingTxsList = () => {
               tx.name,
               tx.type === 'UPDATE_NAME' ? tx.newName : undefined,
             ])}
+            {tx.status === 'UNANSWERED'
+              ? ` · ${t('core:pending.unanswered')}`
+              : null}
           </Typography>
         </Line>
       ))}
