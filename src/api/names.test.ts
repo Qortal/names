@@ -10,6 +10,7 @@ import {
   ACCOUNT_NAMES_PAGE,
   fetchAccountNames,
   fetchNamesForSale,
+  fetchPrimaryName,
   FOR_SALE_MAX_PAGES,
   FOR_SALE_PAGE,
   AVATAR_BATCH,
@@ -134,6 +135,15 @@ describe('account names', () => {
   it('throws rather than report no names when the answer is not a list', async () => {
     mockQortalRequest('GET_ACCOUNT_NAMES', { error: 'node offline' });
     await expect(fetchAccountNames('Q1')).rejects.toThrow(/unexpected/);
+  });
+});
+
+describe('the primary name', () => {
+  it("is '' only when the node says that there is none", async () => {
+    mockFetchRoute('/names/primary/', { owner: 'Q1' });
+    expect(await fetchPrimaryName('Q1')).toBe('');
+    mockFetchRoute('/names/primary/', { error: 1, message: 'try later' });
+    await expect(fetchPrimaryName('Q1')).rejects.toThrow(/names\/primary/);
   });
 });
 

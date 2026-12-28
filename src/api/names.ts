@@ -376,8 +376,9 @@ export async function fetchListingTimes(): Promise<Map<string, number>> {
  */
 export async function fetchPrimaryName(address: string): Promise<string> {
   const res = await fetch(`/names/primary/${encodeURIComponent(address)}`);
-  if (!res.ok) throw new Error(`names/primary failed: ${res.status}`);
-  const data = (await res.json()) as { name?: unknown } | null;
+  const data = (await res.json()) as { name?: unknown; error?: unknown } | null;
+  if (!res.ok || data?.error !== undefined)
+    throw new Error(`names/primary failed: ${res.status}`);
   return typeof data?.name === 'string' ? data.name : '';
 }
 
