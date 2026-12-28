@@ -591,6 +591,22 @@ describe('Accepting a gift', () => {
     ).toBeDisabled();
   });
 
+  it('takes exactly the price and the fee as enough', async () => {
+    mockNode();
+    // In floating point, 0.28 + 0.01 is a little more than 0.29.
+    setBalance(0.29);
+    renderCard(makeGift('spare', 0.28, { createdAt: Date.now() }), 'open');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Accept: spare' })
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Accept for 0.28 QORT' })
+      ).toBeEnabled()
+    );
+    expect(screen.queryByText('Not enough QORT for this purchase')).toBeNull();
+  });
+
   it('says why an offer can no longer be taken', async () => {
     mockNode();
     const gift = makeGift('spare', 2.5);

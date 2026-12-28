@@ -18,6 +18,7 @@ import { fetchNameState, type NameState } from '../../api/names';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { auctionsVersionAtom } from '../../state/global/names';
+import { roundQort } from '../../utils/auctionRules';
 import { formatDate, formatQort } from '../../utils/format';
 import type { MarketItem } from '../../utils/market';
 import { NameAvatar } from '../names/NameAvatar';
@@ -252,7 +253,7 @@ function BuyBox({
   const cap = { postProcess: 'capitalizeFirstChar' };
   const fee = useUnitFee('BUY_NAME');
   const { value: balance } = useQortBalance();
-  const total = fee === null ? null : price + fee;
+  const total = fee === null ? null : roundQort(price + fee);
   const short =
     typeof balance === 'number' && total !== null && balance < total;
   const qort = (value: number | null | undefined) =>

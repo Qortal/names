@@ -19,6 +19,7 @@ import { useNameSale } from '../../hooks/useNameSale';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { useSellerName } from '../../hooks/useSellerName';
+import { roundQort } from '../../utils/auctionRules';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { fromAtomic } from '../../utils/sellNameTx';
 import { DialogSection, Facts } from '../names/DialogParts';
@@ -81,7 +82,7 @@ export function AcceptGiftDialog({
   if (!view || !gift) return null;
   const name = gift.pkg.transferName;
   const price = fromAtomic(gift.tx.amount);
-  const total = fee === null ? null : price + fee;
+  const total = fee === null ? null : roundQort(price + fee);
   const short =
     typeof balance === 'number' && total !== null && balance < total;
   const giver = giverName ?? shortAddress(gift.pkg.transferor.address);

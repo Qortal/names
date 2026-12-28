@@ -297,6 +297,24 @@ describe('Buying', () => {
     ).toBeInTheDocument();
   });
 
+  it('takes exactly the price and the fee as enough', async () => {
+    // In floating point, 0.28 + 0.01 is a little more than 0.29.
+    vi.mocked(useQortBalance).mockReturnValue({
+      value: 0.29,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useQortBalance>);
+    mockFetchRoute('/names/cheap', {
+      ...nameState('cheap'),
+      salePrice: '0.28',
+    });
+    renderMarket({ url: '/market?name=cheap' });
+    const buy = await screen.findByRole('button', {
+      name: 'Buy for 0.28 QORT',
+    });
+    await waitFor(() => expect(buy).toBeEnabled());
+    expect(screen.queryByText('Not enough QORT for this purchase')).toBeNull();
+  });
+
   it("won't buy while the primary name is for sale", async () => {
     renderMarket({
       listings: [...LISTINGS, { name: 'alice', owner: ME, salePrice: 1 }],

@@ -24,6 +24,7 @@ import {
 import { useAmountProblem } from '../../hooks/useAmountProblem';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
+import { roundQort } from '../../utils/auctionRules';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { readTypedPrice } from '../../utils/hubPrice';
 import { SendsLine } from '../names/DialogParts';
@@ -128,7 +129,9 @@ export function GiveNameDialog({
     })
   );
   const fees =
-    sellFee !== null && publishFee !== null ? sellFee + publishFee : null;
+    sellFee !== null && publishFee !== null
+      ? roundQort(sellFee + publishFee)
+      : null;
   const short = typeof balance === 'number' && fees !== null && balance < fees;
   const ready =
     lookup.kind === 'found' &&
