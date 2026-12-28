@@ -255,6 +255,32 @@ describe('NameTable guards', () => {
     }
   });
 
+  it('holds nothing back for a transaction that got stuck', () => {
+    renderTable({
+      names: owned('alice', 'dave'),
+      primaryName: 'alice',
+      pending: {
+        SELL_NAME: {
+          sig: {
+            type: 'SELL_NAME',
+            name: 'dave',
+            signature: 'sig',
+            timestamp: 1,
+            status: 'STUCK',
+          },
+        },
+      } as unknown as PendingTxsState,
+    });
+    expect(
+      screen.getByText(
+        'Listing dave for sale · held up: it may never go through, and then costs nothing'
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(row('dave')).getByRole('button', { name: 'Sell' })
+    ).toBeEnabled();
+  });
+
   it('labels the avatar button from one batched search', async () => {
     renderTable({ names: owned('alice', 'bob') });
     await waitFor(() =>

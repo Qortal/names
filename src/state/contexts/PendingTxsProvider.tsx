@@ -13,10 +13,16 @@ import {
   untrackTxAtom,
 } from '../global/names';
 import { PendingTxsContext } from '../../hooks/useHandlePendingTxs';
-import { fetchWaitingTxs, findSentTx, nameLostBy } from '../../api/nameActions';
+import {
+  fetchWaitingTxs,
+  findSentTx,
+  lastBlockTime,
+  obstacleTo,
+} from '../../api/nameActions';
 import { knownAvatar, rememberAvatar } from '../../api/names';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import { describeTx } from '../../utils/describeTx';
+import { formatQort } from '../../utils/format';
 import { TX_EXPIRY_MS } from '../../utils/sellNameTx';
 
 /** Core's error code for a signature it doesn't have. */
@@ -29,8 +35,8 @@ const WAITING_INTERVAL = 120_000;
  * approval closes after a minute, so by then it was sent or it wasn't.
  */
 const LOOK_FOR_MS = 15 * 60_000;
-/** Core takes a transaction into a block within a day of its time, or never. */
-const GIVE_UP_MS = TX_EXPIRY_MS + 10 * 60_000;
+/** Blocks come about every minute: one that waits longer may never get in. */
+const HOLD_MS = 60 * 60_000;
 /** Long enough to read what became of it. */
 const GONE_TOAST_MS = 15_000;
 
@@ -52,13 +58,15 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
   // of it is sent elsewhere, such as a gift's sale by its recipient.
   const readWaiting = useCallback(async () => {
     for (const tx of await fetchWaitingTxs(address)) {
-      if (gone.current.has(tx.signature)) continue;
+      const known = store.get(pendingTxsAtom)[tx.type]?.[tx.signature];
+      if (known || gone.current.has(tx.signature)) continue;
       // Old ones may have come to nothing before the app was opened.
-      if (Date.now() - tx.timestamp > LOOK_FOR_MS && (await nameLostBy(tx)))
-        gone.current.add(tx.signature);
-      else track(tx);
+      const age = Date.now() - tx.timestamp;
+      const obstacle = age > LOOK_FOR_MS ? await obstacleTo(tx) : null;
+      if (obstacle?.kind === 'lost') gone.current.add(tx.signature);
+      else track(tx, obstacle || age > HOLD_MS ? 'STUCK' : 'PENDING');
     }
-  }, [address, track]);
+  }, [address, store, track]);
   useVisiblePolling(readWaiting, WAITING_INTERVAL, Boolean(address));
 
   const checkPendingTxs = useCallback(async () => {
@@ -87,15 +95,33 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
         else if (age > LOOK_FOR_MS) giveUp(tx);
         return;
       }
+      // Core takes it into a block within a day of its time, or never. The
+      // node may be behind, and get that block while it is asked: so its
+      // last block first, then the transaction.
+      const expires = tx.timestamp + TX_EXPIRY_MS;
+      const expired = Date.now() > expires && (await lastBlockTime()) > expires;
       const response = await fetch(`/transactions/signature/${tx.signature}`);
       const data = await response.json();
       if (response.ok && data?.blockHeight) return confirm(tx, tx);
       // Another node may not have it yet: only its day running out is final.
       if (!response.ok && data?.error !== TRANSACTION_UNKNOWN)
         throw new Error(`Fetch failed for ${tx.signature}`);
-      if (age > GIVE_UP_MS) return giveUp(tx);
-      const lost = await nameLostBy(tx);
-      if (lost !== null) giveUp(tx, lost);
+      if (expired) return giveUp(tx);
+      const obstacle = await obstacleTo(tx);
+      if (obstacle?.kind === 'lost') return giveUp(tx, obstacle.name);
+      const status = obstacle || age > HOLD_MS ? 'STUCK' : 'PENDING';
+      const listed = store.get(pendingTxsAtom)[tx.type]?.[tx.signature];
+      if (!listed || listed.status === status) return;
+      track(tx, status);
+      if (obstacle && tx.type === 'BUY_NAME')
+        showError(
+          t('core:pending.off_sale', {
+            name: tx.name,
+            price: formatQort(tx.amount),
+            postProcess: 'capitalizeFirstChar',
+          }),
+          GONE_TOAST_MS
+        );
     };
     await Promise.all(
       Object.values(store.get(pendingTxsAtom))

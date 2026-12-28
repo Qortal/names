@@ -342,9 +342,11 @@
     "CANCEL_SELL_NAME": "retirando {{name}} de la venta",
     "BUY_NAME": "comprando {{name}}",
     "unanswered": "aún sin respuesta, buscándola",
+    "stuck": "atascado: puede que nunca se complete, y entonces no cuesta nada",
     "no_answer": "Qortal no respondió a tiempo, pero puede que se haya enviado igualmente. Names sigue buscándola: espera el resultado antes de intentarlo de nuevo",
     "dropped": "no se completó y no costó nada: {{what}}. Puedes intentarlo de nuevo",
     "lost": "no se completó y no costó nada: {{what}}. Ahora {{name}} es de otra persona",
+    "off_sale": "tu compra de {{name}} no puede completarse ahora: ya no está a la venta por {{price}} QORT. Si vuelve a estarlo en el plazo de un día, la compra aún se completará",
     "hint": "se confirma con el siguiente bloque, normalmente en uno o dos minutos"
   },
   "settings": {

@@ -4,6 +4,7 @@
  */
 import { unansweredSignature, type NameTx } from '../state/global/names';
 import { hubMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
+import { toAtomic } from '../utils/sellNameTx';
 import { fetchNameState } from './names';
 
 export type NameAction =
@@ -50,31 +51,42 @@ function expectedTx(action: NameAction, creatorAddress: string): NameTx {
   } as NameTx;
 }
 
+/** Twenty of a kind usually go back days. */
+const SEARCH_PAGE = 20;
+const SEARCH_MAX_PAGES = 50;
+
 /**
  * The transaction that was sent for `wanted`, or null when the node has none.
- * Its search by address leaves out what no block has yet, so this reads the
- * newest of the kind: 20 of them go back days. Throws when the node can't say.
+ * Its search by address leaves out what no block has yet, so this reads
+ * everybody's of the kind, newest first, back to when it was asked for.
+ * Throws when the node can't say.
  */
 export async function findSentTx(wanted: NameTx): Promise<NameTx | null> {
-  const res = await fetch(
-    `/transactions/search?txType=${wanted.type}&confirmationStatus=BOTH&limit=20&reverse=true`
-  );
-  if (!res.ok) throw new Error(`transactions/search failed: ${res.status}`);
-  const rows = (await res.json()) as NameTx[];
-  if (!Array.isArray(rows))
-    throw new Error('transactions/search: unexpected response');
+  const since = wanted.timestamp - CLOCK_MARGIN_MS;
   const newName = (tx: NameTx) =>
     tx.type === 'UPDATE_NAME' ? tx.newName : undefined;
-  return (
-    rows.find(
+  for (let page = 0; page < SEARCH_MAX_PAGES; page++) {
+    const offset = page ? `&offset=${page * SEARCH_PAGE}` : '';
+    const res = await fetch(
+      `/transactions/search?txType=${wanted.type}&confirmationStatus=BOTH&limit=${SEARCH_PAGE}&reverse=true${offset}`
+    );
+    if (!res.ok) throw new Error(`transactions/search failed: ${res.status}`);
+    const rows = (await res.json()) as NameTx[];
+    if (!Array.isArray(rows))
+      throw new Error('transactions/search: unexpected response');
+    const found = rows.find(
       (tx) =>
         tx.type === wanted.type &&
         tx.creatorAddress === wanted.creatorAddress &&
         tx.name === wanted.name &&
         newName(tx) === newName(wanted) &&
-        tx.timestamp >= wanted.timestamp - CLOCK_MARGIN_MS
-    ) ?? null
-  );
+        tx.timestamp >= since
+    );
+    if (found) return found;
+    if (rows.length < SEARCH_PAGE || rows[rows.length - 1].timestamp < since)
+      return null;
+  }
+  throw new Error('transactions/search: too many since then');
 }
 
 const TX_TYPES: NameTx['type'][] = [
@@ -98,19 +110,43 @@ export async function fetchWaitingTxs(address: string): Promise<NameTx[]> {
 }
 
 /**
- * The name somebody else has now that a waiting transaction needed: Core
- * takes it into no block any more. Null when there is none, or Core can't say.
+ * When the node's last block was made. One that is behind doesn't have the
+ * later ones yet. Throws when it can't say.
  */
-export async function nameLostBy(tx: NameTx): Promise<string | null> {
+export async function lastBlockTime(): Promise<number> {
+  const res = await fetch('/blocks/last');
+  const block = (await res.json()) as { timestamp?: unknown } | null;
+  if (!res.ok || typeof block?.timestamp !== 'number')
+    throw new Error(`blocks/last failed: ${res.status}`);
+  return block.timestamp;
+}
+
+/** Why Core takes a waiting transaction into no block, as things stand. */
+export type Obstacle =
+  /** Somebody else has this name, which it needed. */
+  | { kind: 'lost'; name: string }
+  /** The name it buys isn't on sale at its price; it could be again. */
+  | { kind: 'price' };
+
+/** What keeps a waiting transaction out; null for nothing, or if Core can't say. */
+export async function obstacleTo(tx: NameTx): Promise<Obstacle | null> {
   const holder = tx.type === 'BUY_NAME' ? tx.seller : tx.creatorAddress;
   if (!holder) return null;
   const state = await fetchNameState(tx.name);
   if (state?.owner && ![holder, tx.creatorAddress].includes(state.owner))
-    return tx.name;
+    return { kind: 'lost', name: tx.name };
+  if (tx.type === 'BUY_NAME') {
+    const paid = Number(tx.amount);
+    // Theirs already: a block took it a moment ago.
+    if (state?.owner !== tx.seller || !(paid > 0)) return null;
+    const onSale =
+      state.price !== null && toAtomic(state.price) === toAtomic(paid);
+    return state.forSale && onSale ? null : { kind: 'price' };
+  }
   if (tx.type !== 'UPDATE_NAME') return null;
   const wanted = await fetchNameState(tx.newName);
   return wanted?.owner && wanted.owner !== tx.creatorAddress
-    ? tx.newName
+    ? { kind: 'lost', name: tx.newName }
     : null;
 }
 

@@ -342,9 +342,11 @@
     "CANCEL_SELL_NAME": "retrait de {{name}} de la vente",
     "BUY_NAME": "achat de {{name}}",
     "unanswered": "pas encore de réponse, recherche en cours",
+    "stuck": "bloqué : cela n'aboutira peut-être jamais, et ne coûtera alors rien",
     "no_answer": "Qortal n'a pas répondu à temps, mais l'opération est peut-être passée quand même. Names continue de la chercher : attendez le résultat avant de réessayer",
     "dropped": "cela n'a pas abouti et n'a rien coûté : {{what}}. Vous pouvez réessayer",
     "lost": "cela n'a pas abouti et n'a rien coûté : {{what}}. {{name}} appartient maintenant à quelqu'un d'autre",
+    "off_sale": "votre achat de {{name}} ne peut pas aboutir pour l'instant : le nom n'est plus en vente à {{price}} QORT. S'il l'est à nouveau d'ici un jour, l'achat aboutira quand même",
     "hint": "confirmé au prochain bloc, généralement en une à deux minutes"
   },
   "settings": {

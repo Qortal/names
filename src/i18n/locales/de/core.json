@@ -342,9 +342,11 @@
     "CANCEL_SELL_NAME": "{{name}} wird vom Markt genommen",
     "BUY_NAME": "{{name}} wird gekauft",
     "unanswered": "noch keine Antwort, wird gesucht",
+    "stuck": "hängt fest: vielleicht geht es nie durch, dann kostet es nichts",
     "no_answer": "Qortal hat nicht rechtzeitig geantwortet, aber es kann trotzdem durchgegangen sein. Names sucht weiter danach: Warte das ab, bevor du es noch einmal versuchst",
     "dropped": "das ging nicht durch und hat nichts gekostet: {{what}}. Du kannst es noch einmal versuchen",
     "lost": "das ging nicht durch und hat nichts gekostet: {{what}}. {{name}} gehört jetzt jemand anderem",
+    "off_sale": "dein Kauf von {{name}} kann jetzt nicht durchgehen: Der Name wird nicht mehr für {{price}} QORT angeboten. Falls er es innerhalb eines Tages wieder wird, geht der Kauf doch noch durch",
     "hint": "bestätigt mit dem nächsten Block, meist innerhalb von ein bis zwei Minuten"
   },
   "settings": {
