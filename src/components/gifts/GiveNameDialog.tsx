@@ -25,7 +25,7 @@ import { useAmountProblem } from '../../hooks/useAmountProblem';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
-import { readTypedAmount } from '../../utils/typedAmount';
+import { readTypedPrice } from '../../utils/hubPrice';
 import { SendsLine } from '../names/DialogParts';
 import { NameAvatar } from '../names/NameAvatar';
 import { strikeNames } from '../../utils/strikeNames';
@@ -117,7 +117,7 @@ export function GiveNameDialog({
     };
   }, [to, auth?.address]);
 
-  const typed = readTypedAmount(price);
+  const typed = readTypedPrice(price);
   const tooHigh = typed.kind === 'amount' && typed.value > MAX_GIFT_PRICE;
   const amount = typed.kind === 'amount' && !tooHigh ? typed.value : null;
   const priceProblem = problemOf(

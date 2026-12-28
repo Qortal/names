@@ -56,6 +56,19 @@ describe('the price of a name', () => {
     expect(go()).toBeDisabled();
   });
 
+  it('takes no price that Hub would sell it at a bit below', async () => {
+    const { user } = openSell();
+    await user.type(priceField(), '8.2');
+    expect(
+      screen.getByText(
+        'In Hub today, nobody can buy a name at exactly 8.2 QORT. Take 8.21, for example'
+      )
+    ).toBeInTheDocument();
+    expect(go()).toBeDisabled();
+    await user.type(priceField(), '1');
+    expect(go()).toBeEnabled();
+  });
+
   it('says beside the button what it will be sold for', async () => {
     const { onOk, user } = openSell();
     await user.type(priceField(), '1000');
@@ -94,14 +107,31 @@ describe('the amounts of an auction', () => {
     await user.type(field(/Reserve/), '5,000');
     await user.click(start());
     expect(onOk).not.toHaveBeenCalled();
-    expect(
-      screen.getByText('Check the reserve: a price above 0')
-    ).toBeInTheDocument();
+    expect(screen.getByText('Check the reserve')).toBeInTheDocument();
 
     await user.clear(field(/Reserve/));
     await user.type(field(/Buy now/), '1.000,50');
     await user.click(start());
     expect(onOk).not.toHaveBeenCalled();
+  });
+
+  it('starts at no price that nobody could buy it at', async () => {
+    const { onOk, user } = await openAuction();
+    await user.type(field(/Starting bid/), '8.2');
+    await user.click(start());
+    expect(onOk).not.toHaveBeenCalled();
+    expect(screen.getByText('Check the starting bid')).toBeInTheDocument();
+    expect(screen.getByText(/exactly 8\.2 QORT/)).toBeInTheDocument();
+
+    await user.clear(field(/Starting bid/));
+    await user.type(field(/Starting bid/), '5');
+    await user.type(field(/Buy now/), '10.2');
+    // Nobody pays the reserve itself, only a bid that reaches it.
+    await user.type(field(/Reserve/), '8.2');
+    await user.click(start());
+    expect(onOk).not.toHaveBeenCalled();
+    expect(screen.getByText('Check the buy-now price')).toBeInTheDocument();
+    expect(screen.queryByText(/exactly 8\.2 QORT/)).toBeNull();
   });
 
   it('says beside the button what they are', async () => {

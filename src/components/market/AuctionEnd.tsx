@@ -23,6 +23,7 @@ import { useNow } from '../../hooks/useNow';
 import { auctionsVersionAtom } from '../../state/global/names';
 import type { Bid } from '../../utils/auctionRules';
 import { formatDateTime, formatQort } from '../../utils/format';
+import { isPriceAsHubLists } from '../../utils/hubPrice';
 import { toAtomic } from '../../utils/sellNameTx';
 import { strikeNames } from '../../utils/strikeNames';
 
@@ -119,7 +120,7 @@ export function AuctionEnd({
   const listed =
     !!nameState?.forSale &&
     nameState.price !== null &&
-    toAtomic(nameState.price) === toAtomic(winner.amount);
+    isPriceAsHubLists(nameState.price, winner.amount);
   const [running, setRunning] = useState<'sign' | 'list' | 'buy' | null>(null);
   const busy = running !== null;
   const [step, setStep] = useState<SaleStep | 'buying' | null>(null);

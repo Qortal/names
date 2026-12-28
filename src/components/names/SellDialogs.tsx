@@ -30,7 +30,8 @@ import {
 } from '../../utils/auctionForm';
 import { MAX_AUCTION_DAYS, MAX_BID } from '../../utils/auctionRules';
 import { formatQort } from '../../utils/format';
-import { amountOf, readTypedAmount } from '../../utils/typedAmount';
+import { priceOf, readTypedPrice } from '../../utils/hubPrice';
+import { amountOf } from '../../utils/typedAmount';
 import { AuctionFields } from './AuctionFields';
 import { SendsLine } from './DialogParts';
 import { strikeNames } from '../../utils/strikeNames';
@@ -125,7 +126,7 @@ export const SellNameModal = ({
     setAuction(defaultAuctionValues(Date.now()));
     setTried(false);
   }, [isOpen]);
-  const typed = readTypedAmount(price);
+  const typed = readTypedPrice(price);
   const priceProblem = problemOf(typed);
   const isValid = typed.kind === 'amount';
   const built = how === 'auction' ? auctionFromForm(auction, now) : null;
@@ -134,11 +135,11 @@ export const SellNameModal = ({
   // What the button sends, said beside it.
   const amounts: Array<[label: string, amount: number | null]> =
     how === 'price'
-      ? [['core:market.price', amountOf(price)]]
+      ? [['core:market.price', priceOf(price)]]
       : [
-          ['core:market.starting_bid', amountOf(auction.startingBid)],
+          ['core:market.starting_bid', priceOf(auction.startingBid)],
           ['core:market.reserve', amountOf(auction.reserve)],
-          ['core:auction.buy_now', amountOf(auction.buyNow)],
+          ['core:auction.buy_now', priceOf(auction.buyNow)],
         ];
   const sends = amounts
     .filter(([, amount]) => amount !== null)

@@ -215,6 +215,18 @@ describe('Giving a name', () => {
     expect(send()).toHaveAccessibleDescription('Price: 1.5 QORT');
   });
 
+  it('takes no price they could not buy it at', async () => {
+    renderGive();
+    const user = userEvent.setup({ delay: null });
+    await user.type(toField(), 'Taker');
+    await lookedUp(`Taker · QRecipi…xxxxxx`);
+    await user.type(priceField(), '8.2');
+    expect(
+      screen.getByText(/nobody can buy a name at exactly 8\.2 QORT/)
+    ).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+  });
+
   it('asks what "1,000" means instead of offering it for 1 QORT', async () => {
     renderGive();
     const user = userEvent.setup({ delay: null });

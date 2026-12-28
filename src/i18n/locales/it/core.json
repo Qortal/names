@@ -88,6 +88,7 @@
   "amount": {
     "two_ways": "può indicare due importi: scrivi {{whole}} oppure {{decimal}}",
     "unreadable": "scrivi solo cifre, con un punto o una virgola prima dei decimali",
+    "hub_cuts": "nell'Hub attuale nessuno può comprare un nome a esattamente {{price}} QORT. Prova per esempio con {{near}}",
     "named": "{{what}}: {{price}} QORT"
   },
   "tooltips": {
@@ -226,8 +227,9 @@
       "buy_now_low": "il prezzo di acquisto immediato deve superare l'offerta iniziale",
       "buy_now_reserve": "il prezzo di acquisto immediato non può essere inferiore a quello di riserva",
       "end_missing": "scegli quando termina l'asta",
-      "reserve_amount": "controlla il prezzo di riserva: un prezzo maggiore di 0",
-      "buy_now_amount": "controlla il prezzo di acquisto immediato: un prezzo maggiore di 0"
+      "starting_bid_amount": "controlla l'offerta iniziale",
+      "reserve_amount": "controlla il prezzo di riserva",
+      "buy_now_amount": "controlla il prezzo di acquisto immediato"
     },
     "responses": {
       "starting": "pubblicazione dell'asta…",

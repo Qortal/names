@@ -88,6 +88,7 @@
   "amount": {
     "two_ways": "cela peut vouloir dire deux montants : saisissez {{whole}} ou {{decimal}}",
     "unreadable": "saisissez seulement des chiffres, avec un point ou une virgule avant les décimales",
+    "hub_cuts": "dans le Hub actuel, personne ne peut acheter un nom à exactement {{price}} QORT. Prenez par exemple {{near}}",
     "named": "{{what}} : {{price}} QORT"
   },
   "tooltips": {
@@ -226,8 +227,9 @@
       "buy_now_low": "le prix d'achat immédiat doit être supérieur à la mise de départ",
       "buy_now_reserve": "le prix d'achat immédiat ne peut pas être inférieur au prix de réserve",
       "end_missing": "choisissez quand l'enchère se termine",
-      "reserve_amount": "vérifiez le prix de réserve : un prix supérieur à 0",
-      "buy_now_amount": "vérifiez le prix d'achat immédiat : un prix supérieur à 0"
+      "starting_bid_amount": "vérifiez la mise de départ",
+      "reserve_amount": "vérifiez le prix de réserve",
+      "buy_now_amount": "vérifiez le prix d'achat immédiat"
     },
     "responses": {
       "starting": "publication de l'enchère…",

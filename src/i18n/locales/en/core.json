@@ -88,6 +88,7 @@
   "amount": {
     "two_ways": "this can mean two amounts: type {{whole}} or {{decimal}}",
     "unreadable": "type it with digits only, and one dot or comma before the decimals",
+    "hub_cuts": "in Hub today, nobody can buy a name at exactly {{price}} QORT. Take {{near}}, for example",
     "named": "{{what}}: {{price}} QORT"
   },
   "tooltips": {
@@ -226,8 +227,9 @@
       "buy_now_low": "the buy-now price must be above the starting bid",
       "buy_now_reserve": "the buy-now price can't be below the reserve",
       "end_missing": "choose when the auction ends",
-      "reserve_amount": "check the reserve: a price above 0",
-      "buy_now_amount": "check the buy-now price: a price above 0"
+      "starting_bid_amount": "check the starting bid",
+      "reserve_amount": "check the reserve",
+      "buy_now_amount": "check the buy-now price"
     },
     "responses": {
       "starting": "publishing the auction…",
