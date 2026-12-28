@@ -3,7 +3,11 @@ import { createStore, Provider } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
-import { namesAtom, primaryNameAtom } from '../state/global/names';
+import {
+  namesAtom,
+  namesStatusAtom,
+  primaryNameAtom,
+} from '../state/global/names';
 import { makeGlobalMock } from '../test/qappCoreMock';
 import { usePublishName } from './usePublishName';
 
@@ -15,6 +19,8 @@ function publishName(options: {
   chosen: string;
   names: string[];
   primary: string;
+  /** Whether the node has said which names it has. */
+  read?: boolean;
 }) {
   vi.mocked(useGlobal).mockReturnValue(
     makeGlobalMock({ name: options.chosen }) as unknown as ReturnType<
@@ -27,6 +33,7 @@ function publishName(options: {
     options.names.map((name) => ({ name, owner: 'QTestAddress' }))
   );
   store.set(primaryNameAtom, options.primary);
+  if (options.read) store.set(namesStatusAtom, 'ready');
   return renderHook(() => usePublishName(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <Provider store={store}>{children}</Provider>
@@ -55,4 +62,8 @@ it("takes Hub's word until the names are read", () => {
 
 it('is nothing for an account without names', () => {
   expect(publishName({ chosen: '', names: [], primary: '' })).toBe('');
+  // Hub still holds the last one it had.
+  expect(
+    publishName({ chosen: 'sold', names: [], primary: '', read: true })
+  ).toBe('');
 });
