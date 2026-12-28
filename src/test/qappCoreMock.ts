@@ -38,7 +38,6 @@ class RequestQueueWithPromiseMock {
 export function qappCoreModuleMock() {
   return {
     useGlobal: vi.fn(() => makeGlobalMock()),
-    useQortBalance: vi.fn(() => ({ value: 100, isLoading: false })),
     showError: vi.fn(),
     showSuccess: vi.fn(),
     showLoading: vi.fn(() => 'toast-id'),

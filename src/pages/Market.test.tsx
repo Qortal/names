@@ -7,7 +7,6 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import { useQortBalance } from 'qapp-core';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +15,7 @@ import { resetAuctionCaches } from '../api/auctions';
 import { resetNamesApiCaches } from '../api/names';
 import { HubThemeProvider } from '../hub-theme';
 import {
+  balanceAtom,
   forSaleAtom,
   forSaleStatusAtom,
   namesAtom,
@@ -73,6 +73,7 @@ interface Setup {
   names?: string[];
   primaryName?: string;
   pendingTxs?: PendingTxsState;
+  balance?: number;
 }
 
 function renderMarket({
@@ -81,6 +82,7 @@ function renderMarket({
   names = ['alice', 'mine'],
   primaryName = 'alice',
   pendingTxs = {},
+  balance = 100,
 }: Setup = {}) {
   const store = createStore();
   store.set(forSaleAtom, listings);
@@ -91,6 +93,7 @@ function renderMarket({
   );
   store.set(primaryNameAtom, primaryName);
   store.set(pendingTxsAtom, pendingTxs);
+  store.set(balanceAtom, { address: ME, value: balance });
   render(
     <Provider store={store}>
       <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
@@ -120,10 +123,6 @@ function nameState(name: string) {
 beforeEach(() => {
   resetNamesApiCaches();
   resetAuctionCaches();
-  vi.mocked(useQortBalance).mockReturnValue({
-    value: 100,
-    isLoading: false,
-  } as unknown as ReturnType<typeof useQortBalance>);
   mockFetchRoute('/names', (url) =>
     nameState(decodeURIComponent(url.pathname.slice('/names/'.length)))
   );
@@ -364,15 +363,11 @@ describe('Buying', () => {
 
   it('takes exactly the price and the fee as enough', async () => {
     // In floating point, 0.28 + 0.01 is a little more than 0.29.
-    vi.mocked(useQortBalance).mockReturnValue({
-      value: 0.29,
-      isLoading: false,
-    } as unknown as ReturnType<typeof useQortBalance>);
     mockFetchRoute('/names/cheap', {
       ...nameState('cheap'),
       salePrice: '0.28',
     });
-    renderMarket({ url: '/market?name=cheap' });
+    renderMarket({ url: '/market?name=cheap', balance: 0.29 });
     const buy = await screen.findByRole('button', {
       name: 'Buy for 0.28 QORT',
     });

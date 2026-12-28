@@ -11,10 +11,10 @@ import {
   Typography,
 } from '@mui/material';
 import { useAtomValue } from 'jotai';
-import { useQortBalance } from 'qapp-core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchNameState, type NameState } from '../../api/names';
+import { useBalance } from '../../hooks/useBalance';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { auctionsVersionAtom } from '../../state/global/names';
@@ -280,7 +280,7 @@ function BuyBox({
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const fee = useUnitFee('BUY_NAME');
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
   const total = fee === null ? null : roundQort(price + fee);
   const short =
     typeof balance === 'number' && total !== null && balance < total;

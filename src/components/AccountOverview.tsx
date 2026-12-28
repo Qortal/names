@@ -15,7 +15,7 @@ import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import { useAtomValue } from 'jotai';
-import { showSuccess, useGlobal, useQortBalance } from 'qapp-core';
+import { showSuccess, useGlobal } from 'qapp-core';
 import {
   useMemo,
   useRef,
@@ -25,6 +25,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { useBalance } from '../hooks/useBalance';
 import { useModal } from '../hooks/useModal';
 import { useAvatarStatus } from '../hooks/useNamesApi';
 import { usePhoneLayout, useWideLayout } from '../hooks/usePhoneLayout';
@@ -431,7 +432,7 @@ export function AccountOverview({
   const cap = { postProcess: 'capitalizeFirstChar' };
   const { auth } = useGlobal();
   const address = auth?.address ?? '';
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
   const primaryName = useAtomValue(primaryNameAtom);
   const names = useAtomValue(namesAtom);
   const status = useAtomValue(namesStatusAtom);

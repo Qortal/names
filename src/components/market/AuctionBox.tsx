@@ -10,11 +10,12 @@ import {
 import GavelOutlinedIcon from '@mui/icons-material/GavelOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { showError, showSuccess, useGlobal, useQortBalance } from 'qapp-core';
+import { showError, showSuccess, useGlobal } from 'qapp-core';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { endAuction, placeBid, type NameAuction } from '../../api/auctions';
 import type { NameState } from '../../api/names';
+import { useBalance } from '../../hooks/useBalance';
 import { useAmountProblem } from '../../hooks/useAmountProblem';
 import {
   useAuctionResult,
@@ -94,7 +95,7 @@ export function AuctionBox({
   const primaryName = useAtomValue(primaryNameAtom);
   const bidder = usePublishName();
   const bump = useSetAtom(auctionsVersionAtom);
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
   const problemOf = useAmountProblem();
   const result = useAuctionResult(auction);
   const timeText = useAuctionTimeText();

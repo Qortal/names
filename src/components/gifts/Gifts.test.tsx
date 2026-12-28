@@ -1,14 +1,18 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import { useGlobal, useQortBalance } from 'qapp-core';
+import { useGlobal } from 'qapp-core';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { resetGiftCaches, type Gift, type GiftStatus } from '../../api/gifts';
 import { resetNamesApiCaches } from '../../api/names';
 import type { GiftView } from '../../hooks/useGifts';
-import { pendingTxsAtom, type PendingTxsState } from '../../state/global/names';
+import {
+  balanceAtom,
+  pendingTxsAtom,
+  type PendingTxsState,
+} from '../../state/global/names';
 import {
   fromBase64,
   GIVER,
@@ -41,7 +45,9 @@ vi.mock('qapp-core', () =>
 /** An account that has received QORT but never sent a transaction. */
 const FRESH = 'QFreshAccountxxxxxxxxxxxxxxxxxxxxx';
 
+let signedIn: string;
 function signIn(address: string, publicKey: string, name: string) {
+  signedIn = address;
   vi.mocked(useGlobal).mockReturnValue(
     makeGlobalMock({ address, name, publicKey }) as unknown as ReturnType<
       typeof useGlobal
@@ -49,11 +55,9 @@ function signIn(address: string, publicKey: string, name: string) {
   );
 }
 
+let balance: number;
 function setBalance(value: number) {
-  vi.mocked(useQortBalance).mockReturnValue({
-    value,
-    isLoading: false,
-  } as unknown as ReturnType<typeof useQortBalance>);
+  balance = value;
 }
 
 /** The node's answers for the gift's name, the accounts and their keys. */
@@ -120,6 +124,7 @@ async function clickWhenEnabled(
 function withStore(ui: ReactNode, pending: PendingTxsState = {}) {
   const store = createStore();
   store.set(pendingTxsAtom, pending);
+  store.set(balanceAtom, { address: signedIn, value: balance });
   render(<Provider store={store}>{ui}</Provider>);
   return store;
 }

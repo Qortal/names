@@ -128,4 +128,29 @@ describe('useVisiblePolling', () => {
     });
     expect(task).not.toHaveBeenCalled();
   });
+
+  it('tries again sooner than that when told to', async () => {
+    let down = true;
+    const task = vi.fn(async () => {
+      if (down) throw new Error('node down');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderHook(() => useVisiblePolling(task, 1000, true, { retryMs: 100 }));
+    const runsAfter = async (ms: number) => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+      return task.mock.calls.length;
+    };
+    expect(await runsAfter(99)).toBe(1);
+    expect(await runsAfter(1)).toBe(2);
+    // Each failure doubles the wait.
+    expect(await runsAfter(199)).toBe(2);
+    expect(await runsAfter(1)).toBe(3);
+    down = false;
+    expect(await runsAfter(400)).toBe(4);
+    // Working again: back to the interval.
+    expect(await runsAfter(999)).toBe(4);
+    expect(await runsAfter(1)).toBe(5);
+  });
 });

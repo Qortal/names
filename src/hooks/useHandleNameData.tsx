@@ -1,5 +1,6 @@
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
+  balanceAtom,
   forSaleAtom,
   forSaleStatusAtom,
   namesAtom,
@@ -14,10 +15,14 @@ import {
   fetchNamesForSale,
   fetchPrimaryName,
 } from '../api/names';
+import { balanceOf } from '../api/signedSale';
+import { fromAtomic } from '../utils/sellNameTx';
 import { usePendingTxs } from './useHandlePendingTxs';
 import { useVisiblePolling } from './useVisiblePolling';
 
 export const FOR_SALE_REFRESH_MS = 120_000;
+/** The first wait after a balance the node couldn't give. */
+const BALANCE_RETRY_MS = 15_000;
 
 export const useHandleNameData = () => {
   const setNamesForSale = useSetAtom(forSaleAtom);
@@ -25,6 +30,7 @@ export const useHandleNameData = () => {
   const setNames = useSetAtom(namesAtom);
   const setNamesStatus = useSetAtom(namesStatusAtom);
   const setPrimaryName = useSetAtom(primaryNameAtom);
+  const setBalance = useSetAtom(balanceAtom);
   const address = useGlobal().auth.address;
   const { clearPendingTxs } = usePendingTxs();
   const namesVersion = useAtomValue(namesVersionAtom);
@@ -84,6 +90,13 @@ export const useHandleNameData = () => {
     if (failed) throw (failed as PromiseRejectedResult).reason;
   }, [address, setNames, setNamesStatus, setPrimaryName, clearPendingTxs]);
 
+  // A failed read keeps the last value: it doesn't make the account empty.
+  const getBalance = useCallback(async () => {
+    if (!address) return;
+    const value = fromAtomic(await balanceOf(address));
+    setBalance({ address, value });
+  }, [address, setBalance]);
+
   // The market loads at once, then refreshes every 2 minutes while the tab
   // is visible. So do the account's names, which others can buy meanwhile;
   // they are also read again once a block has one of its transactions.
@@ -94,6 +107,10 @@ export const useHandleNameData = () => {
   useEffect(() => {
     getMyNames().catch(console.error);
   }, [getMyNames, namesVersion]);
+  useVisiblePolling(getBalance, FOR_SALE_REFRESH_MS, Boolean(address), {
+    retryMs: BALANCE_RETRY_MS,
+    resetKey: `${address} ${namesVersion}`,
+  });
 
   return useMemo(
     () => ({

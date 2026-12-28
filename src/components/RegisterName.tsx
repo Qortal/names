@@ -7,9 +7,10 @@ import {
   DialogTitle,
   Tooltip,
 } from '@mui/material';
-import { useGlobal, useQortBalance } from 'qapp-core';
+import { useGlobal } from 'qapp-core';
 import { useState, type ReactElement } from 'react';
 import { Availability } from '../interfaces';
+import { useBalance } from '../hooks/useBalance';
 import { useNameAction } from '../hooks/useNameAction';
 import { useNameAvailability } from '../hooks/useNameAvailability';
 import { useUnitFee } from '../hooks/useNamesApi';
@@ -39,7 +40,7 @@ const RegisterName = ({
   const { t } = useTranslation(['core']);
 
   const [isOpen, setIsOpen] = useState(false);
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
   const address = useGlobal().auth.address;
   const [nameValue, setNameValue] = useState('');
   const nameCheck = useNameAvailability(nameValue);

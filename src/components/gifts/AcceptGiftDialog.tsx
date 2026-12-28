@@ -10,11 +10,12 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { useGlobal, useQortBalance } from 'qapp-core';
+import { useGlobal } from 'qapp-core';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listGift, type ListFailure, type ListStep } from '../../api/gifts';
 import type { GiftView } from '../../hooks/useGifts';
+import { useBalance } from '../../hooks/useBalance';
 import { useNameSale } from '../../hooks/useNameSale';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
@@ -63,7 +64,7 @@ export function AcceptGiftDialog({
   const cap = { postProcess: 'capitalizeFirstChar' };
   const phone = usePhoneLayout();
   const { auth } = useGlobal();
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
   const fee = useUnitFee('BUY_NAME');
   const sale = useNameSale();
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
