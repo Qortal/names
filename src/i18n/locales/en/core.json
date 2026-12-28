@@ -169,6 +169,8 @@
     "checking": "checking it's still for sale…",
     "not_for_sale": "it's no longer for sale",
     "changed_hands": "it has changed hands since the list was loaded",
+    "price_changed": "the price has changed to {{price}} QORT. Nothing was bought",
+    "buy_unchecked": "your node couldn't check the price, so nothing was bought. Try again",
     "buy_title": "buy it now",
     "price": "price",
     "fee": "transaction fee",

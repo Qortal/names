@@ -169,6 +169,8 @@
     "checking": "正在确认是否仍在出售…",
     "not_for_sale": "它已不再出售",
     "changed_hands": "自列表加载以来，它已易主",
+    "price_changed": "价格已变为 {{price}} QORT。未购买任何内容",
+    "buy_unchecked": "你的节点无法检查价格，因此未购买任何内容。请重试",
     "buy_title": "立即购买",
     "price": "价格",
     "fee": "交易手续费",

@@ -169,6 +169,8 @@
     "checking": "vérification qu’il est toujours en vente…",
     "not_for_sale": "il n’est plus en vente",
     "changed_hands": "il a changé de propriétaire depuis le chargement de la liste",
+    "price_changed": "le prix est passé à {{price}} QORT. Rien n'a été acheté",
+    "buy_unchecked": "votre nœud n'a pas pu vérifier le prix, rien n'a donc été acheté. Réessayez",
     "buy_title": "l’acheter maintenant",
     "price": "prix",
     "fee": "frais de transaction",

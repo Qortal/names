@@ -560,6 +560,22 @@ describe('Accepting a gift', () => {
     expect(qortalCallsFor('BUY_NAME')).toHaveLength(1);
   });
 
+  it('buys one on sale for the account only at its price', async () => {
+    // On sale at the gift's price when the gifts were read, then for more.
+    mockNode(() => ({ ...onSale, salePrice: '500' }));
+    renderCard(fresh(), 'listed');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Buy: spare' }));
+    await clickWhenEnabled(
+      user,
+      screen.getByRole('button', { name: 'Buy for 2.5 QORT' })
+    );
+    expect(
+      await screen.findByText('The name is on sale at another price now')
+    ).toBeInTheDocument();
+    expect(qortalCallsFor('BUY_NAME')).toEqual([]);
+  });
+
   it("can't start while the primary name is for sale", async () => {
     mockNode();
     renderCard(fresh(), 'open', true);
@@ -589,6 +605,22 @@ describe('Accepting a gift', () => {
     expect(
       screen.getByRole('button', { name: 'Accept for 2.5 QORT' })
     ).toBeDisabled();
+  });
+
+  it('takes exactly the price and the fee as enough', async () => {
+    mockNode();
+    // In floating point, 0.28 + 0.01 is a little more than 0.29.
+    setBalance(0.29);
+    renderCard(makeGift('spare', 0.28, { createdAt: Date.now() }), 'open');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Accept: spare' })
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Accept for 0.28 QORT' })
+      ).toBeEnabled()
+    );
+    expect(screen.queryByText('Not enough QORT for this purchase')).toBeNull();
   });
 
   it('says why an offer can no longer be taken', async () => {

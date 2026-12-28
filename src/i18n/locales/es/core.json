@@ -169,6 +169,8 @@
     "checking": "comprobando que sigue en venta…",
     "not_for_sale": "ya no está en venta",
     "changed_hands": "ha cambiado de dueño desde que se cargó la lista",
+    "price_changed": "el precio ha cambiado a {{price}} QORT. No se compró nada",
+    "buy_unchecked": "tu nodo no pudo comprobar el precio, así que no se compró nada. Inténtalo de nuevo",
     "buy_title": "cómpralo ya",
     "price": "precio",
     "fee": "comisión de transacción",

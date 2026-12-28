@@ -169,6 +169,8 @@
     "checking": "es wird geprüft, ob er noch zum Verkauf steht…",
     "not_for_sale": "er steht nicht mehr zum Verkauf",
     "changed_hands": "der Name hat den Besitzer gewechselt, seit die Liste geladen wurde",
+    "price_changed": "der Preis hat sich auf {{price}} QORT geändert. Es wurde nichts gekauft",
+    "buy_unchecked": "dein Knoten konnte den Preis nicht prüfen, daher wurde nichts gekauft. Versuche es noch einmal",
     "buy_title": "jetzt kaufen",
     "price": "Preis",
     "fee": "Transaktionsgebühr",
