@@ -25,6 +25,7 @@ import { usePublishName } from '../../hooks/usePublishName';
 import { useSellerName } from '../../hooks/useSellerName';
 import {
   auctionsVersionAtom,
+  comingNamesAtom,
   namesAtom,
   primaryNameAtom,
   type NameTransactions,
@@ -95,6 +96,7 @@ export function AuctionBox({
   const address = auth?.address ?? '';
   const names = useAtomValue(namesAtom);
   const primaryName = useAtomValue(primaryNameAtom);
+  const hasOthers = names.length + useAtomValue(comingNamesAtom) > 1;
   const bidder = usePublishName();
   const bump = useSetAtom(auctionsVersionAtom);
   const balance = useBalance();
@@ -320,7 +322,7 @@ export function AuctionBox({
         nameState={nameState}
         mine={mine}
         seller={seller}
-        primaryLocked={mine && auction.name === primaryName && names.length > 1}
+        primaryLocked={mine && auction.name === primaryName && hasOthers}
         pending={pending}
         purchase={purchase}
         primaryForSale={primaryForSale}

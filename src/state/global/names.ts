@@ -273,6 +273,29 @@ export const allSortedPendingTxsAtom = atom((get) => {
   return allTxs.sort((a, b) => b.timestamp - a.timestamp);
 });
 
+/** Names Hub is asking about: each has one request open at a time. */
+export const askedNamesAtom = atom<ReadonlySet<string>>(new Set<string>());
+
+/** Whether something is under way on a name: Hub's question, or a block. */
+export const nameBusyAtom = atom((get) => {
+  const asked = get(askedNamesAtom);
+  const pendingTxs = get(pendingTxsAtom);
+  return (name: string) => asked.has(name) || isNamePendingTx(name, pendingTxs);
+});
+
+/**
+ * How many names a block is about to give the account. Core counts them for
+ * the primary name's rules before it takes a later sale or rename of it.
+ */
+export const comingNamesAtom = atom((get) => {
+  const own = new Set(get(namesAtom).map((item) => item.name));
+  const { REGISTER_NAME = {}, BUY_NAME = {} } = get(pendingTxsAtom);
+  const coming = [...Object.values(REGISTER_NAME), ...Object.values(BUY_NAME)]
+    .filter((tx) => tx.status !== 'STUCK' && !own.has(tx.name))
+    .map((tx) => tx.name);
+  return new Set(coming).size;
+});
+
 /** Names the account registers or renames to, in lower case. */
 export const namesOnTheirWayAtom = atom((get) => {
   const { REGISTER_NAME = {}, UPDATE_NAME = {} } = get(pendingTxsAtom);

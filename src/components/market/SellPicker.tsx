@@ -15,10 +15,11 @@ import {
   TextField,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
+import { useAtomValue } from 'jotai';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
-import type { Names } from '../../state/global/names';
+import { comingNamesAtom, type Names } from '../../state/global/names';
 import { NameAvatar } from '../names/NameAvatar';
 import { NameText } from '../names/NameText';
 
@@ -61,12 +62,14 @@ export function SellPicker({
   const listRef = useRef<HTMLUListElement>(null);
   const searchable = names.length >= SEARCH_FROM;
 
-  // Core refuses SELL_NAME for the primary name while the account owns others.
+  // Core refuses SELL_NAME for the primary name while the account owns others,
+  // the ones on their way included once a block has them.
+  const hasOthers = names.length + useAtomValue(comingNamesAtom) > 1;
   const reason = (name: string): string | null => {
     if (isPending(name)) return t('core:names.pending', cap);
     if (forSale.has(name)) return t('core:names.for_sale', cap);
     if (inAuction.has(name)) return t('core:names.in_auction', cap);
-    if (name === primaryName && names.length > 1)
+    if (name === primaryName && hasOthers)
       return t('core:sell_name.responses.error1', cap);
     return null;
   };

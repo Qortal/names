@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import { showError } from 'qapp-core';
+import { showError, showSuccess } from 'qapp-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
@@ -10,9 +10,15 @@ import {
   forSaleAtom,
   namesAtom,
   pendingTxsAtom,
+  type PendingTxsState,
   type TransactionCategory,
 } from '../state/global/names';
-import { mockFetchRoute, mockQortalRequest, qortalCalls } from '../test/setup';
+import {
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCalls,
+  qortalCallsFor,
+} from '../test/setup';
 import { useNameSale } from './useNameSale';
 
 vi.mock('qapp-core', () =>
@@ -112,6 +118,27 @@ describe('selling a name', () => {
     );
     expect(qortalCalls).toEqual([]);
   });
+
+  // Core takes the other one first, and then no block takes the sale.
+  it.each(['REGISTER_NAME', 'BUY_NAME'] as const)(
+    'refuses the primary name while a second one is on its way: %s',
+    async (type) => {
+      const onResult = vi.fn();
+      const store = setup({ primaryName: 'alice', totalNames: 1, onResult });
+      store.set(namesAtom, [{ name: 'alice', owner: 'QTestAddress' }]);
+      store.set(pendingTxsAtom, {
+        [type]: {
+          sig: { type, name: 'bob', signature: 'sig', status: 'PENDING' },
+        },
+      } as unknown as PendingTxsState);
+      await userEvent.click(screen.getByRole('button', { name: 'sell alice' }));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+      expect(showError).toHaveBeenCalledWith(
+        'Cannot sell primary name while having other names'
+      );
+      expect(qortalCalls).toEqual([]);
+    }
+  );
 
   it('warns before selling the primary name when it is the only one', async () => {
     mockQortalRequest('SELL_NAME', { signature: 'sig1', name: 'alice' });
@@ -232,6 +259,43 @@ describe('an approval after 40 seconds', () => {
     expect(Object.keys(store.get(pendingTxsAtom)[action] ?? {})).toEqual([
       'slow',
     ]);
+  });
+});
+
+describe('one request at a time for a name', () => {
+  it('sends no second one while Hub is still asking about the first', async () => {
+    let answer: (tx: object) => void = () => {};
+    mockQortalRequest(
+      'CANCEL_SELL_NAME',
+      () => new Promise((resolve) => (answer = resolve))
+    );
+    mockQortalRequest('BUY_NAME', { signature: 'sig-bob', name: 'bob' });
+    const onResult = vi.fn();
+    setup({ onResult });
+    const cancel = screen.getByRole('button', { name: 'take alice off sale' });
+    await userEvent.click(cancel);
+    await userEvent.click(cancel);
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+    expect(qortalCallsFor('CANCEL_SELL_NAME')).toHaveLength(1);
+    // Another name can be bought meanwhile.
+    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
+    await waitFor(() => expect(qortalCallsFor('BUY_NAME')).toHaveLength(1));
+
+    await act(async () => answer({ signature: 'sig-alice', name: 'alice' }));
+    await userEvent.click(cancel);
+    expect(qortalCallsFor('CANCEL_SELL_NAME')).toHaveLength(2);
+  });
+
+  it("says that it was sent, and doesn't call it done", async () => {
+    mockQortalRequest('BUY_NAME', { signature: 'sig-bob', name: 'bob' });
+    vi.mocked(showSuccess).mockClear();
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
+    await waitFor(() =>
+      expect(showSuccess).toHaveBeenCalledWith(
+        'Sent: buying bob. Confirmed with the next block, usually within a minute or two'
+      )
+    );
   });
 });
 

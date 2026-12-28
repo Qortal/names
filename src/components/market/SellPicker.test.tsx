@@ -4,6 +4,7 @@ import { createStore, Provider } from 'jotai';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { resetNamesApiCaches } from '../../api/names';
+import { pendingTxsAtom, type PendingTxsState } from '../../state/global/names';
 import { mockFetchRoute } from '../../test/setup';
 import { SellPicker } from './SellPicker';
 
@@ -16,10 +17,12 @@ const NAMES = [
   ...Array.from({ length: 20 }, (_, i) => `Spare ${i + 1}`),
 ];
 
-function renderPicker(names = NAMES) {
+function renderPicker(names = NAMES, pending: PendingTxsState = {}) {
   const onPick = vi.fn();
+  const store = createStore();
+  store.set(pendingTxsAtom, pending);
   render(
-    <Provider store={createStore()}>
+    <Provider store={store}>
       <SellPicker
         names={names.map((name) => ({ name, owner: 'QTestAddress' }))}
         primaryName="Harbor"
@@ -52,6 +55,17 @@ describe('Sell a name', () => {
   it('has no search for 20 names or fewer', () => {
     renderPicker(NAMES.slice(0, 20));
     expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('has no primary name to sell while a second one is on its way', () => {
+    renderPicker(['Harbor'], {
+      BUY_NAME: {
+        sig: { type: 'BUY_NAME', name: 'Quest', status: 'PENDING' },
+      },
+    } as unknown as PendingTxsState);
+    expect(listed()).toEqual([
+      'HarborCannot sell primary name while having other names',
+    ]);
   });
 
   it('finds a name among more than 20, keeping why one cannot be sold', async () => {

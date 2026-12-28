@@ -37,7 +37,6 @@
     "name_unavailable": "{{name}} ist nicht verfügbar",
     "checking_name": "überprüfe, ob der Name bereits existiert",
     "responses": {
-      "success": "Name erfolgreich registriert",
       "error": "Name konnte nicht registriert werden",
       "loading": "Name wird registriert... bitte warten"
     },
@@ -57,7 +56,6 @@
   "update_name": {
     "responses": {
       "loading": "Name wird aktualisiert... bitte warten",
-      "success": "Name erfolgreich aktualisiert",
       "error": "Name konnte nicht aktualisiert werden",
       "error_primary": "Primärname kann nicht aktualisiert werden, solange andere Namen vorhanden sind"
     },
@@ -70,7 +68,6 @@
   "sell_name": {
     "responses": {
       "loading": "Name wird zum Verkauf angeboten... bitte warten",
-      "success": "Name zum Verkauf angeboten",
       "error1": "Primärname kann nicht verkauft werden, solange andere Namen vorhanden sind",
       "error2": "Name konnte nicht zum Verkauf angeboten werden",
       "error3": "ungültiger Preis"
@@ -84,7 +81,6 @@
   "cancel_name": {
     "responses": {
       "loading": "Name wird vom Markt entfernt... bitte warten",
-      "success": "Name vom Markt entfernt",
       "error": "Name konnte nicht vom Markt entfernt werden"
     }
   },
@@ -129,7 +125,6 @@
   "market": {
     "responses": {
       "loading": "versuche, Namen zu kaufen... bitte warten",
-      "success": "Name erfolgreich gekauft",
       "error": "Name konnte nicht gekauft werden"
     },
     "count_one": "{{count}} Name zum Verkauf",
@@ -336,6 +331,7 @@
   },
   "pending": {
     "title": "ausstehende Transaktionen",
+    "sent": "gesendet: {{what}}. Bestätigt wird es mit dem nächsten Block, meist innerhalb von ein bis zwei Minuten",
     "REGISTER_NAME": "{{name}} wird registriert",
     "UPDATE_NAME": "{{name}} wird in {{newName}} umbenannt",
     "SELL_NAME": "{{name}} wird zum Verkauf angeboten",
