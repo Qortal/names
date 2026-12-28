@@ -1,6 +1,6 @@
 import { Button, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useStore } from 'jotai';
 import { dismissToast, showError, showLoading, showSuccess } from 'qapp-core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { payGiftBack } from '../../api/paybacks';
 import type { GiftView } from '../../hooks/useGifts';
 import { useSellerName } from '../../hooks/useSellerName';
 import {
+  giftBusyAtom,
   isNamePendingTx,
   pendingTxsAtom,
   waitingTx,
@@ -67,7 +68,7 @@ function GiftLine({
   onPayBack: () => void;
   /** Reads where the gifts stand again. */
   onCheck: () => void;
-  /** Its price is being sent back, or it is being checked. */
+  /** A price is being sent back, or looked for. */
   busy: boolean;
   /** A transaction from this session for the name waits for a block. */
   pending: boolean;
@@ -161,8 +162,6 @@ export interface GiftsCardProps {
    * dialog of one accepted here says what became of it.
    */
   pastIncoming?: GiftView[];
-  /** Settled ones it made: a payment for one of them settles no other. */
-  pastOutgoing?: GiftView[];
   /** The account's primary name is for sale: Core refuses its purchases. */
   primaryForSale: boolean;
   /** Reads the gifts again; resolves once they are read. */
@@ -177,7 +176,6 @@ export function GiftsCard({
   incoming,
   outgoing,
   pastIncoming = [],
-  pastOutgoing = [],
   primaryForSale,
   onChanged,
 }: GiftsCardProps) {
@@ -185,8 +183,8 @@ export function GiftsCard({
   const cap = { postProcess: 'capitalizeFirstChar' };
   /** The gift whose dialog shows, as it stood when that was opened. */
   const [open, setOpen] = useState<GiftView | null>(null);
-  /** The gift being paid back or checked. */
-  const [busy, setBusy] = useState<string | null>(null);
+  const store = useStore();
+  const busy = useAtomValue(giftBusyAtom);
   const pendingTxs = useAtomValue(pendingTxsAtom);
   // One missing from the lists keeps its dialog, as an accept may be under
   // way in it.
@@ -197,21 +195,21 @@ export function GiftsCard({
     ) ??
       open);
 
-  /** Runs one thing at a time for the gift, then reads the gifts again. */
-  const run = async (view: GiftView, task: () => Promise<void>) => {
-    setBusy(giftId(view.gift));
+  /** Runs one thing at a time, then reads the gifts again. */
+  const run = async (task: () => Promise<void>) => {
+    if (store.get(giftBusyAtom)) return;
+    store.set(giftBusyAtom, true);
     try {
       await task();
       await onChanged();
     } finally {
-      setBusy(null);
+      store.set(giftBusyAtom, false);
     }
   };
 
   const payBack = async ({ gift }: GiftView) => {
     const loadId = showLoading(t('core:gift.paying', cap));
-    const made = [...outgoing, ...pastOutgoing].map((view) => view.gift);
-    const outcome = await payGiftBack(gift, made);
+    const outcome = await payGiftBack(gift);
     dismissToast(loadId);
     switch (outcome.kind) {
       case 'sent':
@@ -252,9 +250,9 @@ export function GiftsCard({
               view={view}
               incoming={incomingList}
               onOpen={() => setOpen(view)}
-              onPayBack={() => void run(view, () => payBack(view))}
-              onCheck={() => void run(view, async () => {})}
-              busy={busy === giftId(view.gift)}
+              onPayBack={() => void run(() => payBack(view))}
+              onCheck={() => void run(async () => {})}
+              busy={busy}
               pending={isNamePendingTx(view.gift.pkg.transferName, pendingTxs)}
             />
           ))}

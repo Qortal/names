@@ -55,12 +55,12 @@ function current(view: GiftView, incoming: boolean, now: number): boolean {
 async function viewsOf(
   gifts: Gift[],
   now: number,
-  outgoing: boolean
+  readPaybacks?: () => Promise<Map<Gift, Payback>>
 ): Promise<GiftView[]> {
   const states = await Promise.all(
     gifts.map((gift) => fetchNameState(gift.pkg.transferName))
   );
-  const paybacks = outgoing ? await fetchPaybacks(gifts) : null;
+  const paybacks = await readPaybacks?.();
   return gifts.map((gift, i) => ({
     gift,
     status: giftStatus(gift, states[i], now),
@@ -88,11 +88,11 @@ export function useGifts(address: string | null) {
       status: prev.status === 'ready' ? 'ready' : 'loading',
     }));
     try {
-      const { incoming, outgoing } = await loadGifts(address);
+      const { incoming, outgoing, unopened } = await loadGifts(address);
       const now = Date.now();
       const [inViews, outViews] = await Promise.all([
-        viewsOf(incoming, now, false),
-        viewsOf(outgoing, now, true),
+        viewsOf(incoming, now),
+        viewsOf(outgoing, now, () => fetchPaybacks(outgoing, unopened)),
       ]);
       if (mine !== generation.current) return;
       setState({

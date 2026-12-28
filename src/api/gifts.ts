@@ -68,7 +68,7 @@ const TOMBSTONE_SIZE = 1;
 export const GIFT_MARGIN_MS = 10 * 60_000;
 const SEARCH_PAGE = 100;
 const SEARCH_MAX_PAGES = 5;
-/** The most packages opened for an account, newest first. */
+/** The most packages opened that others made for an account, newest first. */
 const MAX_OPENED = 100;
 /** How long a package the node is still getting may hold up the others. */
 const OPEN_WAIT_MS = 10_000;
@@ -151,6 +151,10 @@ export function abbreviateAddress(address: string): string {
   if (!trimmed) return 'unk0000';
   return `${trimmed.slice(0, 3)}${trimmed.slice(-4)}`.toLowerCase();
 }
+
+/** Whether a package's identifier names the address, as its giver or for it. */
+export const isNamed = (row: GiftRow, address: string): boolean =>
+  row.identifier.toLowerCase().includes(`-${abbreviateAddress(address)}-`);
 
 function randomSegment(length = 6): string {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -446,29 +450,32 @@ async function openGift(row: GiftRow): Promise<Gift | null> {
   }
 }
 
+/** The gift in a package, or null when it holds none. */
+type Opened = Gift | null | 'unopened';
+
 /** Opened packages by row, for the session: a package doesn't change without a new row. */
-const openedGifts = new Map<string, Promise<Gift | null>>();
+const openedGifts = new Map<string, Promise<Opened>>();
 const openQueue = limiter(6);
 
-/** The gift in a package, or null: when it holds none, or can't be opened now. */
-export function readGift(row: GiftRow): Promise<Gift | null> {
+/** What is in a package, or 'unopened' when that can't be told now. */
+export function readGift(row: GiftRow): Promise<Opened> {
   const key = rowKey(row);
   let pending = openedGifts.get(key);
   if (!pending) {
     pending = openQueue(() => openGift(row)).catch(() => {
       // The next read tries again.
       openedGifts.delete(key);
-      return null;
+      return 'unopened' as const;
     });
     openedGifts.set(key, pending);
   }
   return pending;
 }
 
-/** What it resolves to, or null when that takes longer than `ms`. */
-function within<T>(pending: Promise<T>, ms: number): Promise<T | null> {
+/** What it resolves to, or 'unopened' when that takes longer than `ms`. */
+function within(pending: Promise<Opened>, ms: number): Promise<Opened> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => resolve(null), ms);
+    const timer = setTimeout(() => resolve('unopened'), ms);
     pending.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }
@@ -496,24 +503,32 @@ async function publisherOf(row: GiftRow): Promise<string> {
  * The account's gifts, newest first: those made for it and those it made.
  * Only packages whose identifier names its address are opened, and a gift
  * counts only when its giver published it, so nobody else can put an offer
- * in the giver's list.
+ * in the giver's list, or crowd one out. `unopened` are packages of its own
+ * that can't be read now.
  */
-export async function loadGifts(
-  address: string
-): Promise<{ incoming: Gift[]; outgoing: Gift[] }> {
-  const key = `-${abbreviateAddress(address)}-`;
-  const rows = (await searchGiftRows())
-    .filter((row) => row.identifier.toLowerCase().includes(key))
-    .slice(0, MAX_OPENED);
+export async function loadGifts(address: string): Promise<{
+  incoming: Gift[];
+  outgoing: Gift[];
+  unopened: GiftRow[];
+}> {
+  const found = (await searchGiftRows()).filter((row) => isNamed(row, address));
+  const publishers = new Map(
+    await Promise.all(
+      found.map(async (row) => [row, await publisherOf(row)] as const)
+    )
+  );
+  let others = 0;
+  const rows = found.filter(
+    (row) => publishers.get(row) === address || ++others <= MAX_OPENED
+  );
   const opened = await Promise.all(
     rows.map((row) => within(readGift(row), OPEN_WAIT_MS))
   );
-  const publishers = await Promise.all(
-    opened.map((gift) => (gift ? publisherOf(gift.row) : null))
-  );
   const valid = opened.filter(
     (gift, i): gift is Gift =>
-      gift !== null && publishers[i] === gift.pkg.transferor.address
+      gift !== null &&
+      gift !== 'unopened' &&
+      publishers.get(rows[i]) === gift.pkg.transferor.address
   );
   const listed = new Set(valid.map(giftId));
   for (const gift of sentGifts)
@@ -522,6 +537,9 @@ export async function loadGifts(
   return {
     incoming: valid.filter((gift) => gift.pkg.transferee.address === address),
     outgoing: valid.filter((gift) => gift.pkg.transferor.address === address),
+    unopened: rows.filter(
+      (row, i) => opened[i] === 'unopened' && publishers.get(row) === address
+    ),
   };
 }
 

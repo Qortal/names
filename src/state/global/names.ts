@@ -273,6 +273,9 @@ export const allSortedPendingTxsAtom = atom((get) => {
   return allTxs.sort((a, b) => b.timestamp - a.timestamp);
 });
 
+/** A gift's price is being sent back or looked for. Hub asks one thing at a time. */
+export const giftBusyAtom = atom(false);
+
 /** Names Hub is asking about: each has one request open at a time. */
 export const askedNamesAtom = atom<ReadonlySet<string>>(new Set<string>());
 
