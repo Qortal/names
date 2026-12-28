@@ -212,6 +212,9 @@ if (typeof window.IntersectionObserver === 'undefined') {
   });
 }
 
+// jsdom loads no pictures; here every one can be shown.
+HTMLImageElement.prototype.decode = async () => {};
+
 beforeEach(() => {
   qortalHandlers.clear();
   qortalCalls.length = 0;

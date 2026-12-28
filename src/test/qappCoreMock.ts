@@ -7,7 +7,7 @@
  *
  *   vi.mocked(useGlobal).mockReturnValue(makeGlobalMock({ address: 'Qabc' }));
  */
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ChangeEvent, type ReactNode } from 'react';
 import { vi } from 'vitest';
 
 export interface GlobalMockOverrides {
@@ -44,7 +44,9 @@ export function qappCoreModuleMock() {
     dismissToast: vi.fn(),
     Spacer: ({ height, width }: { height?: string; width?: string }) =>
       createElement('div', { style: { height, width } }),
-    // The real picker opens a file dialog; this one hands back a test image.
+    // The real picker opens a file dialog; this one hands back a test image,
+    // or the bytes of a file given to its input. As the real one, it leaves
+    // out a GIF over 500 KB without telling the app.
     ImagePicker: ({
       children,
       onPick,
@@ -56,6 +58,16 @@ export function qappCoreModuleMock() {
         'div',
         { 'data-testid': 'image-picker' },
         children,
+        createElement('input', {
+          type: 'file',
+          'aria-label': 'test file',
+          onChange: async (event: ChangeEvent<HTMLInputElement>) => {
+            const file = event.target.files?.[0];
+            if (!file || (file.type === 'image/gif' && file.size > 500 * 1024))
+              return;
+            onPick?.({ base64: btoa(await file.text()), name: file.name });
+          },
+        }),
         createElement(
           'button',
           {

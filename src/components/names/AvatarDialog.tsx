@@ -1,4 +1,5 @@
 import {
+  Alert,
   Avatar,
   Box,
   Button,
@@ -18,13 +19,20 @@ import {
   showLoading,
   showSuccess,
 } from 'qapp-core';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBalance } from '../../hooks/useBalance';
 import { usePendingTxs } from '../../hooks/useHandlePendingTxs';
 import type { ModalFunctionsAvatar } from '../../hooks/useModal';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { avatarVersionsAtom, forceRefreshAtom } from '../../state/global/names';
+import {
+  MAX_AVATAR_BYTES,
+  pictureProblem,
+  pictureSrc,
+  type PickedPicture,
+} from '../../utils/avatar';
+import { hubMessage, isHubDecline } from '../../utils/hubErrors';
 import { CostSummary } from './CostSummary';
 import { NameAvatar } from './NameAvatar';
 import { strikeNames } from '../../utils/strikeNames';
@@ -35,11 +43,6 @@ import { NameText } from './NameText';
  * name, the picture Hub and other apps show with it. The current one and
  * the picked one side by side, the fee and the balance, then one publish.
  */
-interface PickedAvatar {
-  base64: string;
-  name: string;
-}
-
 interface AvatarDialogProps {
   modalFunctionsAvatar: ModalFunctionsAvatar;
 }
@@ -78,16 +81,33 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
   const fee = useUnitFee('ARBITRARY');
   const balance = useBalance();
 
-  const [pickedAvatar, setPickedAvatar] = useState<null | PickedAvatar>(null);
+  const [pickedAvatar, setPickedAvatar] = useState<null | PickedPicture>(null);
+  /** Why the last picture picked can't be used. */
+  const [problem, setProblem] = useState<'too_big' | 'unreadable' | null>(null);
+  const picks = useRef(0);
   const [isLoadingPublish, setIsLoadingPublish] = useState(false);
   const name = modalFunctionsAvatar?.data?.name ?? '';
   const hasAvatar = Boolean(modalFunctionsAvatar?.data?.hasAvatar);
-  // qapp-core keeps GIFs as they are and turns other pictures into WebP.
-  const pickedSrc = pickedAvatar?.base64
-    ? `data:image/${pickedAvatar.name.toLowerCase().endsWith('.gif') ? 'gif' : 'webp'};base64,${pickedAvatar.base64}`
-    : undefined;
+  const pickedSrc = pickedAvatar?.base64 ? pictureSrc(pickedAvatar) : undefined;
   const notEnough =
     fee !== null && balance !== null && balance !== undefined && balance < fee;
+
+  const pick = async (picture: PickedPicture) => {
+    const turn = ++picks.current;
+    const found = await pictureProblem(picture);
+    // Another one was picked meanwhile.
+    if (turn !== picks.current) return;
+    setProblem(found);
+    setPickedAvatar(found ? null : picture);
+  };
+  // The picker leaves out a GIF over the limit without telling.
+  const checkFile = (files: FileList | null) => {
+    const file = files?.[0];
+    if (file?.type !== 'image/gif' || file.size <= MAX_AVATAR_BYTES) return;
+    picks.current += 1;
+    setProblem('too_big');
+    setPickedAvatar(null);
+  };
 
   const publishAvatar = async () => {
     const loadId = showLoading(
@@ -126,14 +146,12 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
       }));
       modalFunctionsAvatar.onOk(undefined);
     } catch (error) {
-      if (error instanceof Error) {
-        showError(error?.message);
-        return;
-      }
+      // They said no in Qortal: nothing went wrong.
+      if (isHubDecline(error)) return;
       showError(
-        t('core:avatar.responses.error2', {
-          postProcess: 'capitalizeFirstChar',
-        })
+        [t('core:avatar.responses.error2', cap), hubMessage(error)]
+          .filter(Boolean)
+          .join(': ')
       );
     } finally {
       dismissToast(loadId);
@@ -215,16 +233,28 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
             </Box>
           </Box>
         ) : null}
-        <ImagePicker onPick={(file) => setPickedAvatar(file)} mode="single">
-          <Button
-            variant="outlined"
-            startIcon={<AddPhotoAlternateOutlinedIcon />}
-          >
-            {pickedSrc
-              ? t('core:avatar.choose_other', cap)
-              : t('core:actions.choose_image', cap)}
-          </Button>
-        </ImagePicker>
+        <Box
+          onChange={(event) =>
+            checkFile((event.target as HTMLInputElement).files)
+          }
+          onDrop={(event) => checkFile(event.dataTransfer.files)}
+        >
+          <ImagePicker onPick={(file) => void pick(file)} mode="single">
+            <Button
+              variant="outlined"
+              startIcon={<AddPhotoAlternateOutlinedIcon />}
+            >
+              {pickedSrc
+                ? t('core:avatar.choose_other', cap)
+                : t('core:actions.choose_image', cap)}
+            </Button>
+          </ImagePicker>
+        </Box>
+        {problem ? (
+          <Alert severity="warning" sx={{ width: '100%' }}>
+            {t(`core:avatar.${problem}`, cap)}
+          </Alert>
+        ) : null}
         <Typography
           variant="body2"
           color="text.secondary"
