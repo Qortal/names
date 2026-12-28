@@ -109,10 +109,7 @@ export function AcceptGiftDialog({
   const accept = async () => {
     if (!auth?.address) return;
     alive.current = true;
-    if (view.status === 'listed') {
-      await buy();
-      return;
-    }
+    // One already on sale is checked too: its price may have changed.
     setPhase({ kind: 'running', step: 'checking' });
     const result = await listGift({
       gift,
@@ -319,9 +316,7 @@ export function AcceptGiftDialog({
                 variant="contained"
                 size="large"
                 disabled={running || !canAct}
-                onClick={() =>
-                  void (phase.kind === 'buy_failed' ? buy() : accept())
-                }
+                onClick={() => void accept()}
                 sx={{ alignSelf: 'flex-start' }}
               >
                 {view.status === 'listed' || phase.kind === 'buy_failed'

@@ -560,6 +560,22 @@ describe('Accepting a gift', () => {
     expect(qortalCallsFor('BUY_NAME')).toHaveLength(1);
   });
 
+  it('buys one on sale for the account only at its price', async () => {
+    // On sale at the gift's price when the gifts were read, then for more.
+    mockNode(() => ({ ...onSale, salePrice: '500' }));
+    renderCard(fresh(), 'listed');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Buy: spare' }));
+    await clickWhenEnabled(
+      user,
+      screen.getByRole('button', { name: 'Buy for 2.5 QORT' })
+    );
+    expect(
+      await screen.findByText('The name is on sale at another price now')
+    ).toBeInTheDocument();
+    expect(qortalCallsFor('BUY_NAME')).toEqual([]);
+  });
+
   it("can't start while the primary name is for sale", async () => {
     mockNode();
     renderCard(fresh(), 'open', true);

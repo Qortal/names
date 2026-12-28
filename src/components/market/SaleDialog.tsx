@@ -48,9 +48,9 @@ export interface SaleDialogProps {
 
 /**
  * A name for sale, opened: who sells it, what comes with it, and its price
- * or its auction. The name is read again from Core on opening, and after
- * each change from this session, so a name sold or repriced meanwhile isn't
- * offered at the old price.
+ * or its auction. The name is read again from Core on opening, after each
+ * change from this session, and right before it is bought, so a name sold or
+ * repriced meanwhile isn't offered, or bought, at another price than shown.
  */
 export function SaleDialog({
   item,
@@ -68,6 +68,8 @@ export function SaleDialog({
   const phone = usePhoneLayout();
   const [live, setLive] = useState<NameState | null | 'loading'>('loading');
   const [busy, setBusy] = useState(false);
+  /** Why the last press on Buy bought nothing. */
+  const [stopped, setStopped] = useState<'changed' | 'unchecked' | null>(null);
   const version = useAtomValue(auctionsVersionAtom);
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export function SaleDialog({
     known !== null && item.owner !== '' && known.owner !== item.owner;
   const price = known ? (known.forSale ? known.price : null) : item.price;
 
-  const run = async (action: () => Promise<boolean>) => {
+  const run = async (action: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(true);
     try {
@@ -96,6 +98,19 @@ export function SaleDialog({
     }
   };
 
+  // Hub would ask to pay whatever the name costs by then.
+  const buy = async () => {
+    const seller = known?.owner ?? item.owner;
+    const state = await fetchNameState(item.name);
+    if (state) setLive(state);
+    const same =
+      !!state?.forSale &&
+      state.price === price &&
+      (!seller || state.owner === seller);
+    setStopped(same ? null : state ? 'changed' : 'unchecked');
+    if (same) await onBuy(item.name);
+  };
+
   let priceBox: ReactNode = null;
   if (changedHands) {
     priceBox = (
@@ -103,7 +118,7 @@ export function SaleDialog({
     );
   } else if (price === null) {
     // An auction without a price on chain needs no word about it.
-    if (!item.auction)
+    if (!item.auction || stopped)
       priceBox =
         live === 'loading' ? (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -142,7 +157,17 @@ export function SaleDialog({
         primaryForSale={primaryForSale}
         buying={buying}
         disabled={busy || pending}
-        onBuy={() => run(() => onBuy(item.name))}
+        stopped={
+          stopped === 'changed'
+            ? t('core:market.price_changed', {
+                price: formatQort(price),
+                ...cap,
+              })
+            : stopped === 'unchecked'
+              ? t('core:market.buy_unchecked', cap)
+              : null
+        }
+        onBuy={() => run(buy)}
       />
     );
   }
@@ -236,6 +261,8 @@ interface BuyBoxProps {
   primaryForSale: boolean;
   buying: boolean;
   disabled: boolean;
+  /** Why the last press on Buy bought nothing. */
+  stopped: string | null;
   onBuy: () => void;
 }
 
@@ -247,6 +274,7 @@ function BuyBox({
   primaryForSale,
   buying,
   disabled,
+  stopped,
   onBuy,
 }: BuyBoxProps) {
   const { t } = useTranslation(['core']);
@@ -278,6 +306,11 @@ function BuyBox({
           <dd>{qort(typeof balance === 'number' ? balance : null)}</dd>
         </Facts>
       </Box>
+      {stopped ? (
+        <Alert severity="warning" role="status">
+          {stopped}
+        </Alert>
+      ) : null}
       {buying ? (
         <Alert severity="info">{t('core:market.buy_pending', cap)}</Alert>
       ) : primaryForSale ? (

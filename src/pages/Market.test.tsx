@@ -297,6 +297,71 @@ describe('Buying', () => {
     ).toBeInTheDocument();
   });
 
+  describe('what changed since it was opened', () => {
+    const open = async () => {
+      mockQortalRequest('BUY_NAME', { signature: 'sig', name: 'cheap' });
+      renderMarket();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Buy: cheap' })
+      );
+      const dialog = screen.getByRole('dialog', { name: 'cheap' });
+      const buy = await within(dialog).findByRole('button', {
+        name: 'Buy for 2.5 QORT',
+      });
+      await waitFor(() => expect(buy).toBeEnabled());
+      return { dialog, buy };
+    };
+
+    it('shows a new price, and buys at that one only when asked again', async () => {
+      const { dialog, buy } = await open();
+      // The seller took it off sale and listed it again, for more.
+      mockFetchRoute('/names/cheap', {
+        ...nameState('cheap'),
+        salePrice: '50',
+      });
+      await userEvent.click(buy);
+      expect(
+        await within(dialog).findByText(
+          'The price has changed to 50 QORT. Nothing was bought'
+        )
+      ).toBeInTheDocument();
+      expect(qortalCallsFor('BUY_NAME')).toEqual([]);
+      const again = within(dialog).getByRole('button', {
+        name: 'Buy for 50 QORT',
+      });
+      await waitFor(() => expect(again).toBeEnabled());
+      await userEvent.click(again);
+      await waitFor(() => expect(qortalCallsFor('BUY_NAME')).toHaveLength(1));
+      expect(
+        within(dialog).queryByText(/The price has changed/)
+      ).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'it is off sale',
+        { ...nameState('cheap'), isForSale: false },
+        "It's no longer for sale",
+      ],
+      [
+        'somebody else has it',
+        { ...nameState('cheap'), owner: ME },
+        'It has changed hands since the list was loaded',
+      ],
+      [
+        "the node can't say",
+        () => new Response('busy', { status: 500 }),
+        "Your node couldn't check the price, so nothing was bought. Try again",
+      ],
+    ])('buys nothing when %s', async (_when, state, says) => {
+      const { dialog, buy } = await open();
+      mockFetchRoute('/names/cheap', state);
+      await userEvent.click(buy);
+      expect(await within(dialog).findByText(says)).toBeInTheDocument();
+      expect(qortalCallsFor('BUY_NAME')).toEqual([]);
+    });
+  });
+
   it('takes exactly the price and the fee as enough', async () => {
     // In floating point, 0.28 + 0.01 is a little more than 0.29.
     vi.mocked(useQortBalance).mockReturnValue({
