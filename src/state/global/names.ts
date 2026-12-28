@@ -175,6 +175,12 @@ export const untrackTxAtom = atom(
   }
 );
 
+/**
+ * Bumped once a block has one of the account's transactions, so its names and
+ * its primary one are read again: Core decides the primary one.
+ */
+export const namesVersionAtom = atom(0);
+
 /** What a transaction changes in the lists once a block has it. */
 export const applyTxAtom = atom(null, (_get, set, tx: NameTx) => {
   const own = (name: string) =>
@@ -214,6 +220,7 @@ export const applyTxAtom = atom(null, (_get, set, tx: NameTx) => {
       own(tx.name);
       break;
   }
+  set(namesVersionAtom, (n) => n + 1);
 });
 
 export const sortedPendingTxsByCategoryAtom = (category: string) =>

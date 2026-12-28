@@ -1,8 +1,11 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
-import { describe, expect, it, vi } from 'vitest';
-import { useHandleNameData } from './useHandleNameData';
-import { PendingTxsProvider } from '../state/contexts/PendingTxsProvider';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FOR_SALE_REFRESH_MS, useHandleNameData } from './useHandleNameData';
+import {
+  PendingTxsProvider,
+  TX_CHECK_INTERVAL,
+} from '../state/contexts/PendingTxsProvider';
 import {
   forSaleAtom,
   forSaleStatusAtom,
@@ -22,8 +25,9 @@ vi.mock('qapp-core', () =>
   import('../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
 );
 
+let actions: ReturnType<typeof useHandleNameData>;
 const Loader = () => {
-  useHandleNameData();
+  actions = useHandleNameData();
   return null;
 };
 
@@ -109,5 +113,111 @@ describe('useHandleNameData', () => {
     expect(fetchCallsFor('/names/primary/')).toEqual([
       '/names/primary/QTestAddress',
     ]);
+  });
+});
+
+describe('the names, read again while the app is open', () => {
+  /** The account as the node has it now. */
+  let owned: string[];
+  let primary: string;
+  let down: boolean;
+  const store = () => {
+    const made = createStore();
+    renderLoader(made);
+    return made;
+  };
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  const shown = (made: ReturnType<typeof createStore>) => ({
+    names: made.get(namesAtom).map((item) => item.name),
+    primary: made.get(primaryNameAtom),
+    status: made.get(namesStatusAtom),
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    owned = [];
+    primary = '';
+    down = false;
+    mockFetchRoute('/names/forsale', []);
+    mockFetchRoute('/names/primary/', () =>
+      down
+        ? new Response('', { status: 500 })
+        : primary
+          ? { name: primary }
+          : {}
+    );
+    mockQortalRequest('GET_ACCOUNT_NAMES', () => {
+      if (down) throw new Error('Failed to fetch');
+      return owned.map((name) => ({ name, owner: 'QTestAddress' }));
+    });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('a first name is the primary one as soon as its block is there', async () => {
+    const made = store();
+    await wait(100);
+    expect(shown(made)).toEqual({ names: [], primary: '', status: 'ready' });
+
+    act(() =>
+      made.set(pendingTxsAtom, {
+        REGISTER_NAME: {
+          a: { ...registration('alice', 'a'), creatorAddress: 'QTestAddress' },
+        },
+      } as unknown as PendingTxsState)
+    );
+    mockFetchRoute('/transactions/signature/', { blockHeight: 42 });
+    owned = ['alice'];
+    primary = 'alice';
+    await wait(TX_CHECK_INTERVAL + 100);
+    expect(shown(made)).toEqual({
+      names: ['alice'],
+      primary: 'alice',
+      status: 'ready',
+    });
+  });
+
+  it('a name sold meanwhile leaves the list within two minutes', async () => {
+    owned = ['alice', 'spare'];
+    primary = 'alice';
+    const made = store();
+    await wait(100);
+    expect(shown(made).names).toEqual(['alice', 'spare']);
+    owned = ['alice'];
+    await wait(FOR_SALE_REFRESH_MS + 100);
+    expect(shown(made).names).toEqual(['alice']);
+  });
+
+  it('keeps what it has while the node is away', async () => {
+    owned = ['alice'];
+    primary = 'alice';
+    const made = store();
+    await wait(100);
+    down = true;
+    await wait(3 * FOR_SALE_REFRESH_MS);
+    expect(shown(made)).toEqual({
+      names: ['alice'],
+      primary: 'alice',
+      status: 'ready',
+    });
+  });
+
+  it('Try again reads the primary name too', async () => {
+    down = true;
+    const made = store();
+    await wait(100);
+    expect(shown(made)).toEqual({ names: [], primary: '', status: 'error' });
+    down = false;
+    owned = ['alice'];
+    primary = 'alice';
+    await act(() => actions.reloadMyNames());
+    expect(shown(made)).toEqual({
+      names: ['alice'],
+      primary: 'alice',
+      status: 'ready',
+    });
   });
 });
