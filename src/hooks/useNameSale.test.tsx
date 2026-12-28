@@ -10,6 +10,7 @@ import {
   forSaleAtom,
   namesAtom,
   pendingTxsAtom,
+  type PendingTxsState,
   type TransactionCategory,
 } from '../state/global/names';
 import { mockFetchRoute, mockQortalRequest, qortalCalls } from '../test/setup';
@@ -112,6 +113,27 @@ describe('selling a name', () => {
     );
     expect(qortalCalls).toEqual([]);
   });
+
+  // Core takes the other one first, and then no block takes the sale.
+  it.each(['REGISTER_NAME', 'BUY_NAME'] as const)(
+    'refuses the primary name while a second one is on its way: %s',
+    async (type) => {
+      const onResult = vi.fn();
+      const store = setup({ primaryName: 'alice', totalNames: 1, onResult });
+      store.set(namesAtom, [{ name: 'alice', owner: 'QTestAddress' }]);
+      store.set(pendingTxsAtom, {
+        [type]: {
+          sig: { type, name: 'bob', signature: 'sig', status: 'PENDING' },
+        },
+      } as unknown as PendingTxsState);
+      await userEvent.click(screen.getByRole('button', { name: 'sell alice' }));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+      expect(showError).toHaveBeenCalledWith(
+        'Cannot sell primary name while having other names'
+      );
+      expect(qortalCalls).toEqual([]);
+    }
+  );
 
   it('warns before selling the primary name when it is the only one', async () => {
     mockQortalRequest('SELL_NAME', { signature: 'sig1', name: 'alice' });

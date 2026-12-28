@@ -1,4 +1,4 @@
-import { useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 import {
   dismissToast,
   showError,
@@ -12,7 +12,7 @@ import {
   PrimarySellWarning,
   SellNameModal,
 } from '../components/names/SellDialogs';
-import { auctionsVersionAtom } from '../state/global/names';
+import { auctionsVersionAtom, comingNamesAtom } from '../state/global/names';
 import type { SaleChoice } from '../utils/auctionForm';
 import { useModal } from './useModal';
 import { useNameAction } from './useNameAction';
@@ -30,6 +30,7 @@ export function useNameSale() {
   const { auth } = useGlobal();
   const send = useNameAction();
   const bumpAuctions = useSetAtom(auctionsVersionAtom);
+  const coming = useAtomValue(comingNamesAtom);
   const modalFunctions = useModal<{ name: string }>();
   const modalFunctionsSellName = useModal<string, SaleChoice>();
 
@@ -70,13 +71,14 @@ export function useNameSale() {
     }
   };
 
-  // Core refuses SELL_NAME for the primary name while the account owns others.
+  // Core refuses SELL_NAME for the primary name while the account owns others,
+  // the ones on their way included once a block has them.
   const primaryRefused = (
     name: string,
     primaryName: string,
     totalNames: number
   ): boolean => {
-    if (name !== primaryName || totalNames <= 1) return false;
+    if (name !== primaryName || totalNames + coming <= 1) return false;
     showError(
       t('core:sell_name.responses.error1', {
         postProcess: 'capitalizeFirstChar',

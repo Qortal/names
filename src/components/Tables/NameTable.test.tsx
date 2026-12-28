@@ -255,6 +255,26 @@ describe('NameTable guards', () => {
     }
   });
 
+  it('locks the primary name while a second one is on its way', () => {
+    renderTable({
+      names: owned('alice'),
+      primaryName: 'alice',
+      pending: {
+        REGISTER_NAME: {
+          sig: {
+            type: 'REGISTER_NAME',
+            name: 'bob',
+            signature: 'sig',
+            timestamp: 1,
+            status: 'PENDING',
+          },
+        },
+      } as unknown as PendingTxsState,
+    });
+    for (const name of ['Sell', 'Update'])
+      expect(within(row('alice')).getByRole('button', { name })).toBeDisabled();
+  });
+
   it('holds nothing back for a transaction that got stuck', () => {
     renderTable({
       names: owned('alice', 'dave'),

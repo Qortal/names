@@ -15,11 +15,12 @@ import {
   MenuItem,
   Tooltip,
 } from '@mui/material';
-import { useAtom } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { styled } from '@mui/material/styles';
 import {
   forSaleAtom,
+  comingNamesAtom,
   isNamePendingTx,
   Names,
   pendingTxsAtom,
@@ -157,6 +158,8 @@ export const NameTable = ({
   const address = auth?.address || '';
   const [namesForSale] = useAtom(forSaleAtom);
   const [pendingTxs] = useAtom(pendingTxsAtom);
+  // The names on their way count for the guards on the primary name too.
+  const hasOthers = totalNames + useAtomValue(comingNamesAtom) > 1;
   const send = useNameAction();
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
@@ -239,7 +242,7 @@ export const NameTable = ({
 
   // The row buttons and the phone menu share these.
   const handleUpdate = async (name: string) => {
-    if (name === primaryName && totalNames > 1) {
+    if (name === primaryName && hasOthers) {
       showError(
         t('core:update_name.responses.error_primary', {
           postProcess: 'capitalizeFirstChar',
@@ -270,7 +273,7 @@ export const NameTable = ({
   // Nothing can start on a name while one of its transactions is pending.
   // A name in an auction stays as bidders saw it until the auction is ended
   // or closed, or the winner has it.
-  const primaryLocked = (row: NameRow) => row.isPrimary && totalNames > 1;
+  const primaryLocked = (row: NameRow) => row.isPrimary && hasOthers;
   const canUpdate = (row: NameRow) =>
     !primaryLocked(row) && !row.isSelling && !row.pending && !row.auction;
   const canSell = (row: NameRow) =>
