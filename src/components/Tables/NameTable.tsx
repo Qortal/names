@@ -15,31 +15,22 @@ import {
   MenuItem,
   Tooltip,
 } from '@mui/material';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom } from 'jotai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { styled } from '@mui/material/styles';
 import {
   forSaleAtom,
   isNamePendingTx,
   Names,
-  namesAtom,
   pendingTxsAtom,
 } from '../../state/global/names';
 import PersonIcon from '@mui/icons-material/Person';
 import { AvatarDialog } from '../names/AvatarDialog';
 import { NameAvatar } from '../names/NameAvatar';
 import { useModal } from '../../hooks/useModal';
-import {
-  dismissToast,
-  showError,
-  showLoading,
-  showSuccess,
-  Spacer,
-  useGlobal,
-  useQortBalance,
-} from 'qapp-core';
+import { showError, Spacer, useGlobal, useQortBalance } from 'qapp-core';
+import { useNameAction } from '../../hooks/useNameAction';
 import { useNameSale } from '../../hooks/useNameSale';
-import { useFetchNames } from '../../hooks/useFetchNames';
 import { Availability } from '../../interfaces';
 import { useNameAvailability } from '../../hooks/useNameAvailability';
 import { useAvatarStatuses, useUnitFee } from '../../hooks/useNamesApi';
@@ -160,12 +151,11 @@ export const NameTable = ({
   giftOffers = {},
   onGiftSent,
 }: NameTableProps) => {
-  const setNames = useSetAtom(namesAtom);
   const { auth } = useGlobal();
   const address = auth?.address || '';
   const [namesForSale] = useAtom(forSaleAtom);
   const [pendingTxs] = useAtom(pendingTxsAtom);
-  const setPendingTxs = useSetAtom(pendingTxsAtom);
+  const send = useNameAction();
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const phone = usePhoneLayout();
@@ -182,7 +172,6 @@ export const NameTable = ({
   const primaryForSale = usePrimaryForSale();
   const modalFunctionsUpdateName = useModal<{ name: string }>();
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
-  const { fetchPrimaryName } = useFetchNames();
   const sale = useNameSale();
 
   const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
@@ -246,7 +235,7 @@ export const NameTable = ({
     };
   }, [rows, sort, avatarStatuses]);
 
-  // The flows are unchanged; the row buttons and the phone menu share them.
+  // The row buttons and the phone menu share these.
   const handleUpdate = async (name: string) => {
     if (name === primaryName && totalNames > 1) {
       showError(
@@ -256,74 +245,12 @@ export const NameTable = ({
       );
       return;
     }
-    let loadId = null;
-
-    try {
-      const response = await modalFunctionsUpdateName.show({ name });
-      loadId = showLoading(
-        t('core:update_name.responses.loading', {
-          postProcess: 'capitalizeFirstChar',
-        })
-      );
-      if (typeof response !== 'string') throw new Error('Invalid name');
-
-      const res = await qortalRequest({
-        action: 'UPDATE_NAME',
-        newName: response,
-        oldName: name,
-      });
-      showSuccess(
-        t('core:update_name.responses.success', {
-          postProcess: 'capitalizeFirstChar',
-        })
-      );
-      setPendingTxs((prev) => {
-        return {
-          ...prev, // preserve existing categories
-          ['UPDATE_NAME']: {
-            ...(prev['UPDATE_NAME'] || {}), // preserve existing transactions in this category
-            [res.signature]: {
-              ...res,
-              status: 'PENDING',
-              callback: () => {
-                setNames((prev) => {
-                  const copyArray = [...prev];
-                  const findIndex = copyArray.findIndex(
-                    (item) => item.name === res.name
-                  );
-                  if (findIndex === -1) return copyArray;
-                  copyArray[findIndex] = {
-                    name: res.newName,
-                    owner: res.creatorAddress,
-                  };
-                  return copyArray;
-                });
-                fetchPrimaryName(address);
-              },
-            }, // add or overwrite this transaction
-          },
-        };
-      });
-    } catch (error) {
-      // A cancelled dialog rejects with no value: nothing went wrong.
-      if (error === undefined) return;
-      if (error instanceof Error) {
-        showError(error?.message);
-        return;
-      }
-      showError(
-        t('core:update_name.responses.error', {
-          postProcess: 'capitalizeFirstChar',
-        })
-      );
-      console.log('error', error);
-    } finally {
-      if (loadId) {
-        dismissToast(loadId);
-      }
-    }
-
-    // Your logic here
+    // A cancelled dialog rejects: there is nothing to do then.
+    const newName = await modalFunctionsUpdateName
+      .show({ name })
+      .catch(() => null);
+    if (typeof newName === 'string')
+      await send({ action: 'UPDATE_NAME', newName, oldName: name });
   };
 
   // Selling and taking off sale are shared with Names for sale.

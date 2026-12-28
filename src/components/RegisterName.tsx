@@ -7,23 +7,16 @@ import {
   DialogTitle,
   Tooltip,
 } from '@mui/material';
-import {
-  dismissToast,
-  showError,
-  showLoading,
-  showSuccess,
-  useGlobal,
-  useQortBalance,
-} from 'qapp-core';
+import { useGlobal, useQortBalance } from 'qapp-core';
 import { useMemo, useState, type ReactElement } from 'react';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom } from 'jotai';
 import {
   forSaleAtom,
-  namesAtom,
   pendingTxsAtom,
   primaryNameAtom,
 } from '../state/global/names';
 import { Availability } from '../interfaces';
+import { useNameAction } from '../hooks/useNameAction';
 import { useNameAvailability } from '../hooks/useNameAvailability';
 import { useUnitFee } from '../hooks/useNamesApi';
 import { NameField } from './names/NameField';
@@ -52,14 +45,13 @@ const RegisterName = ({
 
   const [isOpen, setIsOpen] = useState(false);
   const { value: balance } = useQortBalance();
-  const setNames = useSetAtom(namesAtom);
   const [namesForSale] = useAtom(forSaleAtom);
   const [primaryName] = useAtom(primaryNameAtom);
   const [pendingTxs] = useAtom(pendingTxsAtom);
   const address = useGlobal().auth.address;
   const [nameValue, setNameValue] = useState('');
   const nameCheck = useNameAvailability(nameValue);
-  const setPendingTxs = useSetAtom(pendingTxsAtom);
+  const send = useNameAction();
 
   const [isLoadingRegisterName, setIsLoadingRegisterName] = useState(false);
   const nameFee = useUnitFee('REGISTER_NAME');
@@ -86,59 +78,10 @@ const RegisterName = ({
     if (!address) return;
     // Enter submits without leaving the field, so trim here as blur does.
     const name = nameValue.trim();
-    const loadId = showLoading(
-      t('core:new_name.responses.loading', {
-        postProcess: 'capitalizeFirstChar',
-      })
-    );
-    try {
-      setIsLoadingRegisterName(true);
-      const res = await qortalRequest({
-        action: 'REGISTER_NAME',
-        name,
-      });
-      setPendingTxs((prev) => {
-        return {
-          ...prev, // preserve existing categories
-          ['REGISTER_NAME']: {
-            ...(prev['REGISTER_NAME'] || {}), // preserve existing transactions in this category
-            [res.signature]: {
-              ...res,
-              status: 'PENDING',
-              callback: () => {
-                setNames((prev) => [
-                  ...prev,
-                  {
-                    name: res.name,
-                    owner: res.creatorAddress,
-                  },
-                ]);
-              },
-            }, // add or overwrite this transaction
-          },
-        };
-      });
-      showSuccess(
-        t('core:new_name.responses.success', {
-          postProcess: 'capitalizeFirstChar',
-        })
-      );
-      setNameValue('');
-      setIsOpen(false);
-    } catch (error) {
-      if (error instanceof Error) {
-        showError(error.message);
-      } else {
-        showError(
-          t('core:new_name.responses.error', {
-            postProcess: 'capitalizeFirstChar',
-          })
-        );
-      }
-    } finally {
-      setIsLoadingRegisterName(false);
-      dismissToast(loadId);
-    }
+    setIsLoadingRegisterName(true);
+    const sent = await send({ action: 'REGISTER_NAME', name });
+    setIsLoadingRegisterName(false);
+    if (sent) close();
   };
 
   const cap = { postProcess: 'capitalizeFirstChar' };

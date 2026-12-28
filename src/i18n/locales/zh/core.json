@@ -327,6 +327,8 @@
     "SELL_NAME": "正在挂牌出售 {{name}}",
     "CANCEL_SELL_NAME": "正在取消出售 {{name}}",
     "BUY_NAME": "正在购买 {{name}}",
+    "unanswered": "尚无答复，正在查找",
+    "no_answer": "Qortal 未及时答复，但操作可能已经成功。Names 会继续查找：请等结果出来后再重试",
     "hint": "将在下一个区块确认，通常需要一到两分钟"
   },
   "settings": {

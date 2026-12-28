@@ -1,11 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { showError } from 'qapp-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
 import {
+  applyTxAtom,
   forSaleAtom,
   namesAtom,
   pendingTxsAtom,
@@ -56,14 +57,14 @@ function setup(props: Parameters<typeof Harness>[0] = {}) {
   return store;
 }
 
-/** Runs the callback a confirmed transaction would run. */
+/** Changes the lists as they do once a block has the transaction. */
 function confirm(
   store: ReturnType<typeof createStore>,
   type: TransactionCategory
 ) {
   const txs = Object.values(store.get(pendingTxsAtom)[type] ?? {});
   expect(txs).toHaveLength(1);
-  txs[0].callback?.();
+  store.set(applyTxAtom, txs[0]);
 }
 
 beforeEach(() => {
@@ -192,16 +193,75 @@ describe('buying a name', () => {
       { name: 'bob', owner: 'QTestAddress' },
     ]);
   });
+});
 
-  it('says so when Hub refuses', async () => {
-    mockQortalRequest('BUY_NAME', () => {
-      throw new Error('User declined request');
+describe('an approval after 40 seconds', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['CANCEL_SELL_NAME', 'take alice off sale', 'alice'],
+    ['BUY_NAME', 'buy bob', 'bob'],
+  ] as const)('%s: it was sent', async (action, button, name) => {
+    mockQortalRequest(
+      action,
+      () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                type: action,
+                signature: 'slow',
+                name,
+                creatorAddress: 'QTestAddress',
+                timestamp: Date.now(),
+              }),
+            40_000
+          )
+        )
+    );
+    const onResult = vi.fn();
+    const store = setup({ onResult });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole('button', { name: button }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45_000);
     });
+    expect(showError).not.toHaveBeenCalled();
+    expect(onResult).toHaveBeenCalledWith(true);
+    expect(Object.keys(store.get(pendingTxsAtom)[action] ?? {})).toEqual([
+      'slow',
+    ]);
+  });
+});
+
+describe('an action Hub refuses', () => {
+  const refuse = (error: unknown) => () => {
+    throw error;
+  };
+
+  it("shows Hub's reason", async () => {
+    // Hub answers an app with an object, never with an Error.
+    mockQortalRequest(
+      'BUY_NAME',
+      refuse({ error: 'Name is not for sale', message: 'Name is not for sale' })
+    );
     const onResult = vi.fn();
     const store = setup({ onResult });
     await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
-    expect(showError).toHaveBeenCalledWith('User declined request');
+    expect(showError).toHaveBeenCalledWith(
+      'Unable to purchase name: Name is not for sale'
+    );
     expect(store.get(pendingTxsAtom)).toEqual({});
+  });
+
+  it('says nothing when the person refused it', async () => {
+    mockQortalRequest('BUY_NAME', refuse({ error: 'User declined request' }));
+    const onResult = vi.fn();
+    setup({ onResult });
+    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+    expect(showError).not.toHaveBeenCalled();
   });
 });

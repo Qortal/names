@@ -34,7 +34,22 @@ export function qortalCallsFor(action: string): Array<Record<string, unknown>> {
   return qortalCalls.filter((call) => call.action === action);
 }
 
-const qortalRequestMock = vi.fn(async (request: Record<string, unknown>) => {
+/**
+ * How long the node's q-apps.js waits for an answer, by action. Every other
+ * action has 30 seconds, however long the person takes to approve it in Hub.
+ */
+const HOUR_MS = 3_600_000;
+const NODE_LIMITS: Record<string, number> = {
+  GET_USER_ACCOUNT: HOUR_MS,
+  SIGN_TRANSACTION: HOUR_MS,
+  DECRYPT_DATA: HOUR_MS,
+  PUBLISH_QDN_RESOURCE: HOUR_MS,
+  FETCH_QDN_RESOURCE: 60_000,
+  SEND_COIN: 300_000,
+};
+
+/** Answers a request as q-apps.js does: by the handler, or once time is up. */
+async function answer(request: Record<string, unknown>, limitMs: number) {
   qortalCalls.push(request);
   const handler = qortalHandlers.get(String(request.action));
   if (!handler) {
@@ -42,11 +57,33 @@ const qortalRequestMock = vi.fn(async (request: Record<string, unknown>) => {
       `qortalRequest mock: no handler for ${String(request.action)}`
     );
   }
-  return handler(request);
-});
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeUp = new Promise<never>((_resolve, reject) => {
+    // A string, as q-apps.js rejects with.
+    timer = setTimeout(() => reject('The request timed out'), limitMs);
+  });
+  try {
+    return await Promise.race([(async () => handler(request))(), timeUp]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const qortalRequestMock = vi.fn((request: Record<string, unknown>) =>
+  answer(request, NODE_LIMITS[String(request.action)] ?? 30_000)
+);
+const qortalRequestWithTimeoutMock = vi.fn(
+  (request: Record<string, unknown>, limitMs: number) =>
+    answer(request, limitMs)
+);
 
 Object.defineProperty(globalThis, 'qortalRequest', {
   value: qortalRequestMock,
+  writable: true,
+  configurable: true,
+});
+Object.defineProperty(globalThis, 'qortalRequestWithTimeout', {
+  value: qortalRequestWithTimeoutMock,
   writable: true,
   configurable: true,
 });

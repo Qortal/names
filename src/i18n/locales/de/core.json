@@ -327,6 +327,8 @@
     "SELL_NAME": "{{name}} wird zum Verkauf angeboten",
     "CANCEL_SELL_NAME": "{{name}} wird vom Markt genommen",
     "BUY_NAME": "{{name}} wird gekauft",
+    "unanswered": "noch keine Antwort, wird gesucht",
+    "no_answer": "Qortal hat nicht rechtzeitig geantwortet, aber es kann trotzdem durchgegangen sein. Names sucht weiter danach: Warte das ab, bevor du es noch einmal versuchst",
     "hint": "bestätigt mit dem nächsten Block, meist innerhalb von ein bis zwei Minuten"
   },
   "settings": {
