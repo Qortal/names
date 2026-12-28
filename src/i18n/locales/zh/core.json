@@ -37,7 +37,6 @@
     "name_unavailable": "{{name}} 不可用",
     "checking_name": "正在检查名称是否已存在",
     "responses": {
-      "success": "名称注册成功",
       "error": "无法注册名称",
       "loading": "正在注册名称...请稍候"
     },
@@ -57,7 +56,6 @@
   "update_name": {
     "responses": {
       "loading": "正在更新名称...请稍候",
-      "success": "名称更新成功",
       "error": "无法更新名称",
       "error_primary": "拥有其他名称时无法更新主名称"
     },
@@ -70,7 +68,6 @@
   "sell_name": {
     "responses": {
       "loading": "正在上架名称出售...请稍候",
-      "success": "名称已上架出售",
       "error1": "拥有其他名称时无法出售主名称",
       "error2": "无法上架名称出售",
       "error3": "无效的价格"
@@ -84,7 +81,6 @@
   "cancel_name": {
     "responses": {
       "loading": "正在从市场移除名称...请稍候",
-      "success": "名称已从市场移除",
       "error": "无法从市场移除名称"
     }
   },
@@ -129,7 +125,6 @@
   "market": {
     "responses": {
       "loading": "正在尝试购买名称...请稍候",
-      "success": "名称购买成功",
       "error": "无法购买名称"
     },
     "count_one": "{{count}} 个待售名称",
@@ -336,6 +331,7 @@
   },
   "pending": {
     "title": "待处理交易",
+    "sent": "已发送：{{what}}。将在下一个区块确认，通常需要一到两分钟",
     "REGISTER_NAME": "正在注册 {{name}}",
     "UPDATE_NAME": "正在将 {{name}} 改名为 {{newName}}",
     "SELL_NAME": "正在挂牌出售 {{name}}",

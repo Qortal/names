@@ -10,32 +10,28 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sendNameAction, type NameAction } from '../api/nameActions';
 import { trackTxAtom } from '../state/global/names';
+import { describeTx } from '../utils/describeTx';
 
-/** What each says while it is sent, once it was, and when it wasn't. */
+/** What each says while it is sent, and when it wasn't. */
 const TEXTS = {
   REGISTER_NAME: {
     loading: 'core:new_name.responses.loading',
-    success: 'core:new_name.responses.success',
     error: 'core:new_name.responses.error',
   },
   UPDATE_NAME: {
     loading: 'core:update_name.responses.loading',
-    success: 'core:update_name.responses.success',
     error: 'core:update_name.responses.error',
   },
   SELL_NAME: {
     loading: 'core:sell_name.responses.loading',
-    success: 'core:sell_name.responses.success',
     error: 'core:sell_name.responses.error2',
   },
   CANCEL_SELL_NAME: {
     loading: 'core:cancel_name.responses.loading',
-    success: 'core:cancel_name.responses.success',
     error: 'core:cancel_name.responses.error',
   },
   BUY_NAME: {
     loading: 'core:market.responses.loading',
-    success: 'core:market.responses.success',
     error: 'core:market.responses.error',
   },
 } as const;
@@ -65,7 +61,12 @@ export function useNameAction() {
         switch (outcome.kind) {
           case 'sent':
             track(outcome.tx);
-            showSuccess(t(texts.success, cap));
+            showSuccess(
+              t('core:pending.sent', {
+                what: describeTx(outcome.tx, t),
+                ...cap,
+              })
+            );
             return true;
           case 'unknown':
             track(outcome.tx, 'UNANSWERED');

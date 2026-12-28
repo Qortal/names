@@ -37,7 +37,6 @@
     "name_unavailable": "{{name}} is unavailable",
     "checking_name": "checking if name already exists",
     "responses": {
-      "success": "successfully registered the name",
       "error": "unable to register name",
       "loading": "registering name... please wait"
     },
@@ -57,7 +56,6 @@
   "update_name": {
     "responses": {
       "loading": "updating name... please wait",
-      "success": "successfully updated name",
       "error": "unable to update name",
       "error_primary": "cannot update primary name while having other names"
     },
@@ -70,7 +68,6 @@
   "sell_name": {
     "responses": {
       "loading": "placing name for sale... please wait",
-      "success": "placed name for sale",
       "error1": "cannot sell primary name while having other names",
       "error2": "unable to place name for sale",
       "error3": "invalid price"
@@ -84,7 +81,6 @@
   "cancel_name": {
     "responses": {
       "loading": "removing name from market... please wait",
-      "success": "removed name from market",
       "error": "unable to remove name from market"
     }
   },
@@ -129,7 +125,6 @@
   "market": {
     "responses": {
       "loading": "attempting to purchase name... please wait",
-      "success": "purchased name",
       "error": "unable to purchase name"
     },
     "count_one": "{{count}} name for sale",
@@ -336,6 +331,7 @@
   },
   "pending": {
     "title": "pending transactions",
+    "sent": "sent: {{what}}. Confirmed with the next block, usually within a minute or two",
     "REGISTER_NAME": "registering {{name}}",
     "UPDATE_NAME": "renaming {{name}} to {{newName}}",
     "SELL_NAME": "listing {{name}} for sale",

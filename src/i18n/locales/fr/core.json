@@ -37,7 +37,6 @@
     "name_unavailable": "{{name}} n’est pas disponible",
     "checking_name": "vérification de l’existence du nom",
     "responses": {
-      "success": "nom enregistré avec succès",
       "error": "impossible d'enregistrer le nom",
       "loading": "enregistrement du nom... veuillez patienter"
     },
@@ -57,7 +56,6 @@
   "update_name": {
     "responses": {
       "loading": "mise à jour du nom... veuillez patienter",
-      "success": "nom mis à jour avec succès",
       "error": "impossible de mettre à jour le nom",
       "error_primary": "impossible de mettre à jour le nom principal si d'autres noms existent"
     },
@@ -70,7 +68,6 @@
   "sell_name": {
     "responses": {
       "loading": "mise en vente du nom... veuillez patienter",
-      "success": "nom mis en vente",
       "error1": "impossible de vendre le nom principal si d'autres noms existent",
       "error2": "impossible de mettre le nom en vente",
       "error3": "prix invalide"
@@ -84,7 +81,6 @@
   "cancel_name": {
     "responses": {
       "loading": "retrait du nom du marché... veuillez patienter",
-      "success": "nom retiré du marché",
       "error": "impossible de retirer le nom du marché"
     }
   },
@@ -129,7 +125,6 @@
   "market": {
     "responses": {
       "loading": "tentative d'achat du nom... veuillez patienter",
-      "success": "nom acheté avec succès",
       "error": "impossible d’acheter le nom"
     },
     "count_one": "{{count}} nom en vente",
@@ -336,6 +331,7 @@
   },
   "pending": {
     "title": "transactions en attente",
+    "sent": "envoyé : {{what}}. Confirmé au prochain bloc, généralement en une à deux minutes",
     "REGISTER_NAME": "enregistrement de {{name}}",
     "UPDATE_NAME": "renommage de {{name}} en {{newName}}",
     "SELL_NAME": "mise en vente de {{name}}",

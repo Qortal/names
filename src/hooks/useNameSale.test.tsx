@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import { showError } from 'qapp-core';
+import { showError, showSuccess } from 'qapp-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
@@ -232,6 +232,20 @@ describe('an approval after 40 seconds', () => {
     expect(Object.keys(store.get(pendingTxsAtom)[action] ?? {})).toEqual([
       'slow',
     ]);
+  });
+});
+
+describe('an action that was sent', () => {
+  it("says that it was sent, and doesn't call it done", async () => {
+    mockQortalRequest('BUY_NAME', { signature: 'sig-bob', name: 'bob' });
+    vi.mocked(showSuccess).mockClear();
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
+    await waitFor(() =>
+      expect(showSuccess).toHaveBeenCalledWith(
+        'Sent: buying bob. Confirmed with the next block, usually within a minute or two'
+      )
+    );
   });
 });
 
