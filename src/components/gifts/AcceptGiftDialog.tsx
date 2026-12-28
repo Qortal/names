@@ -280,7 +280,8 @@ export function AcceptGiftDialog({
           </Typography>
         </Box>
       </DialogTitle>
-      <DialogContent dividers>
+      {/* Nothing in it can be focused while it waits: this lets keys scroll it. */}
+      <DialogContent dividers tabIndex={0}>
         <Stack spacing={3}>
           <DialogSection
             id="accept-gift-comes"
