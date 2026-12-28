@@ -24,7 +24,7 @@ import { coreText, isSaleUsed } from './signedSale';
  * - none: the recipient hasn't bought the name with this gift;
  * - due: they paid it, and it wasn't sent back;
  * - sent: it was sent back;
- * - unknown: the node couldn't say.
+ * - unknown: the node couldn't say, or Qortal didn't say whether it sent it.
  */
 export type Payback = 'none' | 'due' | 'sent' | 'unknown';
 
@@ -107,9 +107,18 @@ function matchPurchases(
 
 /** Each payment of this session, by signature, and the gift it was made for. */
 const sentHere = new Map<string, { tx: ChainTx; giftId: string }>();
+/** The gifts whose payment was asked for in this session without an answer, and when. */
+const unanswered = new Map<string, number>();
+/** One that went out all the same has reached the node by then. */
+const LOOK_FOR_MS = 15 * 60_000;
+
+/** Whether a payment for it may still be on its way. */
+const isAwaited = (gift: Gift) =>
+  Date.now() < (unanswered.get(giftId(gift)) ?? -Infinity) + LOOK_FOR_MS;
 
 export function resetPaybacks(): void {
   sentHere.clear();
+  unanswered.clear();
 }
 
 /** Whether the payment came after the purchase. A clock may be wrong, so their blocks say it. */
@@ -214,7 +223,8 @@ export async function fetchPaybacks(
         !!tx &&
         (sentHere.get(tx.signature)?.giftId === giftId(gift) ||
           !unopened.some((row) => isNamed(row, gift.pkg.transferee.address)));
-      paybacks.set(gift, !tx ? 'due' : certain ? 'sent' : 'unknown');
+      if (tx) paybacks.set(gift, certain ? 'sent' : 'unknown');
+      else paybacks.set(gift, isAwaited(gift) ? 'unknown' : 'due');
     }
   } catch (error) {
     console.error('Failed to check the payments for gifts', error);
@@ -254,6 +264,10 @@ export async function payGiftBack(gift: Gift): Promise<PaybackOutcome> {
   const payback = await paybackNow(gift);
   if (payback === 'sent') return { kind: 'already' };
   if (payback !== 'due') return { kind: 'unchecked' };
+  const noAnswer = (): PaybackOutcome => {
+    unanswered.set(giftId(gift), Date.now());
+    return { kind: 'unanswered' };
+  };
   try {
     const answer = (await qortalRequest({
       action: 'SEND_COIN',
@@ -276,10 +290,10 @@ export async function payGiftBack(gift: Gift): Promise<PaybackOutcome> {
     // Hub hands the node's refusal back as an answer.
     return answer?.error !== undefined
       ? { kind: 'failed', message: hubMessage(answer) }
-      : { kind: 'unanswered' };
+      : noAnswer();
   } catch (error) {
     if (isHubDecline(error)) return { kind: 'declined' };
-    if (isHubTimeout(error)) return { kind: 'unanswered' };
+    if (isHubTimeout(error)) return noAnswer();
     return { kind: 'failed', message: hubMessage(error) };
   }
 }

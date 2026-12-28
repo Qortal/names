@@ -426,6 +426,43 @@ describe('sending the price back', () => {
     expect((await giverSees()).past).toEqual(['spare sent']);
   });
 
+  it.each([
+    // The node's own answer to a request that takes too long, or none at all.
+    ['times out', () => Promise.reject('The request timed out')],
+    ['comes empty', () => null],
+  ])("isn't asked for again when the answer %s", async (_how, answer) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockQortalRequest('SEND_COIN', answer);
+      const { leave } = await openCard();
+      await user.click(backButtons()[0]);
+      await waitFor(() =>
+        expect(showError).toHaveBeenCalledWith(
+          expect.stringMatching(/^Qortal didn't answer in time/),
+          expect.anything()
+        )
+      );
+      // It may be on its way: nobody can say yet.
+      const again = await screen.findByRole('button', { name: 'Check again' });
+      expect(backButtons()).toHaveLength(0);
+      await user.click(again);
+      await waitFor(() => expect(again).toBeEnabled());
+      expect(backButtons()).toHaveLength(0);
+      leave();
+      await vi.advanceTimersByTimeAsync(14 * MINUTE);
+      expect((await giverSees()).now).toEqual(['spare unknown']);
+      // It went out after all, or never will.
+      node.txs.push(paid('1.00000000', 170, { blockHeight: undefined }));
+      expect((await giverSees()).past).toEqual(['spare sent']);
+      node.txs.pop();
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect((await giverSees()).now).toEqual(['spare due']);
+      expect(qortalCallsFor('SEND_COIN')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends nothing when it was sent from elsewhere meanwhile', async () => {
     await openCard();
     node.txs.push(paid('1.00000000', 5));
