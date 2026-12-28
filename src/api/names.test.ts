@@ -10,6 +10,7 @@ import {
   ACCOUNT_NAMES_PAGE,
   fetchAccountNames,
   fetchNamesForSale,
+  fetchPrimaryName,
   FOR_SALE_MAX_PAGES,
   FOR_SALE_PAGE,
   AVATAR_BATCH,
@@ -112,9 +113,37 @@ describe('account names', () => {
     expect(qortalCallsFor('GET_ACCOUNT_NAMES')).toHaveLength(2);
   });
 
+  it.each([
+    [ACCOUNT_NAMES_PAGE, 2],
+    [ACCOUNT_NAMES_PAGE + 50, 1],
+  ])(
+    'are read no further when an answer has all %i of them',
+    async (count, reads) => {
+      // The node's q-apps.js leaves out the limit and the offset.
+      mockQortalRequest(
+        'GET_ACCOUNT_NAMES',
+        Array.from({ length: count }, (_, i) => ({
+          name: `n${i}`,
+          owner: 'Q1',
+        }))
+      );
+      expect(await fetchAccountNames('Q1')).toHaveLength(count);
+      expect(qortalCallsFor('GET_ACCOUNT_NAMES')).toHaveLength(reads);
+    }
+  );
+
   it('throws rather than report no names when the answer is not a list', async () => {
     mockQortalRequest('GET_ACCOUNT_NAMES', { error: 'node offline' });
     await expect(fetchAccountNames('Q1')).rejects.toThrow(/unexpected/);
+  });
+});
+
+describe('the primary name', () => {
+  it("is '' only when the node says that there is none", async () => {
+    mockFetchRoute('/names/primary/', { owner: 'Q1' });
+    expect(await fetchPrimaryName('Q1')).toBe('');
+    mockFetchRoute('/names/primary/', { error: 1, message: 'try later' });
+    await expect(fetchPrimaryName('Q1')).rejects.toThrow(/names\/primary/);
   });
 });
 

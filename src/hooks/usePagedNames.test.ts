@@ -76,6 +76,38 @@ describe('usePagedNames', () => {
     }
   );
 
+  it('reads no further for a query that is gone, or once the page is left', async () => {
+    // Nothing has a "%" here, so all of them are read for it.
+    const answers: Array<() => void> = [];
+    mockFetchRoute('/names/search', (url) =>
+      url.searchParams.get('query') === 'bob'
+        ? page(0, 1)
+        : new Promise((resolve) =>
+            answers.push(() =>
+              resolve(page(0, Number(url.searchParams.get('limit'))))
+            )
+          )
+    );
+    const { result, rerender, unmount } = renderHook(
+      ({ query }) => usePagedNames(query),
+      { initialProps: { query: '%' } }
+    );
+    const reads = () => fetchCallsFor('/names/search?query=%25').length;
+    const answer = () => act(async () => answers.pop()?.());
+    await waitFor(() => expect(reads()).toBe(1));
+    await answer();
+    await waitFor(() => expect(reads()).toBe(2));
+    rerender({ query: 'bob' });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await answer();
+    expect(reads()).toBe(2);
+    rerender({ query: '%' });
+    await waitFor(() => expect(reads()).toBe(3));
+    unmount();
+    await answer();
+    expect(reads()).toBe(3);
+  });
+
   it('keeps each name once when pages overlap', async () => {
     mockFetchRoute('/names', (url) =>
       Number(url.searchParams.get('offset')) === 0

@@ -1,9 +1,8 @@
 /**
  * Reads against the node that load whole lists or rarely change: lists come
  * in pages (never `limit=0`), fees are fetched once per session, and avatar
- * checks go out in batches and are kept for a few minutes. The write actions
- * (register, update, sell, cancel, buy, publish an avatar) stay in the
- * components that start them.
+ * checks go out in batches and are kept for a few minutes. The five actions
+ * on a name are in api/nameActions.ts.
  */
 import type { Names, NamesForSale } from '../state/global/names';
 
@@ -47,7 +46,10 @@ export async function fetchNamesForSale(
   return [...byName.values()];
 }
 
-/** GET_ACCOUNT_NAMES in pages of 100, instead of one request with `limit: 0`. */
+/**
+ * GET_ACCOUNT_NAMES in pages of 100. The node's q-apps.js leaves the limit and
+ * the offset out, so an answer can also have all of them, whatever the page.
+ */
 export async function fetchAccountNames(address: string): Promise<Names[]> {
   const byName = new Map<string, Names>();
   for (let page = 0; page < ACCOUNT_NAMES_MAX_PAGES; page++) {
@@ -61,8 +63,10 @@ export async function fetchAccountNames(address: string): Promise<Names[]> {
     if (!Array.isArray(batch)) {
       throw new Error('GET_ACCOUNT_NAMES: unexpected response');
     }
+    const known = byName.size;
     for (const row of batch as Names[]) byName.set(row.name, row);
-    if (batch.length < ACCOUNT_NAMES_PAGE) return [...byName.values()];
+    if (batch.length !== ACCOUNT_NAMES_PAGE || byName.size === known)
+      return [...byName.values()];
   }
   console.warn(
     `GET_ACCOUNT_NAMES: stopped after ${ACCOUNT_NAMES_MAX_PAGES} pages`
@@ -236,12 +240,13 @@ export interface NamesPage {
 async function fetchNameRows(
   query: string,
   offset: number,
-  limit: number
+  limit: number,
+  signal?: AbortSignal
 ): Promise<unknown[]> {
   const path = query
     ? `/names/search?query=${encodeURIComponent(query)}&prefix=false&limit=${limit}&offset=${offset}`
     : `/names?limit=${limit}&offset=${offset}&reverse=false`;
-  const res = await fetch(path);
+  const res = await fetch(path, { signal });
   if (!res.ok) throw new Error(`names failed: ${res.status}`);
   const rows: unknown = await res.json();
   if (!Array.isArray(rows)) throw new Error('names: unexpected response');
@@ -252,18 +257,21 @@ async function fetchNameRows(
  * A page of every registered name, or of the names containing `query`.
  * Core sorts both by name and matches the query without regard to case. It
  * reads `_` and `%` as "any character" and "anything", so with one of them
- * its rows are read on until a page of them has what was typed.
+ * its rows are read on until a page of them has what was typed, or `signal`
+ * ends it.
  */
 export async function fetchNamesPage(
   query: string,
-  offset: number
+  offset: number,
+  signal?: AbortSignal
 ): Promise<NamesPage> {
   const typed = query.trim();
   const loose = /[_%]/.test(typed);
   const limit = loose ? NAMES_SCAN_PAGE : NAMES_PAGE;
   const names: NameInfo[] = [];
   for (let from = offset; ; from += limit) {
-    const rows = await fetchNameRows(typed, from, limit);
+    const rows = await fetchNameRows(typed, from, limit, signal);
+    signal?.throwIfAborted();
     names.push(
       ...rows
         .filter(isNameInfo)
@@ -368,8 +376,9 @@ export async function fetchListingTimes(): Promise<Map<string, number>> {
  */
 export async function fetchPrimaryName(address: string): Promise<string> {
   const res = await fetch(`/names/primary/${encodeURIComponent(address)}`);
-  if (!res.ok) throw new Error(`names/primary failed: ${res.status}`);
-  const data = (await res.json()) as { name?: unknown } | null;
+  const data = (await res.json()) as { name?: unknown; error?: unknown } | null;
+  if (!res.ok || data?.error !== undefined)
+    throw new Error(`names/primary failed: ${res.status}`);
   return typeof data?.name === 'string' ? data.name : '';
 }
 
