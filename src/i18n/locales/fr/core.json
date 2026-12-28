@@ -85,6 +85,11 @@
       "error": "impossible de retirer le nom du marché"
     }
   },
+  "amount": {
+    "two_ways": "cela peut vouloir dire deux montants : saisissez {{whole}} ou {{decimal}}",
+    "unreadable": "saisissez seulement des chiffres, avec un point ou une virgule avant les décimales",
+    "named": "{{what}} : {{price}} QORT"
+  },
   "tooltips": {
     "primary_name": "il s'agit de votre nom principal (identité)"
   },

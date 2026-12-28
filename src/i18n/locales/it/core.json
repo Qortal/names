@@ -85,6 +85,11 @@
       "error": "impossibile rimuovere il nome dal mercato"
     }
   },
+  "amount": {
+    "two_ways": "può indicare due importi: scrivi {{whole}} oppure {{decimal}}",
+    "unreadable": "scrivi solo cifre, con un punto o una virgola prima dei decimali",
+    "named": "{{what}}: {{price}} QORT"
+  },
   "tooltips": {
     "primary_name": "questo è il tuo nome principale (identità)"
   },

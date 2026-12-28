@@ -85,6 +85,11 @@
       "error": "无法从市场移除名称"
     }
   },
+  "amount": {
+    "two_ways": "这可能表示两种金额：请输入 {{whole}} 或 {{decimal}}",
+    "unreadable": "请只输入数字，小数前用一个点或逗号",
+    "named": "{{what}}：{{price}} QORT"
+  },
   "tooltips": {
     "primary_name": "这是你的主名称（身份）"
   },

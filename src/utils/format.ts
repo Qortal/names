@@ -5,6 +5,14 @@ export function formatQort(value: number | string | null | undefined): string {
   return n.toLocaleString(undefined, { maximumFractionDigits: 8 });
 }
 
+/** A QORT amount as it can be typed into a field: no signs between thousands. */
+export function formatQortPlain(value: number): string {
+  return value.toLocaleString(undefined, {
+    maximumFractionDigits: 8,
+    useGrouping: false,
+  });
+}
+
 export function shortAddress(address: string): string {
   if (!address) return '';
   if (address.length <= 14) return address;

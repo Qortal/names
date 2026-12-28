@@ -4,8 +4,6 @@ import {
   defaultAuctionValues,
   endAfterDays,
   fromLocalInput,
-  parseAmount,
-  sanitizeAmountInput,
   toLocalInput,
 } from './auctionForm';
 
@@ -29,13 +27,20 @@ describe('the auction form', () => {
     expect(fromLocalInput('')).toBeNaN();
   });
 
-  it('takes amounts as typed, a comma as the point, at most 8 decimals', () => {
-    expect(sanitizeAmountInput('1,5')).toBe('1.5');
-    expect(sanitizeAmountInput('12abc.3.4')).toBe('12.34');
-    expect(sanitizeAmountInput('0.123456789')).toBe('0.12345678');
-    expect(parseAmount('2.5')).toBe(2.5);
-    expect(parseAmount('')).toBeNaN();
-    expect(parseAmount('.')).toBeNaN();
+  it('takes amounts as typed, and none it would have to guess', () => {
+    const form = { ...defaultAuctionValues(NOW), startingBid: '1,5' };
+    expect(auctionFromForm(form, NOW)).toMatchObject({
+      terms: { startingBid: 1.5 },
+    });
+    expect(auctionFromForm({ ...form, startingBid: '1,000' }, NOW)).toEqual({
+      problem: 'starting_bid',
+    });
+    expect(auctionFromForm({ ...form, reserve: '2,500' }, NOW)).toEqual({
+      problem: 'reserve_amount',
+    });
+    expect(auctionFromForm({ ...form, buyNow: '1.000,50' }, NOW)).toEqual({
+      problem: 'buy_now_amount',
+    });
   });
 
   it('gives terms opening now, or what is wrong with them', () => {

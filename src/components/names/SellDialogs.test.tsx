@@ -1,0 +1,127 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../i18n/i18n';
+import { resetNamesApiCaches } from '../../api/names';
+import type { ModalFunctionsSellName } from '../../hooks/useModal';
+import { mockFetchRoute } from '../../test/setup';
+import { SellNameModal } from './SellDialogs';
+
+vi.mock('qapp-core', () =>
+  import('../../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
+);
+
+beforeEach(() => {
+  resetNamesApiCaches();
+  mockFetchRoute('/transactions/unitfee', '1000000');
+});
+
+function openSell() {
+  const onOk = vi.fn();
+  const modal = {
+    isShow: true,
+    data: 'spare',
+    show: vi.fn(),
+    onOk,
+    onCancel: vi.fn(),
+  } as unknown as ModalFunctionsSellName;
+  render(<SellNameModal modalFunctionsSellName={modal} />);
+  return { onOk, user: userEvent.setup({ delay: null }) };
+}
+
+const priceField = () => screen.getByPlaceholderText('Choose selling price');
+const go = () => screen.getByRole('button', { name: 'Continue' });
+
+describe('the price of a name', () => {
+  it('asks what "1,000" means instead of selling for 1 QORT', async () => {
+    const { onOk, user } = openSell();
+    await user.type(priceField(), '1,000');
+    // It stays as typed, with what to type instead.
+    expect(priceField()).toHaveValue('1,000');
+    expect(
+      screen.getByText('This can mean two amounts: type 1000 or 1')
+    ).toBeInTheDocument();
+    expect(go()).toBeDisabled();
+    expect(onOk).not.toHaveBeenCalled();
+  });
+
+  it('asks for "1.000,50" with digits only', async () => {
+    const { user } = openSell();
+    await user.type(priceField(), '1.000,50');
+    expect(
+      screen.getByText(
+        'Type it with digits only, and one dot or comma before the decimals'
+      )
+    ).toBeInTheDocument();
+    expect(go()).toBeDisabled();
+  });
+
+  it('says beside the button what it will be sold for', async () => {
+    const { onOk, user } = openSell();
+    await user.type(priceField(), '1000');
+    expect(screen.getByText('Price: 1,000 QORT')).toBeInTheDocument();
+    expect(go()).toHaveAccessibleDescription('Price: 1,000 QORT');
+    await user.clear(priceField());
+    expect(screen.queryByText(/^Price:/)).toBeNull();
+    await user.type(priceField(), '2,5');
+    expect(screen.getByText('Price: 2.5 QORT')).toBeInTheDocument();
+    await user.click(go());
+    expect(onOk).toHaveBeenCalledWith({ kind: 'price', price: 2.5 });
+  });
+});
+
+describe('the amounts of an auction', () => {
+  const openAuction = async () => {
+    const all = openSell();
+    await all.user.click(screen.getByRole('button', { name: 'Auction' }));
+    return all;
+  };
+  const field = (name: RegExp) => screen.getByRole('textbox', { name });
+  const start = () => screen.getByRole('button', { name: 'Start the auction' });
+
+  it('asks what each one means instead of starting at another amount', async () => {
+    const { onOk, user } = await openAuction();
+    await user.type(field(/Starting bid/), '2,500');
+    expect(field(/Starting bid/)).toHaveValue('2,500');
+    expect(
+      screen.getByText('This can mean two amounts: type 2500 or 2,5')
+    ).toBeInTheDocument();
+    await user.click(start());
+    expect(onOk).not.toHaveBeenCalled();
+
+    await user.clear(field(/Starting bid/));
+    await user.type(field(/Starting bid/), '2500');
+    await user.type(field(/Reserve/), '5,000');
+    await user.click(start());
+    expect(onOk).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Check the reserve: a price above 0')
+    ).toBeInTheDocument();
+
+    await user.clear(field(/Reserve/));
+    await user.type(field(/Buy now/), '1.000,50');
+    await user.click(start());
+    expect(onOk).not.toHaveBeenCalled();
+  });
+
+  it('says beside the button what they are', async () => {
+    const { onOk, user } = await openAuction();
+    await user.type(field(/Starting bid/), '2,5');
+    await user.type(field(/Reserve/), '1000');
+    await user.type(field(/Buy now/), '2500');
+    expect(start()).toHaveAccessibleDescription(
+      'Starting bid: 2.5 QORT · Reserve: 1,000 QORT · Buy now: 2,500 QORT'
+    );
+    await user.click(start());
+    expect(onOk).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'auction',
+        terms: expect.objectContaining({
+          startingBid: 2.5,
+          reserve: 1000,
+          buyNow: 2500,
+        }),
+      })
+    );
+  });
+});

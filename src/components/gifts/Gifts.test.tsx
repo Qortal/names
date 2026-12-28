@@ -210,9 +210,22 @@ describe('Giving a name', () => {
     expect(send()).toBeDisabled();
     await user.clear(priceField());
     await user.type(priceField(), '1,5');
-    expect(priceField()).toHaveValue('1.5');
     expect(screen.queryByText(invalid)).toBeNull();
     expect(send()).toBeEnabled();
+    expect(send()).toHaveAccessibleDescription('Price: 1.5 QORT');
+  });
+
+  it('asks what "1,000" means instead of offering it for 1 QORT', async () => {
+    renderGive();
+    const user = userEvent.setup({ delay: null });
+    await user.type(toField(), 'Taker');
+    await lookedUp(`Taker · QRecipi…xxxxxx`);
+    await user.type(priceField(), '1,000');
+    expect(priceField()).toHaveValue('1,000');
+    expect(
+      screen.getByText('This can mean two amounts: type 1000 or 1')
+    ).toBeInTheDocument();
+    expect(send()).toBeDisabled();
   });
 
   it('signs the sale, then publishes it encrypted for both under the primary name', async () => {

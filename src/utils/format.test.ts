@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatQort, formatTimeLeft, shortAddress } from './format';
+import {
+  formatDate,
+  formatQort,
+  formatQortPlain,
+  formatTimeLeft,
+  shortAddress,
+} from './format';
+import { amountOf } from './typedAmount';
 
 describe('formatQort', () => {
   it('keeps up to 8 decimals and drops trailing zeros', () => {
@@ -14,6 +21,13 @@ describe('formatQort', () => {
     expect(formatQort(null)).toBe('–');
     expect(formatQort(undefined)).toBe('–');
     expect(formatQort('abc')).toBe('–');
+  });
+});
+
+describe('formatQortPlain', () => {
+  it('writes an amount as it can be typed back', () => {
+    expect(formatQortPlain(1000)).toBe('1000');
+    expect(amountOf(formatQortPlain(12345.5))).toBe(12345.5);
   });
 });
 
