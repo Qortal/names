@@ -78,7 +78,7 @@ function mockNode({
   gift = true,
 }: { chain?: object[]; gift?: boolean } = {}) {
   const pkg = giftPackage('spare', 2.5);
-  mockFetchRoute('/arbitrary/resources/searchsimple', (url) =>
+  mockFetchRoute('/arbitrary/resources/search', (url) =>
     gift && url.searchParams.get('service') === 'DOCUMENT_PRIVATE'
       ? [
           {
@@ -266,7 +266,7 @@ describe('Name history', () => {
     mockNode({ chain: [] });
     let fail = true;
     const pkg = giftPackage('spare', 2.5);
-    mockFetchRoute('/arbitrary/resources/searchsimple', (url) => {
+    mockFetchRoute('/arbitrary/resources/search', (url) => {
       if (url.searchParams.get('service') !== 'DOCUMENT_PRIVATE') return [];
       if (fail) return new Response('busy', { status: 503 });
       return [

@@ -299,7 +299,7 @@ describe("reading an account's gifts", () => {
   };
 
   beforeEach(() => {
-    mockFetchRoute('/arbitrary/resources/searchsimple', [
+    mockFetchRoute('/arbitrary/resources/search', [
       {
         name: 'Giver',
         identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-spare',
@@ -359,8 +359,9 @@ describe("reading an account's gifts", () => {
     // A package is opened once a session.
     await loadGifts(TAKER);
     expect(qortalCallsFor('FETCH_QDN_RESOURCE')).toHaveLength(3);
-    expect(fetchCallsFor('/arbitrary/resources/searchsimple')[0]).toBe(
-      '/arbitrary/resources/searchsimple?service=DOCUMENT_PRIVATE&identifier=nba-transfer-&prefix=true&limit=100&offset=0&reverse=true'
+    // Whatever others publish for other accounts, it can't crowd these out.
+    expect(fetchCallsFor('/arbitrary/resources/search')[0]).toBe(
+      '/arbitrary/resources/search?mode=ALL&service=DOCUMENT_PRIVATE&identifier=-qrexxxx-&includemetadata=false&reverse=true&limit=100&offset=0'
     );
   });
 
@@ -373,12 +374,12 @@ describe("reading an account's gifts", () => {
       if (String(request.identifier).endsWith('-spare')) return fetch();
       return `enc:${String(request.identifier)}`;
     });
-    // The node has the row, and is still getting the file.
-    fetch.mockRejectedValueOnce('The request timed out');
-    expect(await namesOf()).toEqual([]);
-
     vi.useFakeTimers();
     try {
+      // The node has the row, and is still getting the file.
+      fetch.mockRejectedValueOnce('The request timed out');
+      expect(await namesOf()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60_000);
       let arrives: (file: string) => void = () => {};
       fetch.mockReturnValueOnce(
         new Promise<string>((resolve) => {
@@ -398,6 +399,101 @@ describe("reading an account's gifts", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  describe('when strangers publish for it as well', () => {
+    const HOUR = 3_600_000;
+    const mine = 'nba-transfer-qrexxxx-qsoxxxx-20261219-extra1';
+    const row = (name: string, identifier: string, created = NOW) => ({
+      name,
+      identifier,
+      size: 1300,
+      created,
+    });
+    const stranger = (i: number) =>
+      row('Mallory', `nba-transfer-qsoxxxx-qrexxxx-20261219-junk${i}`, NOW + i);
+    const junk = (count: number) =>
+      Array.from({ length: count }, (_, i) => stranger(i));
+    const asked = (part: string) =>
+      qortalCallsFor('FETCH_QDN_RESOURCE').filter((call) =>
+        String(call.identifier).includes(part)
+      ).length;
+
+    it('reads its own at once, though no node has the files of the others', async () => {
+      let giveUp = () => {};
+      const never = new Promise<string>((_resolve, reject) => {
+        giveUp = () => reject('The request timed out');
+      });
+      mockFetchRoute('/arbitrary/resources/search', [
+        ...junk(20),
+        row('Taker', mine),
+      ]);
+      mockQortalRequest('FETCH_QDN_RESOURCE', (request) =>
+        String(request.identifier).includes('junk')
+          ? never
+          : `enc:${String(request.identifier)}`
+      );
+      vi.useFakeTimers();
+      try {
+        const read = loadGifts(TAKER);
+        await vi.advanceTimersByTimeAsync(10_000);
+        const { outgoing, unopened } = await read;
+        expect(outgoing.map((g) => g.pkg.transferName)).toEqual(['extra']);
+        expect(unopened).toEqual([]);
+        // What else the app asks the node for isn't held up either.
+        expect(asked('junk')).toBe(2);
+      } finally {
+        giveUp();
+        await vi.advanceTimersByTimeAsync(10);
+        vi.useRealTimers();
+      }
+    });
+
+    it("tries one it can't get less and less often", async () => {
+      mockFetchRoute('/arbitrary/resources/search', junk(1));
+      mockQortalRequest('FETCH_QDN_RESOURCE', () => {
+        throw 'The request timed out';
+      });
+      vi.useFakeTimers();
+      try {
+        const triedAt: number[] = [];
+        for (let minute = 0; minute < 40; minute++) {
+          const before = asked('junk');
+          await loadGifts(TAKER);
+          if (asked('junk') > before) triedAt.push(minute);
+          await vi.advanceTimersByTimeAsync(60_000);
+        }
+        expect(triedAt).toEqual([0, 1, 3, 7, 15, 31]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("doesn't fetch one far bigger than an offer", async () => {
+      mockFetchRoute('/arbitrary/resources/search', [
+        { ...stranger(1), size: 50_000_000 },
+        row('Taker', mine),
+      ]);
+      expect((await loadGifts(TAKER)).outgoing).toHaveLength(1);
+      expect(asked('junk')).toBe(0);
+    });
+
+    it('drops an offer whose sale is dated ahead: it would never run out', async () => {
+      const read = (ahead: number) =>
+        giftFromPackage(
+          ROW,
+          giftPackage('spare', 1, { createdAt: ROW.created + ahead })
+        );
+      expect(read(HOUR)).not.toBeNull();
+      expect(read(HOUR + 1)).toBeNull();
+      // Published again since.
+      expect(
+        giftFromPackage(
+          { ...ROW, updated: NOW + 5 * HOUR },
+          giftPackage('spare', 1, { createdAt: NOW + 5 * HOUR })
+        )
+      ).not.toBeNull();
+    });
+  });
+
   it('finds every gift of an account that got many', async () => {
     const names = Array.from({ length: 45 }, (_, i) => `name${i}`);
     for (const name of names)
@@ -406,7 +502,7 @@ describe("reading an account's gifts", () => {
         1
       );
     mockFetchRoute(
-      '/arbitrary/resources/searchsimple',
+      '/arbitrary/resources/search',
       names.map((name) => ({
         name: 'Giver',
         identifier: `nba-transfer-qgixxxx-qrexxxx-20261219-${name}`,
@@ -419,7 +515,7 @@ describe("reading an account's gifts", () => {
 
   it("isn't misled by a copy somebody else published", async () => {
     packages['nba-transfer-qgixxxx-qrexxxx-20261219-copied'] = forMe;
-    mockFetchRoute('/arbitrary/resources/searchsimple', [
+    mockFetchRoute('/arbitrary/resources/search', [
       {
         name: 'Mallory',
         identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-copied',
@@ -451,9 +547,7 @@ describe("reading an account's gifts", () => {
     });
 
     it("stays the giver's after they renamed or sold the name", async () => {
-      mockFetchRoute('/arbitrary/resources/searchsimple', [
-        row('Giver', GIVER),
-      ]);
+      mockFetchRoute('/arbitrary/resources/search', [row('Giver', GIVER)]);
       expect(await namesOf()).toEqual(['spare']);
       mockFetchRoute('/names/Giver', { name: 'Giver', owner: OTHER });
       expect(await namesOf()).toEqual(['spare']);
@@ -461,9 +555,7 @@ describe("reading an account's gifts", () => {
 
     it("isn't the giver's when somebody else had the name before them", async () => {
       mockFetchRoute('/names/Giver', { name: 'Giver', owner: GIVER });
-      mockFetchRoute('/arbitrary/resources/searchsimple', [
-        row('Giver', OTHER),
-      ]);
+      mockFetchRoute('/arbitrary/resources/search', [row('Giver', OTHER)]);
       expect(await namesOf()).toEqual([]);
     });
 
@@ -475,17 +567,40 @@ describe("reading an account's gifts", () => {
         packageIdentifier: SPARE,
         transferor: { address: OTHER, name: 'Mallory' },
       });
-      mockFetchRoute('/arbitrary/resources/searchsimple', [
+      mockFetchRoute('/arbitrary/resources/search', [
         row('Mallory', OTHER, bait),
         row('Giver', GIVER),
       ]);
       expect(await namesOf()).toEqual(['bait', 'spare']);
     });
 
+    it("is read though the node doesn't know a stranger's transaction", async () => {
+      mockFetchRoute('/names/Mallory', { name: 'Mallory', owner: OTHER });
+      const lost = row(
+        'Mallory',
+        OTHER,
+        'nba-transfer-qgixxxx-qrexxxx-20261219-forged'
+      );
+      mockFetchRoute('/arbitrary/resources/search', [
+        { ...lost, latestSignature: 'lost' },
+        row('Giver', GIVER),
+      ]);
+      const answer = (status: number, error: number) =>
+        mockFetchRoute(
+          '/transactions/signature/lost',
+          () => new Response(JSON.stringify({ error }), { status })
+        );
+      answer(404, 311);
+      expect(await namesOf()).toEqual(['spare']);
+      // While it can't say, nothing is known.
+      answer(500, 1);
+      await expect(loadGifts(TAKER)).rejects.toThrow();
+    });
+
     it('is read whatever the name it is published under', async () => {
       // Core answers this path with the names for sale.
       mockFetchRoute('/names/forsale', []);
-      mockFetchRoute('/arbitrary/resources/searchsimple', [
+      mockFetchRoute('/arbitrary/resources/search', [
         row('forsale', OTHER, 'nba-transfer-qgixxxx-qrexxxx-20261219-forged'),
         row('Giver', GIVER),
       ]);
@@ -494,7 +609,7 @@ describe("reading an account's gifts", () => {
   });
 
   it("doesn't take the node's error for no gifts", async () => {
-    mockFetchRoute('/arbitrary/resources/searchsimple', {
+    mockFetchRoute('/arbitrary/resources/search', {
       error: 1,
       message: 'busy',
     });

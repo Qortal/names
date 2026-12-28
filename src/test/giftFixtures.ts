@@ -95,5 +95,6 @@ export function makeGift(
   amount = 2.5,
   overrides: Partial<GiftPackage> = {}
 ): Gift {
-  return giftFromPackage(GIFT_ROW, giftPackage(name, amount, overrides))!;
+  const pkg = giftPackage(name, amount, overrides);
+  return giftFromPackage({ ...GIFT_ROW, created: pkg.createdAt }, pkg)!;
 }

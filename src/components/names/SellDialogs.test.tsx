@@ -20,7 +20,7 @@ beforeEach(() => {
   resetNamesApiCaches();
   mockFetchRoute('/transactions/unitfee', '1000000');
   // No gifts.
-  mockFetchRoute('/arbitrary/resources/searchsimple', []);
+  mockFetchRoute('/arbitrary/resources/search', []);
 });
 
 function openSell() {
@@ -71,7 +71,7 @@ describe('an auction of a name offered as a gift', () => {
   it("doesn't start before the node says that it isn't", async () => {
     let answer: (rows: object[]) => void = () => {};
     mockFetchRoute(
-      '/arbitrary/resources/searchsimple',
+      '/arbitrary/resources/search',
       () => new Promise((resolve) => (answer = resolve))
     );
     const { user } = openSell();
@@ -86,7 +86,7 @@ describe('an auction of a name offered as a gift', () => {
   it("doesn't start while the node can't say, and asks again", async () => {
     let rows: object[] | null = null;
     mockFetchRoute(
-      '/arbitrary/resources/searchsimple',
+      '/arbitrary/resources/search',
       () => rows ?? new Response('', { status: 503 })
     );
     const { user } = openSell();
@@ -110,7 +110,7 @@ describe('an auction of a name offered as a gift', () => {
   });
 
   it('waits until the offer is over: they could take the name meanwhile', async () => {
-    mockFetchRoute('/arbitrary/resources/searchsimple', offerSpare());
+    mockFetchRoute('/arbitrary/resources/search', offerSpare());
     const { user } = openSell();
     await user.click(screen.getByRole('button', { name: 'Auction' }));
     expect(

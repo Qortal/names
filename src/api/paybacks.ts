@@ -7,7 +7,14 @@
 import { base58Encode } from '../utils/base58';
 import { hubMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
 import { fromAtomic, toAtomic, TX_EXPIRY_MS } from '../utils/sellNameTx';
-import { giftId, isNamed, loadGifts, type Gift, type GiftRow } from './gifts';
+import {
+  CLOCK_MARGIN_MS,
+  giftId,
+  isNamed,
+  loadGifts,
+  type Gift,
+  type GiftRow,
+} from './gifts';
 import { coreText } from './signedSale';
 
 /**
@@ -22,8 +29,6 @@ export type Payback = 'none' | 'due' | 'sent' | 'unknown';
 const PAGE = 100;
 /** The furthest back the node is searched; what lies beyond is unknown. */
 const MAX_PAGES = 20;
-/** How far apart the clocks of two computers may be. */
-const CLOCK_MARGIN_MS = 60 * 60_000;
 
 interface ChainTx {
   signature: string;
