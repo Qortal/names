@@ -887,10 +887,15 @@ describe("the recipient's side", () => {
     });
 
     it.each([
+      '/transactions/signature/',
+      '/names/spare',
+      `/addresses/${GIVER}`,
+      '/transactions/unitfee',
+      `/addresses/balance/${TAKER}`,
+      `/addresses/balance/${GIVER}`,
       '/transactions/unconfirmed',
       '/names/primary/',
       '/names/Taker',
-      '/addresses/balance/',
     ])("sends nothing when the node can't say: %s", async (path) => {
       mockFetchRoute(path, () => new Response('', { status: 503 }));
       expect((await run()).result).toEqual({ kind: 'failed', reason: 'node' });
