@@ -338,7 +338,7 @@ export async function fetchPrimaryName(address: string): Promise<string> {
 
 const primaryNames = new Map<string, Promise<string | null>>();
 /** Runs at most `max` tasks at once, the rest in turn. */
-function limiter(max: number) {
+export function limiter(max: number) {
   let active = 0;
   const waiting: Array<() => void> = [];
   return async function run<T>(task: () => Promise<T>): Promise<T> {

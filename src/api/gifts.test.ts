@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchCallsFor,
   mockFetchRoute,
@@ -360,6 +360,83 @@ describe("reading an account's gifts", () => {
     expect(fetchCallsFor('/arbitrary/resources/searchsimple')[0]).toBe(
       '/arbitrary/resources/searchsimple?service=DOCUMENT_PRIVATE&identifier=nba-transfer-&prefix=true&limit=100&offset=0&reverse=true'
     );
+  });
+
+  const namesOf = async () =>
+    (await loadGifts(TAKER)).incoming.map((g) => g.pkg.transferName);
+
+  it("opens one later that couldn't be opened, without holding up the others", async () => {
+    const fetch = vi.fn();
+    mockQortalRequest('FETCH_QDN_RESOURCE', (request) => {
+      if (String(request.identifier).endsWith('-spare')) return fetch();
+      return `enc:${String(request.identifier)}`;
+    });
+    // The node has the row, and is still getting the file.
+    fetch.mockRejectedValueOnce('The request timed out');
+    expect(await namesOf()).toEqual([]);
+
+    vi.useFakeTimers();
+    try {
+      let arrives: (file: string) => void = () => {};
+      fetch.mockReturnValueOnce(
+        new Promise<string>((resolve) => {
+          arrives = resolve;
+        })
+      );
+      const slow = loadGifts(TAKER);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await slow).incoming).toEqual([]);
+      expect((await slow).outgoing).toHaveLength(1);
+      arrives('enc:nba-transfer-qgixxxx-qrexxxx-20261219-spare');
+      await vi.advanceTimersByTimeAsync(100);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await namesOf()).toEqual(['spare']);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('finds every gift of an account that got many', async () => {
+    const names = Array.from({ length: 45 }, (_, i) => `name${i}`);
+    for (const name of names)
+      packages[`nba-transfer-qgixxxx-qrexxxx-20261219-${name}`] = giftPackage(
+        name,
+        1
+      );
+    mockFetchRoute(
+      '/arbitrary/resources/searchsimple',
+      names.map((name) => ({
+        name: 'Giver',
+        identifier: `nba-transfer-qgixxxx-qrexxxx-20261219-${name}`,
+        size: 1300,
+        created: NOW,
+      }))
+    );
+    expect(await namesOf()).toEqual(names);
+  });
+
+  it("isn't misled by a copy somebody else published", async () => {
+    packages['nba-transfer-qgixxxx-qrexxxx-20261219-copied'] = forMe;
+    mockFetchRoute('/arbitrary/resources/searchsimple', [
+      {
+        name: 'Mallory',
+        identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-copied',
+        size: 1300,
+        created: NOW + 1,
+      },
+      {
+        name: 'Giver',
+        identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-spare',
+        size: 1300,
+        created: NOW,
+      },
+    ]);
+    expect(await namesOf()).toEqual(['spare']);
+  });
+
+  it("drops no gift because the node couldn't say whose it is", async () => {
+    mockFetchRoute('/names/Giver', () => new Response('', { status: 503 }));
+    await expect(loadGifts(TAKER)).rejects.toThrow();
   });
 });
 
