@@ -19,6 +19,7 @@ import type {
   ModalFunctions,
   ModalFunctionsSellName,
 } from '../../hooks/useModal';
+import { useAmountProblem } from '../../hooks/useAmountProblem';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { useNow } from '../../hooks/useNow';
 import {
@@ -29,7 +30,9 @@ import {
 } from '../../utils/auctionForm';
 import { MAX_AUCTION_DAYS, MAX_BID } from '../../utils/auctionRules';
 import { formatQort } from '../../utils/format';
+import { amountOf, readTypedAmount } from '../../utils/typedAmount';
 import { AuctionFields } from './AuctionFields';
+import { SendsLine } from './DialogParts';
 import { strikeNames } from '../../utils/strikeNames';
 
 interface PrimarySellWarningProps {
@@ -111,6 +114,7 @@ export const SellNameModal = ({
   // What's wrong with the auction shows once Start has been pressed.
   const [tried, setTried] = useState(false);
   const sellFee = useUnitFee('SELL_NAME');
+  const problemOf = useAmountProblem();
   const now = useNow(60_000);
   const isOpen = modalFunctionsSellName?.isShow;
   const name = String(modalFunctionsSellName?.data ?? '');
@@ -121,19 +125,38 @@ export const SellNameModal = ({
     setAuction(defaultAuctionValues(Date.now()));
     setTried(false);
   }, [isOpen]);
-  // Core amounts have 8 decimals, and a sale price must be above 0.
-  const trimmed = price.trim();
-  const isValid =
-    /^\d+(\.\d{1,8})?$|^\.\d{1,8}$/.test(trimmed) && Number(trimmed) > 0;
+  const typed = readTypedAmount(price);
+  const priceProblem = problemOf(typed);
+  const isValid = typed.kind === 'amount';
   const built = how === 'auction' ? auctionFromForm(auction, now) : null;
   const problem = tried && built && 'problem' in built ? built.problem : null;
 
+  // What the button sends, said beside it.
+  const amounts: Array<[label: string, amount: number | null]> =
+    how === 'price'
+      ? [['core:market.price', amountOf(price)]]
+      : [
+          ['core:market.starting_bid', amountOf(auction.startingBid)],
+          ['core:market.reserve', amountOf(auction.reserve)],
+          ['core:auction.buy_now', amountOf(auction.buyNow)],
+        ];
+  const sends = amounts
+    .filter(([, amount]) => amount !== null)
+    .map(([label, amount]) =>
+      t('core:amount.named', {
+        what: t(label),
+        price: formatQort(amount),
+        ...cap,
+      })
+    )
+    .join(' · ');
+
   const submit = () => {
     if (how === 'price') {
-      if (isValid)
+      if (typed.kind === 'amount')
         modalFunctionsSellName.onOk({
           kind: 'price',
-          price: Number(trimmed),
+          price: typed.value,
         } satisfies SaleChoice);
       return;
     }
@@ -196,13 +219,9 @@ export const SellNameModal = ({
               autoFocus
               fullWidth
               value={price}
-              onChange={(e) => setPrice(e.target.value.replace(',', '.'))}
-              error={trimmed !== '' && !isValid}
-              helperText={
-                trimmed !== '' && !isValid
-                  ? t('core:sell_name.price_invalid', cap)
-                  : t('core:sell_name.price_hint', cap)
-              }
+              onChange={(e) => setPrice(e.target.value)}
+              error={priceProblem !== null}
+              helperText={priceProblem ?? t('core:sell_name.price_hint', cap)}
               placeholder={t('core:sell_name.choose_price', cap)}
               slotProps={{
                 htmlInput: { inputMode: 'decimal' },
@@ -244,11 +263,13 @@ export const SellNameModal = ({
           </Alert>
         ) : null}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        {sends ? <SendsLine id="sell-name-sends">{sends}</SendsLine> : null}
         <Button
           color="primary"
           variant="contained"
           disabled={how === 'price' && !isValid}
+          aria-describedby={sends ? 'sell-name-sends' : undefined}
           onClick={submit}
         >
           {how === 'price'

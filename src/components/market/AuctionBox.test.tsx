@@ -152,6 +152,52 @@ beforeEach(() => {
   resetConfirmCaches();
 });
 
+describe('a bid', () => {
+  const asBidder = () => {
+    node({ bids: [bidRow('Other', 5, 'AAA111')] });
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    return renderBox({
+      account: TAKER,
+      names: ['Taker'],
+      primary: 'Taker',
+      mine: false,
+      live: true,
+    });
+  };
+  const bids = () =>
+    qortalCallsFor('PUBLISH_QDN_RESOURCE').map((call) => call.description);
+
+  it('is not placed at another amount than was typed', async () => {
+    const { box } = asBidder();
+    const user = userEvent.setup({ delay: null });
+    const field = await within(box).findByRole('textbox', { name: 'Your bid' });
+    await user.type(field, '1,000');
+    expect(field).toHaveValue('1,000');
+    expect(
+      within(box).getByText('This can mean two amounts: type 1000 or 1')
+    ).toBeInTheDocument();
+    expect(
+      within(box).getByRole('button', { name: 'Place bid' })
+    ).toBeDisabled();
+    await user.keyboard('{Enter}');
+    expect(bids()).toEqual([]);
+  });
+
+  it('shows beside the button what will be bid, also when nothing is typed', async () => {
+    const { box } = asBidder();
+    const user = userEvent.setup({ delay: null });
+    const field = await within(box).findByRole('textbox', { name: 'Your bid' });
+    const place = within(box).getByRole('button', { name: 'Place bid' });
+    await waitFor(() =>
+      expect(place).toHaveAccessibleDescription('Your bid: 5.1 QORT')
+    );
+    await user.type(field, '1000');
+    expect(place).toHaveAccessibleDescription('Your bid: 1,000 QORT');
+    await user.click(place);
+    await waitFor(() => expect(bids()).toEqual(['bid:1000;to:spare']));
+  });
+});
+
 describe('the seller', () => {
   it('ends an auction that has no bids', async () => {
     node();

@@ -21,9 +21,12 @@ import {
   type Gift,
   type Recipient,
 } from '../../api/gifts';
+import { useAmountProblem } from '../../hooks/useAmountProblem';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
+import { readTypedAmount } from '../../utils/typedAmount';
+import { SendsLine } from '../names/DialogParts';
 import { NameAvatar } from '../names/NameAvatar';
 import { strikeNames } from '../../utils/strikeNames';
 import { NameText } from '../names/NameText';
@@ -31,7 +34,6 @@ import { NameText } from '../names/NameText';
 /** Prices up to here stay exact to 8 decimals in a number. */
 export const MAX_GIFT_PRICE = 1_000_000;
 const LOOKUP_DELAY_MS = 500;
-const PRICE = /^\d+(\.\d{1,8})?$|^\.\d{1,8}$/;
 
 type Lookup =
   | { kind: 'idle' | 'checking' | 'unknown' | 'error' | 'self' | 'no_key' }
@@ -63,6 +65,7 @@ export function GiveNameDialog({
   const { value: balance } = useQortBalance();
   const sellFee = useUnitFee('SELL_NAME');
   const publishFee = useUnitFee('ARBITRARY');
+  const problemOf = useAmountProblem();
   const [to, setTo] = useState('');
   const [price, setPrice] = useState('');
   const [lookup, setLookup] = useState<Lookup>({ kind: 'idle' });
@@ -114,23 +117,35 @@ export function GiveNameDialog({
     };
   }, [to, auth?.address]);
 
-  const trimmed = price.trim();
-  const amount = Number(trimmed);
-  const priceValid =
-    PRICE.test(trimmed) && amount > 0 && amount <= MAX_GIFT_PRICE;
+  const typed = readTypedAmount(price);
+  const tooHigh = typed.kind === 'amount' && typed.value > MAX_GIFT_PRICE;
+  const amount = typed.kind === 'amount' && !tooHigh ? typed.value : null;
+  const priceProblem = problemOf(
+    tooHigh ? { kind: 'invalid' } : typed,
+    t('core:gift.give.price_invalid', {
+      max: formatQort(MAX_GIFT_PRICE),
+      ...cap,
+    })
+  );
   const fees =
     sellFee !== null && publishFee !== null ? sellFee + publishFee : null;
   const short = typeof balance === 'number' && fees !== null && balance < fees;
   const ready =
     lookup.kind === 'found' &&
-    priceValid &&
+    amount !== null &&
     !short &&
     fees !== null &&
     !!auth?.address &&
     !!auth?.publicKey;
 
   const submit = async () => {
-    if (!name || lookup.kind !== 'found' || !auth?.address || !auth.publicKey)
+    if (
+      !name ||
+      amount === null ||
+      lookup.kind !== 'found' ||
+      !auth?.address ||
+      !auth.publicKey
+    )
       return;
     setBusy('sign');
     setError('');
@@ -261,21 +276,12 @@ export function GiveNameDialog({
             <TextField
               label={t('core:gift.give.price', cap)}
               value={price}
-              onChange={(event) =>
-                setPrice(event.target.value.replace(',', '.'))
-              }
+              onChange={(event) => setPrice(event.target.value)}
               autoComplete="off"
               fullWidth
               disabled={busy !== null}
-              error={trimmed !== '' && !priceValid}
-              helperText={
-                trimmed !== '' && !priceValid
-                  ? t('core:gift.give.price_invalid', {
-                      max: formatQort(MAX_GIFT_PRICE),
-                      ...cap,
-                    })
-                  : t('core:gift.give.price_hint', cap)
-              }
+              error={priceProblem !== null}
+              helperText={priceProblem ?? t('core:gift.give.price_hint', cap)}
               slotProps={{
                 htmlInput: { inputMode: 'decimal' },
                 input: {
@@ -329,13 +335,22 @@ export function GiveNameDialog({
           </Stack>
         )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         {sent ? (
           <Button variant="contained" onClick={onClose}>
             {t('core:actions.close', cap)}
           </Button>
         ) : (
           <>
+            {amount !== null ? (
+              <SendsLine id="give-name-sends">
+                {t('core:amount.named', {
+                  what: t('core:gift.give.price'),
+                  price: formatQort(amount),
+                  ...cap,
+                })}
+              </SendsLine>
+            ) : null}
             <Button
               color="secondary"
               variant="contained"
@@ -347,6 +362,7 @@ export function GiveNameDialog({
             <Button
               variant="contained"
               disabled={!ready || busy !== null}
+              aria-describedby={amount !== null ? 'give-name-sends' : undefined}
               onClick={() => void submit()}
             >
               {busy

@@ -10,11 +10,12 @@ import {
   type AuctionTerms,
   type TermsProblem,
 } from './auctionRules';
+import { amountOf } from './typedAmount';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
-const MAX_DECIMALS = 8;
 
+/** The amounts are as they were typed (utils/typedAmount.ts reads them). */
 export interface AuctionFormValues {
   startingBid: string;
   /** `datetime-local` text, in this device's time zone. */
@@ -62,25 +63,6 @@ export function defaultAuctionValues(now: number): AuctionFormValues {
   };
 }
 
-/** Digits and one point, at most 8 decimals; a comma counts as the point. */
-export function sanitizeAmountInput(text: string): string {
-  const cleaned = text.replace(/,/g, '.').replace(/[^0-9.]/g, '');
-  const dot = cleaned.indexOf('.');
-  if (dot < 0) return cleaned;
-  const fraction = cleaned
-    .slice(dot + 1)
-    .replace(/\./g, '')
-    .slice(0, MAX_DECIMALS);
-  return `${cleaned.slice(0, dot)}.${fraction}`;
-}
-
-/** A typed amount as a number, or NaN when it isn't one. Empty is NaN too. */
-export function parseAmount(text: string): number {
-  const t = text.trim();
-  if (!t || t === '.' || !/^\d*\.?\d*$/.test(t)) return NaN;
-  return Number(t);
-}
-
 export type AuctionFormProblem =
   | TermsProblem
   | 'end_missing'
@@ -93,19 +75,17 @@ export function auctionFromForm(
   now: number
 ): { terms: AuctionTerms } | { problem: AuctionFormProblem } {
   const end = fromLocalInput(form.end);
-  const reserve = form.reserve.trim() ? parseAmount(form.reserve) : undefined;
-  const buyNow = form.buyNow.trim() ? parseAmount(form.buyNow) : undefined;
+  const reserve = form.reserve.trim() ? amountOf(form.reserve) : undefined;
+  const buyNow = form.buyNow.trim() ? amountOf(form.buyNow) : undefined;
   const extend = Number(form.extendMinutes);
   if (!Number.isFinite(end)) return { problem: 'end_missing' };
-  if (reserve !== undefined && !(reserve > 0))
-    return { problem: 'reserve_amount' };
-  if (buyNow !== undefined && !(buyNow > 0))
-    return { problem: 'buy_now_amount' };
+  if (reserve === null) return { problem: 'reserve_amount' };
+  if (buyNow === null) return { problem: 'buy_now_amount' };
   const terms: AuctionTerms = {
     v: 1,
     start: now,
     end,
-    startingBid: roundQort(parseAmount(form.startingBid)),
+    startingBid: roundQort(amountOf(form.startingBid) ?? NaN),
     ...(reserve !== undefined && { reserve: roundQort(reserve) }),
     ...(buyNow !== undefined && { buyNow: roundQort(buyNow) }),
     extendMinutes: Number.isFinite(extend)

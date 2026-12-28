@@ -85,6 +85,11 @@
       "error": "Name konnte nicht vom Markt entfernt werden"
     }
   },
+  "amount": {
+    "two_ways": "das kann zwei Beträge bedeuten: gib {{whole}} oder {{decimal}} ein",
+    "unreadable": "gib nur Ziffern ein, mit einem Punkt oder Komma vor den Nachkommastellen",
+    "named": "{{what}}: {{price}} QORT"
+  },
   "tooltips": {
     "primary_name": "dies ist dein Primärname (Identität)"
   },

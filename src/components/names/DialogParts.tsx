@@ -20,6 +20,33 @@ export const Facts = styled('dl')(({ theme }) => ({
   },
 }));
 
+/**
+ * What a dialog is about to send, in its actions row (which has to wrap):
+ * beside the buttons, or above them on a phone. The button that sends it
+ * names this line as its description.
+ */
+export const SendsLine = ({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) => (
+  <Typography
+    id={id}
+    variant="body2"
+    sx={{
+      flex: { xs: '1 1 100%', sm: '1 1 160px' },
+      minWidth: 0,
+      px: 1,
+      overflowWrap: 'anywhere',
+      fontVariantNumeric: 'tabular-nums',
+    }}
+  >
+    {children}
+  </Typography>
+);
+
 /** A dialog's titled part, labelled by its heading. */
 export const DialogSection = ({
   id,

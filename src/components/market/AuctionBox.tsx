@@ -15,6 +15,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { endAuction, placeBid, type NameAuction } from '../../api/auctions';
 import type { NameState } from '../../api/names';
+import { useAmountProblem } from '../../hooks/useAmountProblem';
 import {
   useAuctionResult,
   useAuctionTimeText,
@@ -25,9 +26,14 @@ import {
   namesAtom,
   primaryNameAtom,
 } from '../../state/global/names';
-import { parseAmount, sanitizeAmountInput } from '../../utils/auctionForm';
 import { MAX_BID, scheduledPhase } from '../../utils/auctionRules';
-import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
+import {
+  formatDateTime,
+  formatQort,
+  formatQortPlain,
+  shortAddress,
+} from '../../utils/format';
+import { readTypedAmount } from '../../utils/typedAmount';
 import { openQortalLink, qShopNameLink } from '../../utils/openQortalLink';
 import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { NameAvatar } from '../names/NameAvatar';
@@ -87,6 +93,7 @@ export function AuctionBox({
   const primaryName = useAtomValue(primaryNameAtom);
   const bump = useSetAtom(auctionsVersionAtom);
   const { value: balance } = useQortBalance();
+  const problemOf = useAmountProblem();
   const result = useAuctionResult(auction);
   const timeText = useAuctionTimeText();
   const sellerName = useSellerName(auction.owner);
@@ -108,9 +115,17 @@ export function AuctionBox({
   const iWon = !!winner && accountNames.has(winner.bidder);
   const iLead = !!high && accountNames.has(high.bidder);
   const minNext = state?.minNext ?? auction.terms.startingBid;
-  const typed = amountText.trim() ? parseAmount(amountText) : minNext;
+  const typed = readTypedAmount(amountText);
+  const bidProblem = problemOf(typed);
+  // Nothing typed bids the least there can be; null: it can't be read.
+  const amount =
+    typed.kind === 'amount'
+      ? typed.value
+      : typed.kind === 'empty'
+        ? minNext
+        : null;
   const overBalance =
-    typeof balance === 'number' && Number.isFinite(typed) && typed > balance;
+    typeof balance === 'number' && amount !== null && amount > balance;
   const qort = (value: number) => `${formatQort(value)} QORT`;
 
   const open = async () => {
@@ -121,7 +136,7 @@ export function AuctionBox({
 
   const bid = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !state) return;
+    if (busy || !state || amount === null) return;
     setNotice(null);
     if (!address)
       return setNotice({
@@ -133,12 +148,12 @@ export function AuctionBox({
         severity: 'info',
         text: t('core:auction.need_name', cap),
       });
-    if (!Number.isFinite(typed) || typed + EPSILON < minNext)
+    if (amount + EPSILON < minNext)
       return setNotice({
         severity: 'error',
         text: t('core:auction.bid_low', { price: formatQort(minNext), ...cap }),
       });
-    if (typed > MAX_BID)
+    if (amount > MAX_BID)
       return setNotice({
         severity: 'error',
         text: t('core:auction.bid_high', { max: formatQort(MAX_BID), ...cap }),
@@ -147,7 +162,7 @@ export function AuctionBox({
     const outcome = await placeBid({
       auction,
       bidder: primaryName,
-      amount: typed,
+      amount,
     });
     setBusy(false);
     if (outcome.kind === 'placed') {
@@ -395,10 +410,12 @@ export function AuctionBox({
           <TextField
             label={t('core:auction.your_bid', cap)}
             value={amountText}
-            onChange={(e) => setAmountText(sanitizeAmountInput(e.target.value))}
-            placeholder={formatQort(minNext)}
+            onChange={(e) => setAmountText(e.target.value)}
+            placeholder={formatQortPlain(minNext)}
+            error={bidProblem !== null}
             helperText={
-              overBalance
+              bidProblem ??
+              (overBalance
                 ? t('core:auction.over_balance', {
                     balance: formatQort(balance as number),
                     ...cap,
@@ -406,7 +423,7 @@ export function AuctionBox({
                 : t('core:auction.at_least', {
                     price: formatQort(minNext),
                     ...cap,
-                  })
+                  }))
             }
             slotProps={{
               htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
@@ -422,13 +439,31 @@ export function AuctionBox({
           <Button
             type="submit"
             variant="contained"
-            disabled={busy}
+            disabled={busy || amount === null}
+            aria-describedby={amount !== null ? 'auction-bid-sends' : undefined}
             sx={{ minHeight: 56 }}
           >
             {busy
               ? t('core:auction.placing', cap)
               : t('core:auction.place_bid', cap)}
           </Button>
+          {amount !== null ? (
+            <Typography
+              id="auction-bid-sends"
+              variant="body2"
+              sx={{
+                flex: '1 1 100%',
+                overflowWrap: 'anywhere',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {t('core:amount.named', {
+                what: t('core:auction.your_bid'),
+                price: formatQort(amount),
+                ...cap,
+              })}
+            </Typography>
+          ) : null}
         </Box>
       ) : null}
       {phase === 'live' && !mine ? (

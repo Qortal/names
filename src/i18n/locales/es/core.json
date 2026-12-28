@@ -85,6 +85,11 @@
       "error": "no se pudo eliminar el nombre del mercado"
     }
   },
+  "amount": {
+    "two_ways": "esto puede significar dos cantidades: escribe {{whole}} o {{decimal}}",
+    "unreadable": "escribe solo cifras, con un punto o una coma antes de los decimales",
+    "named": "{{what}}: {{price}} QORT"
+  },
   "tooltips": {
     "primary_name": "este es tu nombre principal (identidad)"
   },

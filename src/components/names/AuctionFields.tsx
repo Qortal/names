@@ -10,11 +10,12 @@ import { useTranslation } from 'react-i18next';
 import { EXTEND_CHOICES } from '../../utils/auctionRules';
 import {
   endAfterDays,
-  sanitizeAmountInput,
   toLocalInput,
   type AuctionFormValues,
 } from '../../utils/auctionForm';
 import { strikeNames } from '../../utils/strikeNames';
+import { readTypedAmount } from '../../utils/typedAmount';
+import { useAmountProblem } from '../../hooks/useAmountProblem';
 
 const DURATIONS = [1, 3, 7, 14];
 
@@ -48,19 +49,26 @@ export function AuctionFields({
   const cap = { postProcess: 'capitalizeFirstChar' };
   const set = (key: keyof AuctionFormValues, next: string) =>
     onChange({ ...value, [key]: next });
+  const problemOf = useAmountProblem();
+  const problems = {
+    startingBid: problemOf(readTypedAmount(value.startingBid)),
+    reserve: problemOf(readTypedAmount(value.reserve)),
+    buyNow: problemOf(readTypedAmount(value.buyNow)),
+  };
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <TextField
         label={t('core:auction.form.starting_bid', cap)}
         value={value.startingBid}
-        onChange={(e) =>
-          set('startingBid', sanitizeAmountInput(e.target.value))
-        }
+        onChange={(e) => set('startingBid', e.target.value)}
         required
         autoFocus
         fullWidth
-        helperText={t('core:auction.form.starting_bid_hint', cap)}
+        error={problems.startingBid !== null}
+        helperText={
+          problems.startingBid ?? t('core:auction.form.starting_bid_hint', cap)
+        }
         slotProps={qortSlot}
       />
       <TextField
@@ -113,15 +121,21 @@ export function AuctionFields({
         <TextField
           label={t('core:auction.form.reserve', cap)}
           value={value.reserve}
-          onChange={(e) => set('reserve', sanitizeAmountInput(e.target.value))}
-          helperText={t('core:auction.form.reserve_hint', cap)}
+          onChange={(e) => set('reserve', e.target.value)}
+          error={problems.reserve !== null}
+          helperText={
+            problems.reserve ?? t('core:auction.form.reserve_hint', cap)
+          }
           slotProps={qortSlot}
         />
         <TextField
           label={t('core:auction.form.buy_now', cap)}
           value={value.buyNow}
-          onChange={(e) => set('buyNow', sanitizeAmountInput(e.target.value))}
-          helperText={t('core:auction.form.buy_now_hint', cap)}
+          onChange={(e) => set('buyNow', e.target.value)}
+          error={problems.buyNow !== null}
+          helperText={
+            problems.buyNow ?? t('core:auction.form.buy_now_hint', cap)
+          }
           slotProps={qortSlot}
         />
       </Box>

@@ -85,6 +85,11 @@
       "error": "unable to remove name from market"
     }
   },
+  "amount": {
+    "two_ways": "this can mean two amounts: type {{whole}} or {{decimal}}",
+    "unreadable": "type it with digits only, and one dot or comma before the decimals",
+    "named": "{{what}}: {{price}} QORT"
+  },
   "tooltips": {
     "primary_name": "this is your primary name (identity)"
   },
