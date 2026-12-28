@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { giftId } from '../api/gifts';
 import { HISTORY_PAGE, type NameEvent } from '../api/history';
 import { GIVER, makeGift, NOW, TAKER } from '../test/giftFixtures';
 import { fetchCallsFor, mockFetchRoute } from '../test/setup';
@@ -40,16 +41,17 @@ describe('the history’s lines', () => {
   const none = { incoming: [], outgoing: [] };
 
   it('puts transactions and past gifts together, newest first', () => {
+    const given = view('spare', NOW + 2);
     const entries = historyEntries({
       filter: 'all',
       events: [event('new', NOW + 3), event('old', NOW + 1)],
       more: false,
-      gifts: { incoming: [], outgoing: [view('spare', NOW + 2)] },
+      gifts: { incoming: [], outgoing: [given] },
       address: GIVER,
     });
     expect(entries.map((entry) => entry.key)).toEqual([
       'sig-new',
-      'nba-transfer-qgixxxx-qrexxxx-20261219-spare',
+      giftId(given.gift),
       'sig-old',
     ]);
   });

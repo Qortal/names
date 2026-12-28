@@ -99,7 +99,9 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
       // node may be behind, and get that block while it is asked: so its
       // last block first, then the transaction.
       const expires = tx.timestamp + TX_EXPIRY_MS;
-      const expired = Date.now() > expires && (await lastBlockTime()) > expires;
+      const expired =
+        Date.now() > expires &&
+        (await lastBlockTime().catch(() => 0)) > expires;
       const response = await fetch(`/transactions/signature/${tx.signature}`);
       const data = await response.json();
       if (response.ok && data?.blockHeight) return confirm(tx, tx);

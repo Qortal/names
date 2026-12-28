@@ -270,7 +270,8 @@
     "ended_sent": "die Auktion von {{name}} ist geschlossen",
     "end_failed": "die Auktion konnte nicht beendet werden{{reason}}",
     "has_bids": "jemand hat inzwischen geboten, daher wurde die Auktion nicht beendet",
-    "settling": "die letzten Gebote werden geprüft, bevor das Ergebnis feststeht…",
+    "settling": "die letzten Gebote werden noch geprüft: Das Ergebnis steht etwa zehn Minuten nach dem Ende fest",
+    "untold": "dein Knoten kann das Ergebnis noch nicht nennen: Er hinkt hinterher, oder eines der Gebote ist noch nicht bei ihm angekommen. Names versucht es weiter",
     "incomplete": "diese Auktion hat mehr Gebote, als Names lesen kann, daher lässt sich ihr Ergebnis hier nicht bestimmen. Öffne sie in Q-Shop",
     "steps": {
       "reading": "öffne den unterschriebenen Verkauf…",

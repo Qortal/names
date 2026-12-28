@@ -18,7 +18,11 @@ import {
   type NameSaleNote,
   type SaleStep,
 } from '../../api/auctionSale';
-import { freshStanding, type NameAuction } from '../../api/auctions';
+import {
+  auctionKey,
+  freshStanding,
+  type NameAuction,
+} from '../../api/auctions';
 import type { NameState } from '../../api/names';
 import { useNow } from '../../hooks/useNow';
 import { usePublishName } from '../../hooks/usePublishName';
@@ -50,31 +54,30 @@ type Notice = {
 function useSignedSale(auction: NameAuction, enabled: boolean, poll: boolean) {
   const [nonce, setNonce] = useState(0);
   const [read, setRead] = useState<{
-    uid: string;
+    of: string;
     note: NameSaleNote | null;
   } | null>(null);
+  const key = auctionKey(auction);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
     fetchNameSale(auction).then(
-      (note) => alive && setRead({ uid: auction.uid, note }),
+      (note) => alive && setRead({ of: key, note }),
       () =>
         alive &&
-        setRead((last) =>
-          last?.uid === auction.uid ? last : { uid: auction.uid, note: null }
-        )
+        setRead((last) => (last?.of === key ? last : { of: key, note: null }))
     );
     return () => {
       alive = false;
     };
-  }, [auction, enabled, nonce]);
+  }, [auction, key, enabled, nonce]);
   useEffect(() => {
     if (!enabled || !poll) return;
     const id = setInterval(() => setNonce((n) => n + 1), NAME_SALE_POLL_MS);
     return () => clearInterval(id);
   }, [enabled, poll]);
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
-  const mine = read?.uid === auction.uid ? read : null;
+  const mine = read?.of === key ? read : null;
   return { note: mine?.note ?? null, loading: enabled && !mine, refresh };
 }
 

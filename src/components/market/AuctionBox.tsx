@@ -117,8 +117,7 @@ export function AuctionBox({
   const phase = state?.phase ?? scheduledPhase(auction.terms, now);
   const end = state?.end ?? auction.terms.end;
   const high = state?.high ?? null;
-  const settled = !result.settling && !result.confirming && !result.unread;
-  const winner = settled && !result.incomplete ? (state?.winner ?? null) : null;
+  const winner = result.final ? (state?.winner ?? null) : null;
   const iWon = !!winner && accountNames.has(winner.bidder);
   const iLead = !!high && accountNames.has(high.bidder);
   const minNext = state?.minNext ?? auction.terms.startingBid;
@@ -268,7 +267,7 @@ export function AuctionBox({
   };
 
   let outcome: ReactNode = null;
-  if (result.unread) {
+  if (result.unread || result.untold) {
     outcome = (
       <Alert
         severity="warning"
@@ -283,14 +282,16 @@ export function AuctionBox({
           </Button>
         }
       >
-        {t('core:auction.node', cap)}
+        {result.unread
+          ? t('core:auction.node', cap)
+          : t('core:auction.untold', cap)}
       </Alert>
     );
   } else if (result.incomplete) {
     outcome = (
       <Alert severity="warning">{t('core:auction.incomplete', cap)}</Alert>
     );
-  } else if (state && phase === 'ended' && !settled) {
+  } else if (state && phase === 'ended' && !result.final) {
     outcome = <Alert severity="info">{t('core:auction.settling', cap)}</Alert>;
   } else if (state && phase === 'ended' && !winner) {
     outcome = (

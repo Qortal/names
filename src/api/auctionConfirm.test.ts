@@ -2,18 +2,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mockChain } from '../test/chain';
 import { auctionState, type AuctionTerms } from '../utils/auctionRules';
 import {
-  bidsOnChain,
   CONFIRM_GRACE_MS,
+  countBids,
   resetConfirmCaches,
   UNREAD_WAIT_MS,
 } from './auctionConfirm';
-import type { NameBid } from './auctions';
+import type { NameBid, UnreadBid } from './auctions';
 import { resetPublishCaches } from './publishes';
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
 const GRACE = CONFIRM_GRACE_MS / MIN;
-/** The auction's end, in minutes; the checks run at the two hundredth. */
+/** The auction's end, in minutes; the node has blocks up to the two hundredth. */
 const END = 60;
 const NOW = T0 + 200 * MIN;
 const terms: AuctionTerms = {
@@ -28,7 +28,7 @@ let chain: ReturnType<typeof mockChain>;
 beforeEach(() => {
   resetConfirmCaches();
   resetPublishCaches();
-  chain = mockChain(NOW);
+  chain = mockChain();
 });
 
 /** A bid of `amount`, dated `at` minutes in, that a block had at `block` (null: none has it). */
@@ -53,27 +53,26 @@ function bid(
   };
 }
 
-type Unread = Parameters<typeof bidsOnChain>[1]['unread'];
-
-/** Who counts, and who wins; null when it can't be told. */
+/** Who counts, and who wins; null when that isn't final. */
 async function result(
   bids: NameBid[],
   {
     rules = terms,
-    unread = [] as Unread,
-    now = NOW,
-  }: { rules?: AuctionTerms; unread?: Unread; now?: number } = {}
+    unread = [],
+    upTo = NOW,
+  }: { rules?: AuctionTerms; unread?: UnreadBid[]; upTo?: number | null } = {}
 ) {
-  const counted = await bidsOnChain(rules, { bids, unread }, 'spare', now);
-  return (
-    counted && {
-      counted: counted.map((one) => one.bidder),
-      winner: auctionState(rules, counted, now, 'spare').winner?.bidder ?? null,
-    }
-  );
+  const auction = { name: 'spare', terms: rules };
+  const read = await countBids(auction, { bids, unread }, upTo);
+  if (!read.final) return null;
+  const { winner } = auctionState(rules, read.bids, Infinity, 'spare');
+  return {
+    counted: read.bids.map((one) => one.bidder),
+    winner: winner?.bidder ?? null,
+  };
 }
 
-describe('the bids of an ended auction', () => {
+describe('the bids of an auction', () => {
   it('count when a block had them within ten minutes', async () => {
     const bids = [bid('Ann', 12, 10), bid('Bo', 20, 50, 50 + GRACE)];
     expect(await result(bids)).toEqual({
@@ -124,12 +123,28 @@ describe('the bids of an ended auction', () => {
     expect(await result(bids, { rules })).toMatchObject({ winner: 'Ann' });
   });
 
-  it("can't be told while one waits for a block that could still be in time", async () => {
-    const bids = [bid('Ann', 12, 10), bid('Bo', 20, END - 1, null)];
-    chain.last = T0 + (END - 1 + GRACE) * MIN - 1;
-    expect(await result(bids)).toBeNull();
-    chain.last = T0 + (END - 1 + GRACE) * MIN;
-    expect(await result(bids)).toEqual({ counted: ['Ann'], winner: 'Ann' });
+  it("aren't final before the node has every block one can be in", async () => {
+    const bids = [bid('Ann', 12, 10)];
+    const last = T0 + (END + GRACE) * MIN;
+    expect(await result(bids, { upTo: last - 1 })).toBeNull();
+    expect(await result(bids, { upTo: null })).toBeNull();
+    expect(await result(bids, { upTo: last })).toMatchObject({ winner: 'Ann' });
+    // A late bid had moved the end.
+    const rules = { ...terms, extendMinutes: 5 };
+    bids.push(bid('Bo', 20, END - 1));
+    expect(await result(bids, { rules, upTo: last + 4 * MIN - 1 })).toBeNull();
+    expect(await result(bids, { rules, upTo: last + 4 * MIN })).toMatchObject({
+      winner: 'Bo',
+    });
+  });
+
+  it('count while they wait for a block that can still be in time', async () => {
+    const auction = { name: 'spare', terms };
+    const read = { bids: [bid('Bo', 20, 30, null)], unread: [] };
+    const counted = async (minute: number) =>
+      (await countBids(auction, read, T0 + minute * MIN)).bids.length;
+    expect(await counted(30 + GRACE - 0.1)).toBe(1);
+    expect(await counted(30 + GRACE)).toBe(0);
   });
 
   it('leave out one placed here that never got into a block', async () => {
@@ -142,9 +157,7 @@ describe('the bids of an ended auction', () => {
     };
     const bids = [bid('Ann', 12, 10), mine];
     // The node is behind: it may be in a block it doesn't have.
-    chain.last = T0 + 55 * MIN;
-    expect(await result(bids)).toBeNull();
-    chain.last = NOW;
+    expect(await result(bids, { upTo: T0 + 55 * MIN })).toBeNull();
     expect(await result(bids)).toEqual({ counted: ['Ann'], winner: 'Ann' });
   });
 
@@ -160,7 +173,7 @@ describe('the bids of an ended auction', () => {
   });
 
   describe('one whose amount the node has not got', () => {
-    const missing = (at: number, block: number | null = at + 1): Unread => {
+    const missing = (at: number, block: number | null = at + 1) => {
       const { bidder, created, signature } = bid('Bo', 1, at, block);
       return [{ bidder, created, signature }];
     };
@@ -170,11 +183,11 @@ describe('the bids of an ended auction', () => {
       const unread = missing(50);
       expect(await result(bids, { unread })).toBeNull();
       expect(
-        await result(bids, { unread, now: terms.end + UNREAD_WAIT_MS - 1 })
+        await result(bids, { unread, upTo: terms.end + UNREAD_WAIT_MS - 1 })
       ).toBeNull();
       // Nobody can keep an auction from ending for good.
       expect(
-        await result(bids, { unread, now: terms.end + UNREAD_WAIT_MS })
+        await result(bids, { unread, upTo: terms.end + UNREAD_WAIT_MS })
       ).toEqual({ counted: ['Ann'], winner: 'Ann' });
     });
 

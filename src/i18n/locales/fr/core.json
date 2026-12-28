@@ -270,7 +270,8 @@
     "ended_sent": "l'enchère pour {{name}} est close",
     "end_failed": "impossible de terminer l'enchère{{reason}}",
     "has_bids": "quelqu'un a enchéri entre-temps, l'enchère n'a donc pas été terminée",
-    "settling": "vérification des dernières offres avant le résultat final…",
+    "settling": "les dernières offres sont en cours de vérification : le résultat est définitif environ dix minutes après la fin",
+    "untold": "votre nœud ne peut pas encore donner le résultat : il est en retard, ou l'une des offres ne lui est pas encore parvenue. Names continue d'essayer",
     "incomplete": "cette enchère a plus d'offres que Names ne peut en lire, son résultat ne peut donc pas être établi ici. Ouvrez-la dans Q-Shop",
     "steps": {
       "reading": "ouverture de la vente signée…",

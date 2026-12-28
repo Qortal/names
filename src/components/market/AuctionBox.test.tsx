@@ -437,6 +437,11 @@ describe('the seller', () => {
 
 describe("bids the node couldn't give", () => {
   const UNREAD = "Your node couldn't read the bids. Try again";
+  const SETTLING =
+    'The last bids are still being checked: the result is final about ten minutes after the end';
+  const UNTOLD =
+    "Your node can't tell the result yet: it is behind, or one of the bids hasn't reached it. Names keeps trying";
+  const MINUTE = 60_000;
   const user = userEvent.setup({ delay: null });
   /** What the node has; null while it doesn't answer. */
   let rows: ReturnType<typeof bidRow>[] | null;
@@ -514,24 +519,22 @@ describe("bids the node couldn't give", () => {
 
   it("name no winner while the node can't say whether one was in time", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-    const settling = 'Checking the last bids before the result is final…';
     // The higher one was placed as it ended, and waits for a block.
     rows = [
       bidRow('Taker', 12.5, 'AAA111'),
-      bidRow('Other', 20, 'BBB222', NOW - 10 * 60_000, null),
+      bidRow('Other', 20, 'BBB222', NOW - 10 * MINUTE, null),
     ];
-    chain.last = NOW - 5 * 60_000;
-    const { box } = renderBox({ endsIn: -9 * 60_000 });
-    await waitFor(() =>
-      expect(fetchCallsFor('/blocks/last')).not.toHaveLength(0)
-    );
-    expect(await within(box).findByText(settling)).toBeInTheDocument();
+    chain.last = NOW - 5 * MINUTE;
+    const { box } = renderBox({ endsIn: -9 * MINUTE });
+    expect(await within(box).findByText(SETTLING)).toBeInTheDocument();
     expect(within(box).queryByText(/won at/)).toBeNull();
     // It moved the end by five minutes. Ten after that it should be in one.
-    await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
-    expect(within(box).getByText(UNREAD)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(7 * MINUTE));
+    expect(within(box).getByText(SETTLING)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE + 5_000));
+    expect(within(box).getByText(UNTOLD)).toBeInTheDocument();
     expect(buttons(box)).toEqual(['Check again', 'Open in Q-Shop']);
-    chain.last = NOW + 6 * 60_000;
+    chain.last = NOW + 8 * MINUTE;
     await user.click(within(box).getByRole('button', { name: 'Check again' }));
     expect(
       await within(box).findByText(/^Taker won at 12\.5 QORT/)
@@ -569,22 +572,50 @@ describe("bids the node couldn't give", () => {
   it('name no winner from what was read before the end', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
     rows = [bidRow('Taker', 12.5, 'AAA111')];
-    const { box } = renderBox({ endsIn: 60_000 });
+    const { box } = renderBox({ endsIn: MINUTE });
     await within(box).findByText('It has bids, so it runs to its end');
     rows = null;
-    await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+    chain.last = NOW + HOUR;
+    await act(() => vi.advanceTimersByTimeAsync(6 * MINUTE));
     expect(within(box).queryByText(/won at/)).toBeNull();
-    expect(within(box).getByText(UNREAD)).toBeInTheDocument();
+    expect(within(box).getByText(SETTLING)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(9 * MINUTE));
+    expect(within(box).queryByText(/won at/)).toBeNull();
+    expect(within(box).getByText(UNTOLD)).toBeInTheDocument();
     // The last bid, which nobody here has seen yet.
     rows = [
       bidRow('Taker', 12.5, 'AAA111'),
-      bidRow('Other', 20, 'BBB222', NOW + 30_000),
+      bidRow('Other', 20, 'BBB222', NOW + MINUTE / 2),
     ];
-    // It moved the end by five minutes, and is final three minutes later.
-    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE / 2));
     expect(
       await within(box).findByText(/^Other won at 20 QORT/)
     ).toBeInTheDocument();
+  });
+
+  it("name no winner while the node hasn't the blocks up to the end", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+    // It ended an hour ago; the node is two hours behind.
+    rows = [bidRow('Taker', 12.5, 'AAA111')];
+    chain.last = NOW - 2 * HOUR;
+    const { box } = renderBox();
+    expect(await within(box).findByText(UNTOLD)).toBeInTheDocument();
+    expect(within(box).queryByText(/won at/)).toBeNull();
+    // It catches up, with a higher bid in one of the blocks.
+    rows.push(bidRow('Other', 20, 'BBB222', NOW - 1.5 * HOUR));
+    chain.last = NOW;
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE / 2));
+    expect(
+      await within(box).findByText(/^Other won at 20 QORT/)
+    ).toBeInTheDocument();
+  });
+
+  it("don't close an auction without any while the node is behind", async () => {
+    rows = [];
+    chain.last = NOW - 2 * HOUR;
+    const { box } = renderBox();
+    expect(await within(box).findByText(UNTOLD)).toBeInTheDocument();
+    expect(buttons(box)).toEqual(['Check again', 'Open in Q-Shop']);
   });
 });
 

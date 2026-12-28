@@ -11,7 +11,7 @@ export interface ChainTx {
  * What the node says of the transactions behind QDN rows (their
  * `latestSignature`), and of its blocks. A block's height is its time here.
  */
-export function mockChain(last: number) {
+export function mockChain(last = 0) {
   const chain = {
     /** When the node's last block was made. */
     last,

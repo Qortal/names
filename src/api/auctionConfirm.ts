@@ -1,25 +1,23 @@
 /**
- * Which bids of an ended auction count, by the chain. A bid's time is the one
- * its publisher signed into the transaction, and Core accepts times up to a
- * day old, so someone signing their own transactions could date a bid before
- * it was placed (even before the end, after the auction closed). Its block
- * can't be backdated: as in Q-Shop, a bid counts only if a block had it
- * within CONFIRM_GRACE_MS of the time it claims.
+ * Which bids count, by the chain. A bid's time is the one its publisher
+ * signed into the transaction, and Core accepts times up to a day old, so
+ * someone signing their own transactions could date a bid before it was
+ * placed (even before the end, after the auction closed). Its block can't be
+ * backdated: as in Q-Shop, a bid counts only if a block had it within
+ * CONFIRM_GRACE_MS of the time it claims.
  *
- * Every bid that counts is checked, not only the winner's: a late one below
- * it can have moved the end, or kept an honest one out. Where the node can't
- * say, the result can't be told, as a name isn't handed over by a guess.
+ * Every bid that counts is checked, not only the leading one: a late one
+ * below it can have moved the end, or kept an honest one out. And until the
+ * node has a block from CONFIRM_GRACE_MS after the end, it can still get a bid
+ * that counts, so no result is final before that. Where the node can't say,
+ * the result can't be told, as a name isn't handed over by a guess.
  *
- * Calls, for an ended auction that is open: each such bid's transaction and
- * its block, once.
+ * Calls: each such bid's transaction and its block, once.
  */
-import {
-  auctionState,
-  type AuctionTerms,
-  type Bid,
-} from '../utils/auctionRules';
-import type { NameBid, UnreadBid } from './auctions';
-import { lastBlockTime } from './nameActions';
+import { auctionState } from '../utils/auctionRules';
+import { within } from '../utils/within';
+import type { NameAuction, NameBid, UnreadBid } from './auctions';
+import { limiter } from './names';
 import { fetchPublishTx } from './publishes';
 
 export const CONFIRM_GRACE_MS = 10 * 60_000;
@@ -28,47 +26,43 @@ export const CONFIRM_GRACE_MS = 10 * 60_000;
  * the end, and no longer: nobody can keep an auction from ending for good.
  */
 export const UNREAD_WAIT_MS = 86_400_000;
+/** The bids are shown without waiting longer for what the chain says of one. */
+const CHECK_WAIT_MS = 5_000;
 
 const blocks = new Map<number, Promise<number>>();
+const queue = limiter(6);
 
 /** A block's time. Throws when the node can't say. */
 function blockTime(height: number): Promise<number> {
   let hit = blocks.get(height);
   if (!hit) {
-    hit = (async () => {
+    hit = queue(async () => {
       const res = await fetch(`/blocks/byheight/${height}`);
       const block = (await res.json()) as { timestamp?: unknown } | null;
       if (!res.ok || typeof block?.timestamp !== 'number')
         throw new Error(`blocks/byheight failed: ${res.status}`);
       return block.timestamp;
-    })();
+    });
     blocks.set(height, hit);
     hit.catch(() => blocks.delete(height));
   }
   return hit;
 }
 
-/** Bids shown to be late: they stay so. */
-const late = new Set<string>();
-/** Anyone can publish under an identifier, so a bid is its publisher's too. */
-const keyOf = (bid: Pick<Bid, 'id' | 'bidder'>) => `${bid.bidder}\0${bid.id}`;
-
-export const isSameBid = (
-  a: Pick<Bid, 'id' | 'bidder'>,
-  b: Pick<Bid, 'id' | 'bidder'>
-): boolean => keyOf(a) === keyOf(b);
-
-/** Whether the chain is known to have had it too late. */
-export const isLateBid = (bid: Bid): boolean => late.has(keyOf(bid));
-
 export function resetConfirmCaches(): void {
   blocks.clear();
-  late.clear();
 }
+
+/** Anyone can publish under an identifier, so a bid is its publisher's too. */
+export const isSameBid = (
+  a: Pick<NameBid, 'id' | 'bidder'>,
+  b: Pick<NameBid, 'id' | 'bidder'>
+): boolean => a.id === b.id && a.bidder === b.bidder;
 
 /** Whether a block had it in time; null when that can't be told (yet). */
 async function wasInTime(
-  bid: Pick<NameBid, 'created' | 'signature' | 'unlisted'>
+  bid: Pick<NameBid, 'created' | 'signature' | 'unlisted'>,
+  upTo: number | null
 ): Promise<boolean | null> {
   const limit = bid.created + CONFIRM_GRACE_MS;
   try {
@@ -79,42 +73,65 @@ async function wasInTime(
         return (await blockTime(blockHeight)) <= limit;
     }
     // In no block: the next one comes after the node's last.
-    return (await lastBlockTime()) < limit ? null : false;
+    return upTo !== null && upTo >= limit ? false : null;
   } catch (error) {
     console.error(error);
     return null;
   }
 }
 
+export interface CountedBids {
+  /** Without those the chain had later than they claim. */
+  bids: NameBid[];
+  /** Those whose amounts the node hasn't got, and that could count. */
+  unread: UnreadBid[];
+  /** It ended, and each of these was in time: no other one can count now. */
+  final: boolean;
+}
+
 /**
- * An ended auction's bids without those the chain had later than they claim,
- * or null when the result can't be told yet. Each one left out can let
- * others in, so this goes on until every bid that counts was in time.
+ * What the chain says of an auction's bids. `upTo` is when the node's last
+ * block was made, asked for before the bids were read, so that nothing from
+ * up to then is missing in them; null when it couldn't say. Each bid left out
+ * can let others in, so this goes on until every bid that counts is checked.
  */
-export async function bidsOnChain(
-  terms: AuctionTerms,
+export async function countBids(
+  { name, terms }: Pick<NameAuction, 'name' | 'terms'>,
   read: { bids: readonly NameBid[]; unread: readonly UnreadBid[] },
-  seller: string,
-  now: number
-): Promise<NameBid[] | null> {
+  upTo: number | null
+): Promise<CountedBids> {
   let bids = [...read.bids];
-  const inTime = new Set<Bid>();
+  const answers = new Map<UnreadBid, boolean | null>();
   for (;;) {
-    const { accepted, end } = auctionState(terms, bids, now, seller);
-    const open = (accepted as NameBid[]).filter((bid) => !inTime.has(bid));
+    // The bids that count, and the end, are the same whatever the time is.
+    const state = auctionState(terms, bids, 0, name);
+    const accepted = state.accepted as NameBid[];
+    const candidates = read.unread.filter(
+      (bid) => bid.created >= terms.start && bid.created <= state.end
+    );
+    const open = [...accepted, ...candidates].filter(
+      (bid) => !answers.has(bid)
+    );
     if (!open.length) {
-      if (now >= end + UNREAD_WAIT_MS) return bids;
-      const candidates = read.unread.filter(
-        (bid) => bid.created >= terms.start && bid.created <= end
-      );
-      const answers = await Promise.all(candidates.map(wasInTime));
-      return answers.every((answer) => answer === false) ? bids : null;
+      const unread = candidates.filter((bid) => answers.get(bid) !== false);
+      const isPast = (ms: number) => upTo !== null && upTo >= state.end + ms;
+      return {
+        bids,
+        unread,
+        final:
+          isPast(CONFIRM_GRACE_MS) &&
+          accepted.every((bid) => answers.get(bid)) &&
+          (!unread.length || isPast(UNREAD_WAIT_MS)),
+      };
     }
-    const answers = await Promise.all(open.map(wasInTime));
-    const tooLate = open.filter((_bid, i) => answers[i] === false);
-    if (!tooLate.length && answers.includes(null)) return null;
-    open.forEach((bid, i) => answers[i] && inTime.add(bid));
-    tooLate.forEach((bid) => late.add(keyOf(bid)));
-    bids = bids.filter((bid) => !tooLate.includes(bid));
+    await Promise.all(
+      open.map(async (bid) =>
+        answers.set(
+          bid,
+          await within(wasInTime(bid, upTo), CHECK_WAIT_MS, null)
+        )
+      )
+    );
+    bids = bids.filter((bid) => answers.get(bid) !== false);
   }
 }

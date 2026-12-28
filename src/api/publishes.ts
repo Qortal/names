@@ -46,15 +46,28 @@ export interface PublishMetadata {
   tags?: string[];
 }
 
+type MetadataAnswer = Promise<PublishMetadata | null | undefined>;
+
 /** The node may ask others for metadata for twelve seconds; a read waits this long. */
 const METADATA_WAIT_MS = 5_000;
 /** The node looks for it again after a minute. */
 const METADATA_AGAIN_MS = 60_000;
+/**
+ * So few at a time, as what else the app asks for has to wait behind them; of
+ * one auction's bids fewer still, so the other auctions' have a turn.
+ */
+const metadataQueue = limiter(3);
+const lanes = new Map<string, ReturnType<typeof limiter>>();
 
-const asked = new Map<
-  string,
-  { at: number; answer: Promise<PublishMetadata | null | undefined> }
->();
+/** The turn of what is published beside it: the same identifier up to its last part. */
+function laneOf(identifier: string): ReturnType<typeof limiter> {
+  const key = identifier.replace(/-[^-]*$/, '');
+  const lane = lanes.get(key) ?? limiter(2);
+  lanes.set(key, lane);
+  return lane;
+}
+
+const asked = new Map<string, { answer: MetadataAnswer; answered: number }>();
 
 /**
  * The metadata of a search row that came without it: null when it was
@@ -65,10 +78,10 @@ export function fetchMetadata(row: {
   name: string;
   identifier: string;
   signature: string;
-}): Promise<PublishMetadata | null | undefined> {
+}): MetadataAnswer {
   const { service, name, identifier, signature } = row;
   let hit = asked.get(signature);
-  if (!hit || Date.now() - hit.at > METADATA_AGAIN_MS) {
+  if (!hit || Date.now() > hit.answered + METADATA_AGAIN_MS) {
     const ask = async () => {
       const tx = await fetchPublishTx(signature);
       if (!tx.metadataHash) return null;
@@ -76,8 +89,13 @@ export function fetchMetadata(row: {
       const res = await fetch(`/arbitrary/metadata/${path.join('/')}`);
       return res.ok ? ((await res.json()) as PublishMetadata) : undefined;
     };
-    hit = { at: Date.now(), answer: ask().catch(() => undefined) };
-    asked.set(signature, hit);
+    const answer = laneOf(identifier)(() => metadataQueue(ask)).catch(
+      () => undefined
+    );
+    // Not again while it is still being asked for.
+    const entry = { answer, answered: Infinity };
+    void answer.then(() => (entry.answered = Date.now()));
+    asked.set(signature, (hit = entry));
   }
   return within(hit.answer, METADATA_WAIT_MS, undefined);
 }
@@ -85,4 +103,5 @@ export function fetchMetadata(row: {
 export function resetPublishCaches(): void {
   known.clear();
   asked.clear();
+  lanes.clear();
 }
