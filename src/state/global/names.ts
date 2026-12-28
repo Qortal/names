@@ -21,7 +21,6 @@ export const isNamePendingTx = (
 };
 
 interface AdditionalFields {
-  callback: () => void;
   status: 'PENDING';
 }
 interface RegisterNameTransaction {
@@ -100,12 +99,15 @@ interface BuyNameTransaction {
   seller: string;
 }
 
-export type NameTransactions =
-  | (RegisterNameTransaction & AdditionalFields)
-  | (UpdateNameTransaction & AdditionalFields)
-  | (SellNameTransaction & AdditionalFields)
-  | (CancelSellNameTransaction & AdditionalFields)
-  | (BuyNameTransaction & AdditionalFields);
+/** A transaction on a name, as Core and Hub give it. */
+export type NameTx =
+  | RegisterNameTransaction
+  | UpdateNameTransaction
+  | SellNameTransaction
+  | CancelSellNameTransaction
+  | BuyNameTransaction;
+
+export type NameTransactions = NameTx & AdditionalFields;
 
 type TransactionMap = {
   [signature: string]: NameTransactions;
@@ -142,6 +144,72 @@ export type ListStatus = 'idle' | 'loading' | 'ready' | 'error';
 export const forSaleStatusAtom = atom<ListStatus>('idle');
 export const namesStatusAtom = atom<ListStatus>('idle');
 export const pendingTxsAtom = atom<PendingTxsState>({});
+
+/** Keeps a transaction in the waiting list until a block has it. */
+export const trackTxAtom = atom(null, (_get, set, tx: NameTx) => {
+  set(pendingTxsAtom, (prev) => ({
+    ...prev,
+    [tx.type]: {
+      ...prev[tx.type],
+      [tx.signature]: { ...tx, status: 'PENDING' },
+    },
+  }));
+});
+
+/** Takes a transaction out of the waiting list. */
+export const untrackTxAtom = atom(
+  null,
+  (_get, set, { type, signature }: Pick<NameTx, 'type' | 'signature'>) => {
+    set(pendingTxsAtom, (prev) => {
+      const category = { ...prev[type] };
+      delete category[signature];
+      const next = { ...prev, [type]: category };
+      if (Object.keys(category).length === 0) delete next[type];
+      return next;
+    });
+  }
+);
+
+/** What a transaction changes in the lists once a block has it. */
+export const applyTxAtom = atom(null, (_get, set, tx: NameTx) => {
+  const own = (name: string) =>
+    set(namesAtom, (names) =>
+      names.some((item) => item.name === name)
+        ? names
+        : [...names, { name, owner: tx.creatorAddress }]
+    );
+  const offSale = () =>
+    set(forSaleAtom, (list) => list.filter((item) => item.name !== tx.name));
+  switch (tx.type) {
+    case 'REGISTER_NAME':
+      own(tx.name);
+      break;
+    case 'UPDATE_NAME':
+      set(namesAtom, (names) =>
+        names.map((item) =>
+          item.name === tx.name
+            ? { name: tx.newName, owner: tx.creatorAddress }
+            : item
+        )
+      );
+      // Core makes the new name the primary one when the old one was.
+      set(primaryNameAtom, (name) => (name === tx.name ? tx.newName : name));
+      break;
+    case 'SELL_NAME':
+      set(forSaleAtom, (list) => [
+        { name: tx.name, salePrice: Number(tx.amount) },
+        ...list.filter((item) => item.name !== tx.name),
+      ]);
+      break;
+    case 'CANCEL_SELL_NAME':
+      offSale();
+      break;
+    case 'BUY_NAME':
+      offSale();
+      own(tx.name);
+      break;
+  }
+});
 
 export const sortedPendingTxsByCategoryAtom = (category: string) =>
   atom((get) => {

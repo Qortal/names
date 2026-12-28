@@ -29,7 +29,6 @@ const registration = (name: string, signature: string) => ({
   signature,
   timestamp: 1,
   status: 'PENDING' as const,
-  callback: () => {},
 });
 
 const renderLoader = (store: ReturnType<typeof createStore>) =>

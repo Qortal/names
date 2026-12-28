@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PendingTxsProvider, TX_CHECK_INTERVAL } from './PendingTxsProvider';
-import { pendingTxsAtom, PendingTxsState } from '../global/names';
+import { forSaleAtom, pendingTxsAtom, PendingTxsState } from '../global/names';
 import { fetchCallsFor, mockFetchRoute } from '../../test/setup';
 
 function setVisibility(state: DocumentVisibilityState) {
@@ -13,19 +13,18 @@ function setVisibility(state: DocumentVisibilityState) {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
-const pendingSell = (callback: () => void) =>
-  ({
-    SELL_NAME: {
-      sig1: {
-        type: 'SELL_NAME',
-        name: 'alice',
-        signature: 'sig1',
-        timestamp: 1,
-        status: 'PENDING',
-        callback,
-      },
+const pendingSell = {
+  SELL_NAME: {
+    sig1: {
+      type: 'SELL_NAME',
+      name: 'alice',
+      amount: '12.50000000',
+      signature: 'sig1',
+      timestamp: 1,
+      status: 'PENDING',
     },
-  }) as unknown as PendingTxsState;
+  },
+} as unknown as PendingTxsState;
 
 const renderProvider = (store: ReturnType<typeof createStore>) =>
   render(
@@ -49,10 +48,9 @@ describe('PendingTxsProvider', () => {
     expect(fetchCallsFor('/transactions/signature/')).toEqual([]);
   });
 
-  it('drops a transaction once it is in a block and runs its callback', async () => {
+  it('drops a transaction once it is in a block, and changes the lists', async () => {
     const store = createStore();
-    const callback = vi.fn();
-    store.set(pendingTxsAtom, pendingSell(callback));
+    store.set(pendingTxsAtom, pendingSell);
     let confirmed = false;
     mockFetchRoute('/transactions/signature/', () =>
       confirmed ? { signature: 'sig1', blockHeight: 42 } : { signature: 'sig1' }
@@ -65,13 +63,15 @@ describe('PendingTxsProvider', () => {
     expect(fetchCallsFor('/transactions/signature/')).toEqual([
       '/transactions/signature/sig1',
     ]);
-    expect(callback).not.toHaveBeenCalled();
+    expect(store.get(forSaleAtom)).toEqual([]);
 
     confirmed = true;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(TX_CHECK_INTERVAL);
     });
-    expect(callback).toHaveBeenCalledOnce();
+    expect(store.get(forSaleAtom)).toEqual([
+      { name: 'alice', salePrice: 12.5 },
+    ]);
     expect(store.get(pendingTxsAtom)).toEqual({});
 
     // Nothing left to check.
@@ -83,10 +83,7 @@ describe('PendingTxsProvider', () => {
 
   it('waits while the tab is hidden', async () => {
     const store = createStore();
-    store.set(
-      pendingTxsAtom,
-      pendingSell(() => {})
-    );
+    store.set(pendingTxsAtom, pendingSell);
     mockFetchRoute('/transactions/signature/', { signature: 'sig1' });
     renderProvider(store);
     act(() => setVisibility('hidden'));

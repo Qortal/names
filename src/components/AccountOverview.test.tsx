@@ -63,7 +63,6 @@ function renderOverview(
         signature: 'sig',
         timestamp: 1,
         status: 'PENDING',
-        callback: () => {},
       },
     },
   } as unknown as PendingTxsState);

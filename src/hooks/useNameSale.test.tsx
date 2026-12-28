@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
 import {
+  applyTxAtom,
   forSaleAtom,
   namesAtom,
   pendingTxsAtom,
@@ -56,14 +57,14 @@ function setup(props: Parameters<typeof Harness>[0] = {}) {
   return store;
 }
 
-/** Runs the callback a confirmed transaction would run. */
+/** Changes the lists as they do once a block has the transaction. */
 function confirm(
   store: ReturnType<typeof createStore>,
   type: TransactionCategory
 ) {
   const txs = Object.values(store.get(pendingTxsAtom)[type] ?? {});
   expect(txs).toHaveLength(1);
-  txs[0].callback?.();
+  store.set(applyTxAtom, txs[0]);
 }
 
 beforeEach(() => {
