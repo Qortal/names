@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { useGlobal } from 'qapp-core';
@@ -14,6 +21,7 @@ import {
   namesAtom,
   primaryNameAtom,
   trackTxAtom,
+  type NameTransactions,
   type NameTx,
 } from '../../state/global/names';
 import {
@@ -116,6 +124,7 @@ function renderBox({
   live = false,
   endsIn = undefined as number | undefined,
   onSaleAt = null as number | null,
+  purchase = null as NameTransactions | null,
 } = {}) {
   vi.mocked(useGlobal).mockReturnValue(
     makeGlobalMock({
@@ -148,8 +157,8 @@ function renderBox({
             forSale: onSaleAt !== null,
             price: onSaleAt,
           }}
-          pending={false}
-          buying={false}
+          pending={purchase !== null}
+          purchase={purchase}
           primaryForSale={false}
           {...props}
         />
@@ -552,6 +561,22 @@ describe('the winner', () => {
     mockQortalRequest('DECRYPT_DATA', toBase64(doc));
     return doc;
   }
+
+  it('buys what the seller listed, and only once', async () => {
+    node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
+    const listed = /^You won\. Giver has listed it at your bid: buy it below/;
+    const { box } = renderBox({ ...winner, onSaleAt: 12.5 });
+    expect(await within(box).findByText(listed)).toBeInTheDocument();
+    cleanup();
+    // The Buy box below says that the purchase waits.
+    const again = renderBox({
+      ...winner,
+      onSaleAt: 12.5,
+      purchase: { type: 'BUY_NAME', name: 'spare' } as NameTransactions,
+    });
+    expect(await within(again.box).findByText('Winner')).toBeInTheDocument();
+    expect(within(again.box).queryByText(listed)).toBeNull();
+  });
 
   it("puts nothing on sale at a price that Hub can't buy at", async () => {
     signedAtBid(5.1);

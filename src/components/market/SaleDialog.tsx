@@ -11,13 +11,17 @@ import {
   Typography,
 } from '@mui/material';
 import { useAtomValue } from 'jotai';
+import { useGlobal } from 'qapp-core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchNameState, type NameState } from '../../api/names';
 import { useBalance } from '../../hooks/useBalance';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
-import { auctionsVersionAtom } from '../../state/global/names';
+import {
+  auctionsVersionAtom,
+  type NameTransactions,
+} from '../../state/global/names';
 import { roundQort } from '../../utils/auctionRules';
 import { formatDate, formatQort } from '../../utils/format';
 import type { MarketItem } from '../../utils/market';
@@ -37,8 +41,8 @@ export interface SaleDialogProps {
   primaryForSale: boolean;
   /** A transaction from this session for the name waits for a block. */
   pending: boolean;
-  /** A purchase of the name from this session waits for a block. */
-  buying: boolean;
+  /** A purchase of the name from this session that no block has yet. */
+  purchase: NameTransactions | null;
   onBuy: (name: string) => Promise<boolean>;
   onCancelSale: (name: string) => Promise<boolean>;
   /** Lists it at a set price: an auction's winning bid, for its winner. */
@@ -57,7 +61,7 @@ export function SaleDialog({
   mine,
   primaryForSale,
   pending,
-  buying,
+  purchase,
   onBuy,
   onCancelSale,
   onList,
@@ -66,6 +70,7 @@ export function SaleDialog({
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const phone = usePhoneLayout();
+  const address = useGlobal().auth?.address;
   const [live, setLive] = useState<NameState | null | 'loading'>('loading');
   const [busy, setBusy] = useState(false);
   /** Why the last press on Buy bought nothing. */
@@ -113,9 +118,14 @@ export function SaleDialog({
 
   let priceBox: ReactNode = null;
   if (changedHands) {
-    priceBox = (
-      <Alert severity="info">{t('core:market.changed_hands', cap)}</Alert>
-    );
+    priceBox =
+      known.owner === address ? (
+        <Alert severity="success">
+          {t('core:gift.accept.status.given', cap)}
+        </Alert>
+      ) : (
+        <Alert severity="info">{t('core:market.changed_hands', cap)}</Alert>
+      );
   } else if (price === null) {
     // An auction without a price on chain needs no word about it.
     if (!item.auction || stopped)
@@ -155,7 +165,7 @@ export function SaleDialog({
         checking={live === 'loading'}
         auctioned={item.auction !== null}
         primaryForSale={primaryForSale}
-        buying={buying}
+        purchase={purchase}
         disabled={busy || pending}
         stopped={
           stopped === 'changed'
@@ -233,7 +243,7 @@ export function SaleDialog({
               mine={mine}
               nameState={known}
               pending={pending}
-              buying={buying}
+              purchase={purchase}
               primaryForSale={primaryForSale}
               onBuy={onBuy}
               onList={onList}
@@ -259,7 +269,7 @@ interface BuyBoxProps {
   /** The name is also in an auction. */
   auctioned: boolean;
   primaryForSale: boolean;
-  buying: boolean;
+  purchase: NameTransactions | null;
   disabled: boolean;
   /** Why the last press on Buy bought nothing. */
   stopped: string | null;
@@ -272,7 +282,7 @@ function BuyBox({
   checking,
   auctioned,
   primaryForSale,
-  buying,
+  purchase,
   disabled,
   stopped,
   onBuy,
@@ -311,8 +321,12 @@ function BuyBox({
           {stopped}
         </Alert>
       ) : null}
-      {buying ? (
-        <Alert severity="info">{t('core:market.buy_pending', cap)}</Alert>
+      {purchase ? (
+        <Alert severity="info">
+          {purchase.status === 'UNANSWERED'
+            ? t('core:pending.no_answer', cap)
+            : t('core:market.buy_pending', cap)}
+        </Alert>
       ) : primaryForSale ? (
         <Alert severity="info">{t('core:market.primary_for_sale', cap)}</Alert>
       ) : short ? (
@@ -325,11 +339,13 @@ function BuyBox({
       <Button
         variant="contained"
         size="large"
-        disabled={disabled || checking || buying || primaryForSale || short}
+        disabled={
+          disabled || checking || purchase !== null || primaryForSale || short
+        }
         onClick={onBuy}
         sx={{ alignSelf: 'flex-start' }}
       >
-        {buying
+        {purchase
           ? t('core:market.waiting', cap)
           : t('core:actions.confirm_buy', { price: formatQort(price), ...cap })}
       </Button>

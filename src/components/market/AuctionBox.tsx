@@ -27,6 +27,7 @@ import {
   auctionsVersionAtom,
   namesAtom,
   primaryNameAtom,
+  type NameTransactions,
 } from '../../state/global/names';
 import { MAX_BID, scheduledPhase } from '../../utils/auctionRules';
 import {
@@ -60,8 +61,8 @@ export interface AuctionBoxProps {
   nameState: NameState | null;
   /** A transaction from this session for the name waits for a block. */
   pending: boolean;
-  /** A purchase of it from this session waits for a block. */
-  buying: boolean;
+  /** A purchase of it from this session that no block has yet. */
+  purchase: NameTransactions | null;
   /** The account's primary name is for sale: Core refuses its purchases. */
   primaryForSale: boolean;
   onBuy: (name: string) => Promise<boolean>;
@@ -82,7 +83,7 @@ export function AuctionBox({
   mine,
   nameState,
   pending,
-  buying,
+  purchase,
   primaryForSale,
   onBuy,
   onList,
@@ -321,7 +322,7 @@ export function AuctionBox({
         seller={seller}
         primaryLocked={mine && auction.name === primaryName && names.length > 1}
         pending={pending}
-        buying={buying}
+        purchase={purchase}
         primaryForSale={primaryForSale}
         onBuy={onBuy}
         onList={onList}

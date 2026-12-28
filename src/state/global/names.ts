@@ -242,6 +242,8 @@ export const applyTxAtom = atom(null, (_get, set, tx: NameTx) => {
       break;
   }
   set(namesVersionAtom, (n) => n + 1);
+  // A name that changes hands, or is spelt anew, leaves its auction.
+  set(auctionsVersionAtom, (n) => n + 1);
 });
 
 export const sortedPendingTxsByCategoryAtom = (category: string) =>
@@ -278,7 +280,8 @@ export const refreshAtom = atom(0);
 
 /**
  * Bumped after this session starts or ends an auction, bids, or hands a name
- * over, so the lists and an open auction read it again.
+ * over, and once a block has one of its transactions, so the lists and an open
+ * auction read it again.
  */
 export const auctionsVersionAtom = atom(0);
 

@@ -608,7 +608,7 @@ export const NameTable = ({
           mine
           primaryForSale={primaryForSale}
           pending={isNamePendingTx(viewing.name, pendingTxs)}
-          buying={false}
+          purchase={null}
           onBuy={sale.buy}
           onCancelSale={sale.cancel}
           onList={(name, price) =>
