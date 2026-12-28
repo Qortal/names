@@ -537,15 +537,23 @@ export async function loadGifts(address: string): Promise<{
   };
 }
 
-/** The giver's offer of the name that can still be accepted, if there is one. */
+/**
+ * The giver's offer of the name that can still be accepted, if there is one.
+ * Throws when that can't be told.
+ */
 export async function fetchOpenOffer(
   name: string,
   giver: string
 ): Promise<Gift | null> {
-  const { outgoing } = await loadGifts(giver);
-  const open = (gift: Gift) =>
-    gift.pkg.transferName === name && Date.now() < gift.until;
-  return outgoing.find(open) ?? null;
+  const { outgoing, unopened } = await loadGifts(giver);
+  const now = Date.now();
+  const offer = outgoing.find(
+    (gift) => gift.pkg.transferName === name && now < gift.until
+  );
+  if (offer) return offer;
+  if (unopened.some((row) => now < row.created + TX_EXPIRY_MS))
+    throw new Error("a gift that may still be open can't be read");
+  return null;
 }
 
 // ------------------------------------------------------------ the recipient
