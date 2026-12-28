@@ -22,13 +22,7 @@ export function useNameAuctions(enabled = true): readonly NameAuction[] {
   const [auctions, setAuctions] = useState(NONE);
   useVisiblePolling(
     async () => {
-      const listed = await fetchNameAuctions();
-      const now = Date.now();
-      setAuctions(
-        listed.filter(
-          (auction) => now <= auction.terms.end + ENDED_AUCTION_SHOWN_MS
-        )
-      );
+      setAuctions(await fetchNameAuctions(Date.now() - ENDED_AUCTION_SHOWN_MS));
     },
     READ_AGAIN_MS,
     enabled,

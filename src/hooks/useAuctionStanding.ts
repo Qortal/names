@@ -1,11 +1,12 @@
 import { useAtomValue } from 'jotai';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lateWinningBids } from '../api/auctionConfirm';
+import { bidsOnChain, CONFIRM_GRACE_MS } from '../api/auctionConfirm';
 import {
   fetchNameBids,
   type BidsRead,
   type NameAuction,
+  type NameBid,
 } from '../api/auctions';
 import { auctionsVersionAtom } from '../state/global/names';
 import {
@@ -86,46 +87,58 @@ export interface AuctionResult {
   /** How it stands; null until the bids are in. */
   state: AuctionState | null;
   now: number;
-  /** It ended, and the last bids may not have been read yet. */
+  /** It ended, and its last bids may not have been read, or be in a block, yet. */
   settling: boolean;
-  /** It has ended, and its winner is being checked against the chain. */
+  /** It ended, and its bids are being checked against the chain. */
   confirming: boolean;
   /** More bids than can be read (over 1,000): the result can't be told here. */
   incomplete: boolean;
-  /** The node couldn't give the bids, or not the last ones of an ended auction. */
+  /** The node couldn't give the bids, or not all it takes to tell the result. */
   unread: boolean;
   /** Reads the bids again now. */
   refresh: () => Promise<void>;
 }
 
-const NO_LATE: string[] = [];
-
 /**
  * An auction as its dialog shows it, as Q-Shop reads one: its bids again
  * every 30 s while it runs (every 10 s in its last 5 minutes) and until they
  * have been read 3 minutes after it ends, as a bid placed in the last seconds
- * can take that long to be listed. Then its winner is checked against the
- * chain (api/auctionConfirm.ts): a bid Core confirmed later than it claims
- * is left out, and the next one is checked.
+ * can take that long to be listed. Then they are checked against the chain
+ * (api/auctionConfirm.ts), again and again until the result can be told.
  */
 export function useAuctionResult(auction: NameAuction): AuctionResult {
   const now = useNow(5_000);
   const [read, setRead] = useState<(BidsRead & { uid: string }) | null>(null);
   /** The auction whose last read failed. */
   const [failed, setFailed] = useState<string | null>(null);
-  const [late, setLate] = useState<{ key: Bid[]; ids: string[] } | null>(null);
+  /** The bids of a read that count on the chain; null when that can't be told. */
+  const [verdict, setVerdict] = useState<{
+    of: BidsRead & { uid: string };
+    bids: NameBid[] | null;
+  } | null>(null);
   const { uid, name, terms } = auction;
   const bids = read?.uid === uid ? read : null;
+  const checked = !!bids && verdict?.of === bids;
+  const counted = (checked && verdict?.bids) || bids?.bids;
 
-  const rough = bids ? auctionState(terms, bids.bids, now, name) : null;
-  const end = rough?.end ?? terms.end;
-  const phase = rough?.phase ?? scheduledPhase(terms, now);
+  const state = useMemo(
+    () => (counted ? auctionState(terms, counted, now, name) : null),
+    [counted, terms, now, name]
+  );
+  const end = state?.end ?? terms.end;
+  const phase = state?.phase ?? scheduledPhase(terms, now);
   const ended = phase === 'ended';
   const settled = ended && !!bids && bids.at >= end + SETTLE_MS;
-  const watching = phase === 'upcoming' ? !bids : !settled;
-  const fast = ended || (phase === 'live' && end - now < NEAR_END_MS);
+  const told = settled && bids.complete;
+  // By the last read that was checked, while the next one is.
+  const untold = told && verdict?.of.uid === uid && !verdict.bids;
+  const watching = phase === 'upcoming' ? !bids : !settled || untold;
+  const fast =
+    (ended && !settled) || (phase === 'live' && end - now < NEAR_END_MS);
+  const overdue = now >= end + (untold ? CONFIRM_GRACE_MS : SETTLE_MS);
   const unread =
-    failed === uid && (!bids || (ended && !settled && now >= end + SETTLE_MS));
+    (failed === uid && (!bids || (ended && !settled && overdue))) ||
+    (untold && overdue);
 
   // A failed read keeps what was read before it.
   const load = useCallback(
@@ -154,43 +167,24 @@ export function useAuctionResult(auction: NameAuction): AuctionResult {
     return () => clearInterval(id);
   }, [watching, fast, load]);
 
-  // Once settled, the winner is checked against the chain, once per read.
-  const told = settled && !!bids?.complete;
-  const checked = told && late?.key === bids?.bids;
+  // Once settled, the bids are checked against the chain, once per read.
   useEffect(() => {
-    if (!told || !bids || late?.key === bids.bids) return;
+    if (!told || !bids || checked) return;
     let alive = true;
-    const key = bids.bids;
-    lateWinningBids(terms, key, name, Date.now()).then(
-      (ids) => alive && setLate({ key, ids }),
-      () => alive && setLate({ key, ids: [] })
+    void bidsOnChain(terms, bids, name, Date.now()).then(
+      (onChain) => alive && setVerdict({ of: bids, bids: onChain })
     );
     return () => {
       alive = false;
     };
-  }, [told, bids, late, terms, name]);
+  }, [told, bids, checked, terms, name]);
 
-  const lateIds = checked ? (late?.ids ?? NO_LATE) : NO_LATE;
-  const state = useMemo(
-    () =>
-      bids
-        ? auctionState(
-            lateIds.length
-              ? { ...terms, voided: [...(terms.voided ?? []), ...lateIds] }
-              : terms,
-            bids.bids,
-            now,
-            name
-          )
-        : null,
-    [bids, terms, now, name, lateIds]
-  );
   const refresh = useCallback(() => load(true), [load]);
   return {
     state,
     now,
-    settling: ended && !settled,
-    confirming: told && !checked,
+    settling: ended && (!settled || (untold && !overdue)),
+    confirming: told && !checked && !untold,
     incomplete: !!bids && !bids.complete,
     unread,
     refresh,

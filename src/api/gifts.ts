@@ -31,6 +31,7 @@ import {
   TX_EXPIRY_MS,
   type SellNameTx,
 } from '../utils/sellNameTx';
+import { within } from '../utils/within';
 import {
   fetchNameState,
   limiter,
@@ -473,14 +474,6 @@ export function readGift(row: GiftRow): Promise<Opened> {
   return pending;
 }
 
-/** What it resolves to, or 'unopened' when that takes longer than `ms`. */
-function within(pending: Promise<Opened>, ms: number): Promise<Opened> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => resolve('unopened'), ms);
-    pending.then(resolve, reject).finally(() => clearTimeout(timer));
-  });
-}
-
 export function resetGiftCaches(): void {
   resetPublishCaches();
   openedGifts.clear();
@@ -523,7 +516,7 @@ export async function loadGifts(address: string): Promise<{
     (row) => publishers.get(row) === address || ++others <= MAX_OPENED
   );
   const opened = await Promise.all(
-    rows.map((row) => within(readGift(row), OPEN_WAIT_MS))
+    rows.map((row) => within(readGift(row), OPEN_WAIT_MS, 'unopened' as const))
   );
   const valid = opened.filter(
     (gift, i): gift is Gift =>

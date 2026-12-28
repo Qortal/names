@@ -7,8 +7,8 @@
  *   terms, created}` in `auction.json`, titled "Name auction", with the
  *   terms in its description (`nameauc:<uid>;s:<start>;e:<end>;
  *   b:<startingBid>;r:<reserve>?;n:<buyNow>?;x:<extendMinutes>;o:<owner
- *   address>`), so one search lists every auction. It counts only while the
- *   owner still owns the name.
+ *   address>`), so one search lists every auction. It counts only when that
+ *   owner published it, and while they still own the name.
  * - An auction with no bids is ended by publishing over the listing: the
  *   JSON `{deleted: true}`, titled, described and tagged "deleted".
  * - A bid is a DOCUMENT `q-store-namebid-<uid>-<bid uid>` under the
@@ -32,7 +32,12 @@ import {
 } from '../utils/auctionRules';
 import { hubMessage, isHubDecline } from '../utils/hubErrors';
 import { jsonToBase64 } from '../utils/json64';
-import { lateWinningBids } from './auctionConfirm';
+import { bidsOnChain, isLateBid, isSameBid } from './auctionConfirm';
+import {
+  fetchMetadata,
+  fetchPublishTx,
+  type PublishMetadata,
+} from './publishes';
 
 export const NAME_AUCTION_ID = 'q-store-nameauction';
 export const NAME_AUCTION_TITLE = 'Name auction';
@@ -48,11 +53,9 @@ export interface QdnRow {
   service?: string;
   created?: number;
   updated?: number;
-  metadata?: {
-    title?: string;
-    description?: string;
-    tags?: string[];
-  };
+  /** The transaction that published it (last). */
+  latestSignature?: string;
+  metadata?: PublishMetadata;
 }
 
 export interface NameAuction {
@@ -65,6 +68,17 @@ export interface NameAuction {
   /** Core's time for the listing. */
   created: number;
 }
+
+/** A bid with where it comes from. */
+export interface NameBid extends Bid {
+  /** Its transaction. */
+  signature?: string;
+  /** Placed here, and in no search yet. */
+  unlisted?: true;
+}
+
+/** A bid whose amount the node hasn't got yet. */
+export type UnreadBid = Pick<NameBid, 'bidder' | 'created' | 'signature'>;
 
 const UID = /^[A-Za-z0-9]{6,16}$/;
 const ADDRESS = /^Q[1-9A-HJ-NP-Za-km-z]{20,40}$/;
@@ -154,8 +168,8 @@ export function bidsFromRows(
   rows: readonly QdnRow[],
   prefix: string,
   to: string
-): Bid[] {
-  const bids: Bid[] = [];
+): NameBid[] {
+  const bids: NameBid[] = [];
   for (const row of rows) {
     if (
       !row?.name ||
@@ -180,6 +194,7 @@ export function bidsFromRows(
       bidder: row.name,
       amount: Number(match[1]),
       created,
+      ...(row.latestSignature && { signature: row.latestSignature }),
       ...(Number.isFinite(updated) && updated > created && { edited: true }),
     });
   }
@@ -215,14 +230,40 @@ async function searchDocuments(
   return { rows, complete: false };
 }
 
-/** Every name auction listed (at most 500 listings), each name once. */
-export async function fetchNameAuctions(): Promise<NameAuction[]> {
-  const { rows } = await searchDocuments(NAME_AUCTION_ID, true, 5);
-  const found = new Map<string, NameAuction>();
-  for (const row of rows) {
-    const auction = auctionFromRow(row);
-    if (auction && !found.has(auction.name)) found.set(auction.name, auction);
+/**
+ * Whether its seller published it. An earlier owner of the name can have
+ * left one behind in the name of the one they sold it to.
+ */
+async function isBySeller(row: QdnRow, auction: NameAuction): Promise<boolean> {
+  if (!row.latestSignature) return true;
+  try {
+    const { creatorAddress } = await fetchPublishTx(row.latestSignature);
+    return creatorAddress === auction.owner;
+  } catch {
+    // The node can't say.
+    return true;
   }
+}
+
+/**
+ * Every name auction listed (at most 500 listings) that ends after `since`,
+ * each name once.
+ */
+export async function fetchNameAuctions(since = 0): Promise<NameAuction[]> {
+  const { rows } = await searchDocuments(NAME_AUCTION_ID, true, 5);
+  const listed = await Promise.all(
+    rows.map(async (row) => {
+      const auction = auctionFromRow(row);
+      return auction &&
+        auction.terms.end >= since &&
+        (await isBySeller(row, auction))
+        ? auction
+        : null;
+    })
+  );
+  const found = new Map<string, NameAuction>();
+  for (const auction of listed)
+    if (auction && !found.has(auction.name)) found.set(auction.name, auction);
   // What this session started shows until the search has it.
   for (const [name, auction] of startedHere) {
     if (found.get(name)?.uid === auction.uid) startedHere.delete(name);
@@ -236,7 +277,10 @@ export async function fetchNameAuctions(): Promise<NameAuction[]> {
 }
 
 export interface BidsRead {
-  bids: Bid[];
+  /** Without those the chain is known to have had too late. */
+  bids: NameBid[];
+  /** Bids whose amounts the node hasn't got yet. */
+  unread: UnreadBid[];
   /** False: there are more than can be read (over 1,000). */
   complete: boolean;
   /** When the node was asked. */
@@ -244,6 +288,36 @@ export interface BidsRead {
 }
 
 const bidCache = new Map<string, { at: number; read: Promise<BidsRead> }>();
+
+/**
+ * Rows the search has no metadata for, with it where the node finds it. A
+ * bid by the seller or changed since doesn't count, whatever it says.
+ */
+async function withMetadata(rows: readonly QdnRow[], seller: string) {
+  const missing: QdnRow[] = [];
+  const full = await Promise.all(
+    rows.map(async (row) => {
+      const { latestSignature: signature, identifier } = row;
+      if (
+        row.metadata ||
+        !identifier ||
+        !signature ||
+        row.name === seller ||
+        Number(row.updated) > Number(row.created)
+      )
+        return row;
+      const metadata = await fetchMetadata({
+        service: 'DOCUMENT',
+        name: row.name,
+        identifier,
+        signature,
+      });
+      if (metadata === undefined) missing.push(row);
+      return metadata ? { ...row, metadata } : row;
+    })
+  );
+  return { rows: full, missing };
+}
 
 /** Every bid on the auction (at most 1,000 rows), kept for a minute. */
 export function fetchNameBids(
@@ -254,17 +328,45 @@ export function fetchNameBids(
   const at = Date.now();
   if (!options.fresh && hit && at - hit.at < BIDS_TTL_MS) return hit.read;
   const prefix = nameBidPrefix(auction.uid);
-  const read = searchDocuments(prefix, false, 10).then(({ rows, complete }) => {
+  const read = (async (): Promise<BidsRead> => {
+    const search = await searchDocuments(prefix, false, 10);
+    const { rows, missing } = await withMetadata(search.rows, auction.name);
     const bids = bidsFromRows(rows, prefix, auction.name);
     // Bids placed here count until the search has them.
-    const listed = new Set(bids.map((bid) => bid.id));
     const waiting = (placedHere.get(auction.uid) ?? []).filter(
-      (bid) => !listed.has(bid.id)
+      (bid) => !bids.some((one) => isSameBid(one, bid))
     );
     if (waiting.length) placedHere.set(auction.uid, waiting);
     else placedHere.delete(auction.uid);
-    return { bids: [...bids, ...waiting], complete, at };
-  });
+    const unread: UnreadBid[] = [];
+    for (const row of missing) {
+      const id = row.identifier ?? '';
+      const created = Number(row.created);
+      const signature = row.latestSignature;
+      const mine = waiting.find((bid) =>
+        isSameBid(bid, { id, bidder: row.name })
+      );
+      // What it says is known here.
+      if (mine)
+        bids.push({
+          id,
+          bidder: mine.bidder,
+          amount: mine.amount,
+          created,
+          signature,
+        });
+      else unread.push({ bidder: row.name, created, signature });
+    }
+    for (const bid of waiting)
+      if (!bids.some((one) => isSameBid(one, bid)))
+        bids.push({ ...bid, unlisted: true });
+    return {
+      bids: bids.filter((bid) => !isLateBid(bid)),
+      unread,
+      complete: search.complete,
+      at,
+    };
+  })();
   bidCache.set(auction.uid, { at, read });
   read.catch(() => {
     if (bidCache.get(auction.uid)?.read === read) bidCache.delete(auction.uid);
@@ -273,9 +375,9 @@ export function fetchNameBids(
 }
 
 /**
- * How the auction stands by the bids the node has right now, its winner
- * checked against the chain. Null when that can't be told: the node didn't
- * give the bids, or there are more than can be read.
+ * How the auction stands by the bids the node has right now; once it ended,
+ * by those that count on the chain. Null when that can't be told: the node
+ * didn't say, or there are more than can be read.
  */
 export async function freshStanding(
   auction: NameAuction,
@@ -283,11 +385,12 @@ export async function freshStanding(
 ): Promise<AuctionState | null> {
   const { name, terms } = auction;
   try {
-    const { bids, complete } = await fetchNameBids(auction, { fresh: true });
-    if (!complete) return null;
-    const late = await lateWinningBids(terms, bids, name, now);
-    const voided = [...(terms.voided ?? []), ...late];
-    return auctionState({ ...terms, voided }, bids, now, name);
+    const read = await fetchNameBids(auction, { fresh: true });
+    if (!read.complete) return null;
+    const state = auctionState(terms, read.bids, now, name);
+    if (state.phase !== 'ended') return state;
+    const bids = await bidsOnChain(terms, read, name, now);
+    return bids && auctionState(terms, bids, now, name);
   } catch (error) {
     console.error(error);
     return null;

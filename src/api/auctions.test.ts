@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { mockChain } from '../test/chain';
 import { fromBase64 } from '../test/giftFixtures';
 import {
   fetchCallsFor,
@@ -7,6 +8,7 @@ import {
   qortalCallsFor,
 } from '../test/setup';
 import type { AuctionTerms } from '../utils/auctionRules';
+import { resetConfirmCaches } from './auctionConfirm';
 import {
   auctionFromRow,
   bidsFromRows,
@@ -19,6 +21,7 @@ import {
   startAuction,
   type QdnRow,
 } from './auctions';
+import { resetPublishCaches } from './publishes';
 
 const OWNER = 'QSe11erAddressxxxxxxxxxxxxxxxxxxx';
 const description = `nameauc:AUCxxxx1;s:1000;e:2000;b:5;r:8;n:50;x:5;o:${OWNER}`;
@@ -30,7 +33,13 @@ const row: QdnRow = {
   metadata: { title: 'Name auction', description },
 };
 
-beforeEach(() => resetAuctionCaches());
+let chain: ReturnType<typeof mockChain>;
+beforeEach(() => {
+  resetAuctionCaches();
+  resetConfirmCaches();
+  resetPublishCaches();
+  chain = mockChain(99_000_000);
+});
 
 describe('auction listings', () => {
   it("read their terms from the listing's metadata", () => {
@@ -94,6 +103,30 @@ describe('auction listings', () => {
     expect(fetchCallsFor('/arbitrary/resources/search')).toEqual([
       '/arbitrary/resources/search?mode=ALL&service=DOCUMENT&identifier=q-store-nameauction&prefix=true&includemetadata=true&reverse=true&limit=100&offset=0',
     ]);
+  });
+
+  it('count only when their seller published them', async () => {
+    const listed = (name: string, by: string | null): QdnRow => {
+      if (by) chain.txs.set(name, { creatorAddress: by, blockHeight: 960 });
+      return { ...row, name, latestSignature: name };
+    };
+    mockFetchRoute('/arbitrary/resources/search', [
+      listed('spare', OWNER),
+      // Left behind by an earlier owner, in the name of the one they sold it to.
+      listed('trap', 'QEar1ierOwnerxxxxxxxxxxxxxxxxxxxx'),
+      // The node can't say.
+      listed('unsure', null),
+      // It ended before those asked for: nobody needs to know.
+      {
+        ...listed('old', null),
+        metadata: { description: description.replace('e:2000', 'e:1500') },
+      },
+    ]);
+    const names = async (since?: number) =>
+      (await fetchNameAuctions(since)).map((auction) => auction.name);
+    expect(await names(1_600)).toEqual(['spare', 'unsure']);
+    expect(fetchCallsFor('/transactions/signature/old')).toEqual([]);
+    expect(await names()).toEqual(['spare', 'unsure', 'old']);
   });
 });
 
@@ -166,6 +199,64 @@ describe('bids', () => {
     await fetchNameBids(auction, { fresh: true });
     expect(fetchCallsFor('/arbitrary/resources/search')).toHaveLength(2);
   });
+
+  describe('the search has no metadata for', () => {
+    const auction = { uid: 'AUCxxxx1', name: 'spare' };
+    const id = `${prefix}BBB222`;
+    let found: object | null;
+    const bare = (metadataHash?: string): QdnRow => {
+      chain.txs.set('sigBob', {
+        creatorAddress: 'QBob',
+        blockHeight: 200,
+        metadataHash,
+      });
+      return {
+        name: 'Bob',
+        service: 'DOCUMENT',
+        identifier: id,
+        created: 200,
+        latestSignature: 'sigBob',
+      };
+    };
+    const search = (...rows: QdnRow[]) =>
+      mockFetchRoute('/arbitrary/resources/search', rows);
+    const amounts = async () => {
+      const read = await fetchNameBids(auction, { fresh: true });
+      return {
+        bids: read.bids.map((one) => [one.bidder, one.amount]),
+        unread: read.unread.map((one) => one.bidder),
+      };
+    };
+
+    beforeEach(() => {
+      found = null;
+      mockFetchRoute(
+        `/arbitrary/metadata/DOCUMENT/Bob/${id}`,
+        () =>
+          found ??
+          new Response('{"error":1401,"message":"file not found"}', {
+            status: 404,
+          })
+      );
+    });
+
+    it('are read from it when the node finds it', async () => {
+      search(bare('hash'));
+      found = { title: 'Bid', description: 'bid:13;to:spare' };
+      expect(await amounts()).toEqual({ bids: [['Bob', 13]], unread: [] });
+    });
+
+    it('stay unread until then', async () => {
+      search(bid('Ann', `${prefix}AAA111`, 'bid:12;to:spare'), bare('hash'));
+      expect(await amounts()).toEqual({ bids: [['Ann', 12]], unread: ['Bob'] });
+    });
+
+    it("aren't bids when they were published without", async () => {
+      search(bare());
+      expect(await amounts()).toEqual({ bids: [], unread: [] });
+      expect(fetchCallsFor('/arbitrary/metadata/')).toEqual([]);
+    });
+  });
 });
 
 describe('running an auction from Names', () => {
@@ -181,13 +272,20 @@ describe('running an auction from Names', () => {
     mockFetchRoute('/arbitrary/resources/search', (url) =>
       url.searchParams.get('identifier') === NAME_AUCTION_ID ? listings : bids
     );
-  const bidRow = (bidder: string, amount: number, created: number): QdnRow => ({
-    name: bidder,
-    service: 'DOCUMENT',
-    identifier: `q-store-namebid-AUCxxxx1-${bidder.slice(0, 6)}`,
-    created,
-    metadata: { title: 'Bid', description: `bid:${amount};to:spare` },
-  });
+  const bidRow = (bidder: string, amount: number, created: number): QdnRow => {
+    chain.txs.set(bidder, {
+      creatorAddress: `Q${bidder}`,
+      blockHeight: created + 60_000,
+    });
+    return {
+      name: bidder,
+      service: 'DOCUMENT',
+      identifier: `q-store-namebid-AUCxxxx1-${bidder.slice(0, 6)}`,
+      created,
+      latestSignature: bidder,
+      metadata: { title: 'Bid', description: `bid:${amount};to:spare` },
+    };
+  };
 
   it("lists it in Q-Shop's format and shows it before a search has it", async () => {
     mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
@@ -322,6 +420,12 @@ describe('running an auction from Names', () => {
       () => new Response('busy', { status: 500 })
     );
     expect(await endAuction(auction, 1_500)).toEqual({ kind: 'unread' });
+    // The node can't say whether the chain had the bid in time.
+    searchFor([row], [bidRow('Taker', 60, 1_200)]);
+    chain.away.add('Taker');
+    resetPublishCaches();
+    expect(await endAuction(auction, 99_000_000)).toEqual({ kind: 'unread' });
+    chain.away.clear();
     expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toEqual([]);
     // Below the reserve nobody won.
     searchFor([row], [bidRow('Taker', 6, 1_200)]);
@@ -364,8 +468,26 @@ describe('running an auction from Names', () => {
       created: 1_500,
     });
     // It counts here at once, before the search lists it.
-    const { bids } = await fetchNameBids(auction);
-    expect(bids.map((bid) => [bid.bidder, bid.amount])).toEqual([['Taker', 6]]);
+    const seen = async () =>
+      (await fetchNameBids(auction, { fresh: true })).bids.map((bid) => [
+        bid.bidder,
+        bid.amount,
+        bid.signature,
+      ]);
+    const mine = ['Taker', 6, undefined];
+    expect(await seen()).toEqual([mine]);
+    // Someone else takes its identifier.
+    const identifier = String(request.identifier);
+    const theirs = { ...bidRow('Mal', 9, 1_600), identifier };
+    searchFor([row], [theirs]);
+    expect(await seen()).toEqual([['Mal', 9, 'Mal'], mine]);
+    // The search has it, but not yet what it says.
+    const listed = { ...bidRow('Taker', 6, 1_500), identifier };
+    chain.txs.set('Taker', { creatorAddress: 'QTaker', metadataHash: 'hash' });
+    searchFor([row], [{ ...listed, metadata: undefined }]);
+    expect(await seen()).toEqual([['Taker', 6, 'Taker']]);
+    searchFor([row], [listed]);
+    expect(await seen()).toEqual([['Taker', 6, 'Taker']]);
   });
 
   it('places nothing when someone bid meanwhile, or it has closed', async () => {
