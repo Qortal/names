@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -15,13 +16,16 @@ import { resetAuctionCaches } from '../api/auctions';
 import { resetNamesApiCaches } from '../api/names';
 import { HubThemeProvider } from '../hub-theme';
 import {
+  applyTxAtom,
   balanceAtom,
   forSaleAtom,
   forSaleStatusAtom,
   namesAtom,
   pendingTxsAtom,
   primaryNameAtom,
+  untrackTxAtom,
   type NamesForSale,
+  type NameTransactions,
   type PendingTxsState,
 } from '../state/global/names';
 import {
@@ -66,6 +70,20 @@ const LISTINGS: NamesForSale[] = [
   { name: 'pricey', owner: SELLER, salePrice: 500 },
   { name: 'mine', owner: ME, salePrice: 9 },
 ];
+
+/** A purchase from this session that no block has yet. */
+const purchaseOf = (
+  name: string,
+  status: NameTransactions['status'] = 'PENDING'
+) =>
+  ({
+    type: 'BUY_NAME',
+    name,
+    signature: 'sig',
+    creatorAddress: ME,
+    timestamp: 1,
+    status,
+  }) as NameTransactions;
 
 interface Setup {
   url?: string;
@@ -344,7 +362,7 @@ describe('Buying', () => {
       ],
       [
         'somebody else has it',
-        { ...nameState('cheap'), owner: ME },
+        { ...nameState('cheap'), owner: 'QSomeoneE1sexxxxxxxxxxxxxxxxxxxxx' },
         'It has changed hands since the list was loaded',
       ],
       [
@@ -359,6 +377,49 @@ describe('Buying', () => {
       expect(await within(dialog).findByText(says)).toBeInTheDocument();
       expect(qortalCallsFor('BUY_NAME')).toEqual([]);
     });
+  });
+
+  it("says that it's yours once a block has your purchase", async () => {
+    const tx = purchaseOf('cheap');
+    const store = renderMarket({
+      url: '/market?name=cheap',
+      pendingTxs: { BUY_NAME: { sig: tx } },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'cheap' });
+    await within(dialog).findByText(
+      'Your purchase is waiting for the next block'
+    );
+    mockFetchRoute('/names/cheap', {
+      ...nameState('cheap'),
+      owner: ME,
+      isForSale: false,
+    });
+    act(() => {
+      store.set(applyTxAtom, tx);
+      store.set(untrackTxAtom, tx);
+    });
+    expect(
+      await within(dialog).findByText('The name is yours now')
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/It has changed hands/)).toBeNull();
+  });
+
+  it("doesn't call a purchase sent when no answer came", async () => {
+    renderMarket({
+      url: '/market?name=cheap',
+      pendingTxs: { BUY_NAME: { sig: purchaseOf('cheap', 'UNANSWERED') } },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'cheap' });
+    expect(
+      await within(dialog).findByText(/^Qortal didn't answer in time/)
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText('Your purchase is waiting for the next block')
+    ).toBeNull();
+    // Another one could buy it twice, or at another price.
+    expect(
+      within(dialog).queryByRole('button', { name: 'Buy for 2.5 QORT' })
+    ).toBeNull();
   });
 
   it('takes exactly the price and the fee as enough', async () => {
@@ -670,5 +731,21 @@ describe('Auctions', () => {
       expect(fetchCallsFor('/names/auctioned')).toHaveLength(1)
     );
     expect(screen.queryByRole('article', { name: 'auctioned' })).toBeNull();
+  });
+
+  it('drop the auction of a name you bought as soon as a block has it', async () => {
+    const store = renderMarket();
+    await screen.findByRole('article', { name: 'auctioned' });
+    mockFetchRoute('/names/auctioned', {
+      name: 'auctioned',
+      owner: ME,
+      isForSale: false,
+    });
+    act(() => {
+      store.set(applyTxAtom, purchaseOf('auctioned'));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('article', { name: 'auctioned' })).toBeNull()
+    );
   });
 });

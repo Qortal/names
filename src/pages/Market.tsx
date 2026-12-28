@@ -48,6 +48,7 @@ import {
   namesAtom,
   pendingTxsAtom,
   primaryNameAtom,
+  waitingTx,
 } from '../state/global/names';
 import {
   filterAndSortMarket,
@@ -153,14 +154,6 @@ export const Market = () => {
 
   // Core refuses BUY_NAME while the buyer's primary name is for sale.
   const isPrimaryNameForSale = usePrimaryForSale();
-
-  const buying = useMemo(
-    () =>
-      new Set(
-        Object.values(pendingTxs?.['BUY_NAME'] ?? {}).map((tx) => tx.name)
-      ),
-    [pendingTxs]
-  );
 
   const filtered = query.trim() !== '' || kind !== 'all';
 
@@ -350,7 +343,7 @@ export const Market = () => {
           mine={isMine(openItem)}
           primaryForSale={isPrimaryNameForSale}
           pending={isNamePendingTx(openItem.name, pendingTxs)}
-          buying={buying.has(openItem.name)}
+          purchase={waitingTx('BUY_NAME', openItem.name, pendingTxs)}
           onBuy={sale.buy}
           onCancelSale={sale.cancel}
           onList={(name, price) =>

@@ -90,7 +90,7 @@ describe('Signed out', () => {
         mine={false}
         nameState={null}
         pending={false}
-        buying={false}
+        purchase={null}
         primaryForSale={false}
         onBuy={async () => true}
         onList={async () => true}

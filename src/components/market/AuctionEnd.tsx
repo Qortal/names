@@ -25,6 +25,7 @@ import {
   auctionsVersionAtom,
   pendingTxsAtom,
   waitingTx,
+  type NameTransactions,
 } from '../../state/global/names';
 import type { Bid } from '../../utils/auctionRules';
 import { formatDateTime, formatQort } from '../../utils/format';
@@ -89,8 +90,8 @@ interface AuctionEndProps {
   primaryLocked: boolean;
   /** A transaction from this session for the name waits for a block. */
   pending: boolean;
-  /** A purchase of it from this session waits for a block. */
-  buying: boolean;
+  /** A purchase of it from this session that no block has yet. */
+  purchase: NameTransactions | null;
   /** The winner's primary name is for sale: Core refuses their purchase. */
   primaryForSale: boolean;
   onBuy: (name: string) => Promise<boolean>;
@@ -117,7 +118,7 @@ export function AuctionEnd({
   seller,
   primaryLocked,
   pending,
-  buying,
+  purchase,
   primaryForSale,
   onBuy,
   onList,
@@ -145,7 +146,7 @@ export function AuctionEnd({
     note.to === winner.bidder &&
     toAtomic(note.amount) === toAtomic(winner.amount);
   const live = isLiveSale(note, winner, now);
-  const waiting = mine ? pending : buying;
+  const waiting = mine ? pending : purchase !== null;
   /** The seller's own listing, until a block has it. */
   const listing = waitingTx(
     'SELL_NAME',
@@ -386,7 +387,8 @@ export function AuctionEnd({
         </Alert>
       );
   } else if (listed && running !== 'buy') {
-    next = (
+    // Once they've bought it, the Buy box says that the purchase waits.
+    next = purchase ? null : (
       <Alert severity="success">
         {strikeNames(t('core:auction.end.you_listed', { seller, ...cap }), [
           seller,
