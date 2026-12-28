@@ -200,6 +200,7 @@
       "how": "cómo venderlo",
       "at_price": "a un precio",
       "auction": "subasta",
+      "offered": "{{name}} está ofrecido a {{recipient}} hasta {{until}}. Podría aceptarlo mientras otros pujan, así que se puede subastar después",
       "starting_bid": "puja inicial",
       "starting_bid_hint": "la primera puja más baja. Cada puja siguiente debe superar a la anterior por un pequeño margen",
       "ends": "termina",

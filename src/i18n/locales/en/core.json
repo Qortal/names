@@ -200,6 +200,7 @@
       "how": "how to sell it",
       "at_price": "at a price",
       "auction": "auction",
+      "offered": "{{name}} is offered to {{recipient}} until {{until}}. They could take it while people bid, so it can be auctioned after that",
       "starting_bid": "starting bid",
       "starting_bid_hint": "the lowest first bid. Each bid after it must beat the last by a small step",
       "ends": "ends",

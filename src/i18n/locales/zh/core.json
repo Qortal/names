@@ -200,6 +200,7 @@
       "how": "出售方式",
       "at_price": "按价格",
       "auction": "拍卖",
+      "offered": "{{name}} 已赠予 {{recipient}}，等待接受，截止 {{until}}。对方可能在竞拍期间接受，因此之后才能拍卖",
       "starting_bid": "起拍价",
       "starting_bid_hint": "最低的首次出价。之后每次出价都必须比上一次高出一小步",
       "ends": "结束时间",

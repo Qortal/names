@@ -200,6 +200,7 @@
       "how": "wie du ihn verkaufst",
       "at_price": "zu einem Preis",
       "auction": "Auktion",
+      "offered": "{{name}} ist bis {{until}} {{recipient}} angeboten. Der Name könnte während der Auktion angenommen werden, daher kannst du ihn erst danach versteigern",
       "starting_bid": "Startgebot",
       "starting_bid_hint": "das niedrigste erste Gebot. Jedes weitere Gebot muss das letzte um einen kleinen Schritt übertreffen",
       "ends": "endet",

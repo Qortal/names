@@ -517,6 +517,17 @@ export async function loadGifts(
   };
 }
 
+/** The giver's offer of the name that can still be accepted, if there is one. */
+export async function fetchOpenOffer(
+  name: string,
+  giver: string
+): Promise<Gift | null> {
+  const { outgoing } = await loadGifts(giver);
+  const open = (gift: Gift) =>
+    gift.pkg.transferName === name && Date.now() < gift.until;
+  return outgoing.find(open) ?? null;
+}
+
 // ------------------------------------------------------------ the recipient
 
 /**
