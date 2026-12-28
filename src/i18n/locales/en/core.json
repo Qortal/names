@@ -122,7 +122,9 @@
     "of": "{{name}}'s avatar",
     "change_for": "change {{name}}'s avatar",
     "loading": "loading the picture",
-    "load_failed": "the picture couldn't be loaded"
+    "load_failed": "the picture couldn't be loaded",
+    "unreadable": "this picture can't be used. Choose a JPG, PNG, WebP or GIF",
+    "too_big": "this picture is over 500 KB. Choose a smaller one"
   },
   "market": {
     "responses": {

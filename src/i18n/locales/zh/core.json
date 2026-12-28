@@ -122,7 +122,9 @@
     "of": "{{name}} 的头像",
     "change_for": "更换 {{name}} 的头像",
     "loading": "正在加载图片",
-    "load_failed": "无法加载图片"
+    "load_failed": "无法加载图片",
+    "unreadable": "无法使用这张图片。请选择 JPG、PNG、WebP 或 GIF",
+    "too_big": "这张图片超过 500 KB。请选择更小的图片"
   },
   "market": {
     "responses": {

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import { useGlobal } from 'qapp-core';
+import { showError, useGlobal } from 'qapp-core';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
@@ -358,6 +358,86 @@ describe('Avatar dialog', () => {
     await waitFor(() =>
       expect(store.get(avatarVersionsAtom)).toEqual({ bob: 1 })
     );
+  });
+
+  describe('a picture that can not be the avatar', () => {
+    const open = async () => {
+      mockFetchRoute('/transactions/unitfee', '1000000');
+      renderTable({ names: owned('bob') });
+      await userEvent.click(
+        await within(row('bob')).findByRole('button', { name: 'Set avatar' })
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Avatar for bob' });
+      return {
+        dialog,
+        pick: (name: string, type: string, bytes: number) =>
+          userEvent.upload(
+            within(dialog).getByLabelText('test file'),
+            new File(['x'.repeat(bytes)], name, { type })
+          ),
+        publish: within(dialog).getByRole('button', { name: 'Publish' }),
+      };
+    };
+
+    it("says so when the browser can't show it", async () => {
+      const { dialog, pick, publish } = await open();
+      await pick('me.png', 'image/png', 10);
+      await waitFor(() => expect(publish).toBeEnabled());
+      const decode = vi
+        .spyOn(HTMLImageElement.prototype, 'decode')
+        .mockRejectedValue(new DOMException('', 'EncodingError'));
+      await pick('me.heic', 'image/heic', 10);
+      expect(
+        await within(dialog).findByText(
+          "This picture can't be used. Choose a JPG, PNG, WebP or GIF"
+        )
+      ).toBeInTheDocument();
+      expect(publish).toBeDisabled();
+      decode.mockResolvedValue(undefined);
+      await pick('me.png', 'image/png', 10);
+      await waitFor(() => expect(publish).toBeEnabled());
+      expect(within(dialog).queryByText(/can't be used/)).toBeNull();
+    });
+
+    it.each([
+      // The picker leaves this one out, and tells nobody.
+      ['an animation', 'me.gif', 'image/gif'],
+      ['another picture', 'me.png', 'image/png'],
+    ])('says so when %s is too big', async (_what, name, type) => {
+      const { dialog, pick, publish } = await open();
+      await pick('me.png', 'image/png', 10);
+      await waitFor(() => expect(publish).toBeEnabled());
+      await pick(name, type, 500 * 1024 + 1);
+      expect(
+        await within(dialog).findByText(
+          'This picture is over 500 KB. Choose a smaller one'
+        )
+      ).toBeInTheDocument();
+      expect(publish).toBeDisabled();
+    });
+
+    it.each([
+      [
+        'Qortal refused it',
+        { error: 'Insufficient balance' },
+        ['Unable to publish avatar: Insufficient balance'],
+      ],
+      ['they said no', { error: { cancelled: true } }, []],
+    ])('says why when %s', async (_why, answer, says) => {
+      vi.mocked(showError).mockClear();
+      mockQortalRequest('PUBLISH_QDN_RESOURCE', () => {
+        throw answer;
+      });
+      const { pick, publish } = await open();
+      await pick('me.png', 'image/png', 10);
+      await waitFor(() => expect(publish).toBeEnabled());
+      await userEvent.click(publish);
+      await waitFor(() => expect(publish).toBeEnabled());
+      expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toHaveLength(1);
+      expect(vi.mocked(showError).mock.calls.map(([text]) => text)).toEqual(
+        says
+      );
+    });
   });
 });
 

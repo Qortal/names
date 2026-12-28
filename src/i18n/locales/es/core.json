@@ -122,7 +122,9 @@
     "of": "avatar de {{name}}",
     "change_for": "cambiar el avatar de {{name}}",
     "loading": "cargando la imagen",
-    "load_failed": "no se pudo cargar la imagen"
+    "load_failed": "no se pudo cargar la imagen",
+    "unreadable": "esta imagen no se puede usar. Elige una JPG, PNG, WebP o GIF",
+    "too_big": "esta imagen pesa más de 500 KB. Elige una más pequeña"
   },
   "market": {
     "responses": {
