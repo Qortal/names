@@ -13,6 +13,8 @@ import {
   balanceAtom,
   namesAtom,
   primaryNameAtom,
+  trackTxAtom,
+  type NameTx,
 } from '../../state/global/names';
 import {
   GIVER,
@@ -154,7 +156,11 @@ function renderBox({
       </HubThemeProvider>
     </Provider>
   );
-  return { ...props, box: screen.getByRole('region', { name: 'Auction' }) };
+  return {
+    ...props,
+    store,
+    box: screen.getByRole('region', { name: 'Auction' }),
+  };
 }
 
 beforeEach(() => {
@@ -335,6 +341,32 @@ describe('the seller', () => {
       })
     );
     expect(onList).toHaveBeenCalledWith('spare', 12.5);
+  });
+
+  it('is told that it was listed only once it was sent', async () => {
+    node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
+    const { box, onList, store } = renderBox();
+    const sale = { type: 'SELL_NAME', signature: 'made-up', name: 'spare' };
+    onList.mockImplementation(async () => {
+      store.set(trackTxAtom, sale as NameTx, 'UNANSWERED');
+      return true;
+    });
+    await userEvent.click(
+      await within(box).findByRole('button', {
+        name: 'List publicly at 12.5 QORT',
+      })
+    );
+    expect(
+      await within(box).findByText(/^Qortal didn't answer in time/)
+    ).toBeInTheDocument();
+    expect(within(box).queryByText(/^Sent\. Once the next block/)).toBeNull();
+    act(() => store.set(trackTxAtom, sale as NameTx));
+    expect(
+      within(box).getByText(
+        'Sent. Once the next block confirms it, Taker can buy it'
+      )
+    ).toBeInTheDocument();
+    expect(within(box).queryByText(/^Qortal didn't answer in time/)).toBeNull();
   });
 
   it("can't hand over the primary name while owning others", async () => {

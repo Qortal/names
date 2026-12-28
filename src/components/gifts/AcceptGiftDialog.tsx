@@ -10,6 +10,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import { useAtomValue } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +21,7 @@ import { useNameSale } from '../../hooks/useNameSale';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { useSellerName } from '../../hooks/useSellerName';
+import { namesAtom, type NameTransactions } from '../../state/global/names';
 import { roundQort } from '../../utils/auctionRules';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { fromAtomic } from '../../utils/sellNameTx';
@@ -33,16 +35,15 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'running'; step: ListStep | 'buying' }
   | { kind: 'failed'; reason: ListFailure; detail?: string }
-  | { kind: 'buy_failed' }
-  | { kind: 'bought' };
+  | { kind: 'buy_failed' };
 
 export interface AcceptGiftDialogProps {
   /** The gift; the dialog shows while it is set. */
   view: GiftView | null;
   /** The account's primary name is for sale: Core refuses its purchases. */
   primaryForSale: boolean;
-  /** A transaction from this session for the name waits for a block. */
-  pending: boolean;
+  /** The account's purchase of the name, until a block has it. */
+  purchase: NameTransactions | null;
   onClose: () => void;
   /** Something changed on the chain: read the gifts again. */
   onChanged: () => void;
@@ -56,7 +57,7 @@ export interface AcceptGiftDialogProps {
 export function AcceptGiftDialog({
   view,
   primaryForSale,
-  pending,
+  purchase,
   onClose,
   onChanged,
 }: AcceptGiftDialogProps) {
@@ -70,6 +71,9 @@ export function AcceptGiftDialog({
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const alive = useRef(false);
   const gift = view?.gift ?? null;
+  const owned = useAtomValue(namesAtom).some(
+    (item) => item.name === gift?.pkg.transferName
+  );
   const giverName = useSellerName(gift?.pkg.transferor.address ?? '');
 
   useEffect(() => {
@@ -102,8 +106,9 @@ export function AcceptGiftDialog({
 
   const buy = async () => {
     setPhase({ kind: 'running', step: 'buying' });
-    const bought = await sale.buy(name);
-    setPhase(bought ? { kind: 'bought' } : { kind: 'buy_failed' });
+    // What becomes of one that was sent is in the waiting list (`purchase`).
+    const sent = await sale.buy(name);
+    setPhase({ kind: sent ? 'idle' : 'buy_failed' });
     onChanged();
   };
 
@@ -135,24 +140,33 @@ export function AcceptGiftDialog({
     await buy();
   };
 
-  const offerOpen = view.status === 'open' || view.status === 'listed';
+  const offerOpen =
+    (view.status === 'open' || view.status === 'listed') && !purchase && !owned;
   // After a refused purchase the name is on sale at the price: buy it again.
+  const showButton =
+    offerOpen || (phase.kind === 'buy_failed' && !purchase && !owned);
   const canAct =
-    (offerOpen || phase.kind === 'buy_failed') &&
-    !pending &&
-    !primaryForSale &&
-    !short &&
-    fee !== null &&
-    !!auth?.address;
+    showButton && !primaryForSale && !short && fee !== null && !!auth?.address;
 
   let state = null;
-  if (phase.kind === 'bought') {
+  if (purchase) {
+    state =
+      purchase.status === 'UNANSWERED' ? (
+        <Alert severity="info" role="status">
+          {t('core:pending.no_answer', cap)}
+        </Alert>
+      ) : (
+        <Alert severity="success" role="status">
+          {strikeNames(t('core:gift.accept.bought', { name, giver, ...cap }), [
+            name,
+            giver,
+          ])}
+        </Alert>
+      );
+  } else if (owned) {
     state = (
       <Alert severity="success" role="status">
-        {strikeNames(t('core:gift.accept.bought', { name, giver, ...cap }), [
-          name,
-          giver,
-        ])}
+        {t('core:gift.accept.status.given', cap)}
       </Alert>
     );
   } else if (phase.kind === 'running') {
@@ -192,7 +206,7 @@ export function AcceptGiftDialog({
         )}
       </Alert>
     );
-  } else if (view.status !== 'open' && view.status !== 'listed') {
+  } else if (!offerOpen) {
     state = (
       <Alert severity={view.status === 'given' ? 'success' : 'info'}>
         {strikeNames(
@@ -206,8 +220,6 @@ export function AcceptGiftDialog({
         )}
       </Alert>
     );
-  } else if (pending) {
-    state = <Alert severity="info">{t('core:market.buy_pending', cap)}</Alert>;
   } else if (primaryForSale) {
     state = (
       <Alert severity="info">{t('core:market.primary_for_sale', cap)}</Alert>
@@ -217,9 +229,6 @@ export function AcceptGiftDialog({
       <Alert severity="warning">{t('core:market.insufficient', cap)}</Alert>
     );
   }
-
-  const showButton =
-    phase.kind !== 'bought' && (offerOpen || phase.kind === 'buy_failed');
 
   return (
     <Dialog
@@ -299,7 +308,7 @@ export function AcceptGiftDialog({
                 <dd>{qort(typeof balance === 'number' ? balance : null)}</dd>
               </Facts>
             </Box>
-            {offerOpen && phase.kind !== 'bought' ? (
+            {offerOpen ? (
               <Alert severity="warning">
                 {strikeNames(
                   t('core:gift.accept.open_sale', {

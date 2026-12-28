@@ -20,6 +20,14 @@ export const isNamePendingTx = (
   return false;
 };
 
+/** The account's transaction of this kind on the name, until a block has it. */
+export const waitingTx = (
+  type: TransactionCategory,
+  name: string,
+  pendingTxs: PendingTxsState
+): NameTransactions | null =>
+  Object.values(pendingTxs[type] ?? {}).find((tx) => tx.name === name) ?? null;
+
 interface AdditionalFields {
   /**
    * PENDING: sent, and waiting for its block. UNANSWERED: nobody said whether
