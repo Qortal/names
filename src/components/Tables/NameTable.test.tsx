@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { showError, useGlobal } from 'qapp-core';
@@ -454,7 +461,8 @@ describe('Avatar dialog', () => {
       const decode = vi
         .spyOn(HTMLImageElement.prototype, 'decode')
         .mockRejectedValue(new DOMException('', 'EncodingError'));
-      await pick('me.heic', 'image/heic', 10);
+      // However big it is: a smaller one couldn't be used either.
+      await pick('me.heic', 'image/heic', 600 * 1024);
       expect(
         await within(dialog).findByText(
           "This picture can't be used. Choose a JPG, PNG, WebP or GIF"
@@ -482,6 +490,26 @@ describe('Avatar dialog', () => {
         )
       ).toBeInTheDocument();
       expect(publish).toBeDisabled();
+    });
+
+    it('says so for what was dropped beside something else', async () => {
+      const { dialog, pick, publish } = await open();
+      const drop = (...files: File[]) =>
+        fireEvent.drop(within(dialog).getByTestId('image-picker'), {
+          dataTransfer: { files },
+        });
+      const notes = new File(['x'], 'notes.txt', { type: 'text/plain' });
+      const film = new File(['x'.repeat(600 * 1024)], 'me.gif', {
+        type: 'image/gif',
+      });
+      await pick('me.png', 'image/png', 10);
+      await waitFor(() => expect(publish).toBeEnabled());
+      // The picker takes the first picture among them.
+      drop(notes, film);
+      expect(within(dialog).getByText(/is over 500 KB/)).toBeInTheDocument();
+      expect(publish).toBeDisabled();
+      drop(notes);
+      expect(within(dialog).getByText(/can't be used/)).toBeInTheDocument();
     });
 
     it.each([
