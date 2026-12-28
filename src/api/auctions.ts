@@ -227,11 +227,10 @@ export async function fetchNameAuctions(): Promise<NameAuction[]> {
     if (found.get(name)?.uid === auction.uid) startedHere.delete(name);
     else found.set(name, auction);
   }
-  // What it ended is gone, though the search can list it a while longer.
-  for (const [name, at] of endedHere) {
-    const listed = found.get(name);
-    if (listed && listed.created <= at) found.delete(name);
-  }
+  // What it ended is gone, though the search can list it a while longer. One
+  // started since has another uid.
+  for (const [name, uid] of endedHere)
+    if (found.get(name)?.uid === uid) found.delete(name);
   return [...found.values()];
 }
 
@@ -278,8 +277,8 @@ export function resetAuctionCaches(): void {
 
 /** Auctions started in this session, by name, shown until a search lists them. */
 const startedHere = new Map<string, NameAuction>();
-/** Names whose auction this session ended, with when. */
-const endedHere = new Map<string, number>();
+/** The auctions this session ended: each name with the auction's uid. */
+const endedHere = new Map<string, string>();
 /** Bids placed in this session, by auction uid, until a search lists them. */
 const placedHere = new Map<string, Bid[]>();
 
@@ -435,12 +434,12 @@ export async function startAuction(args: {
 
 /** Ends an auction that has no bids. */
 export async function endAuction(
-  auction: Pick<NameAuction, 'name'>
+  auction: Pick<NameAuction, 'name' | 'uid'>
 ): Promise<PublishOutcome> {
   const outcome = await publish(auctionEndPublish(auction.name));
   if (outcome.kind === 'sent') {
     startedHere.delete(auction.name);
-    endedHere.set(auction.name, Date.now());
+    endedHere.set(auction.name, auction.uid);
   }
   return outcome;
 }
