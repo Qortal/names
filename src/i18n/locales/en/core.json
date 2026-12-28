@@ -501,7 +501,7 @@
     "accept": {
       "offered_by": "offered by {{giver}} · until {{until}}",
       "how_title": "how you get it",
-      "how": "the owner, {{giver}}, signed a sale of {{name}} at this price. You put it on sale and buy it; then {{giver}} can send the price back to you",
+      "how": "the owner, {{giver}}, signed a sale of {{name}} at this price. You put it on sale and buy it. Then {{giver}} decides whether to send the price back to you",
       "open_sale": "for about a minute while you accept, {{name}} is on open sale at {{price}} QORT: someone else could buy it first. Keep Names open until it's yours; Qortal asks you to approve the purchase as soon as the sale is in a block",
       "submit": "accept for {{price}} QORT",
       "stop": "stop waiting",
