@@ -85,7 +85,7 @@
     }
   },
   "amount": {
-    "two_ways": "cela peut vouloir dire deux montants : saisissez {{whole}} ou {{decimal}}",
+    "two_ways": "cela peut désigner deux montants : saisissez {{whole}} ou {{decimal}}",
     "unreadable": "saisissez seulement des chiffres, avec un point ou une virgule avant les décimales",
     "hub_cuts": "dans le Hub actuel, personne ne peut acheter un nom à exactement {{price}} QORT. Prenez par exemple {{near}}",
     "named": "{{what}} : {{price}} QORT"
@@ -201,7 +201,7 @@
       "how": "comment le vendre",
       "at_price": "à un prix",
       "auction": "enchère",
-      "offered": "{{name}} est offert à {{recipient}} jusqu'à {{until}}. Il peut être accepté pendant les enchères : vous pourrez le mettre aux enchères ensuite",
+      "offered": "{{name}} est offert à {{recipient}} jusqu'au {{until}}. Cette offre peut être acceptée pendant les enchères : vous ne pourrez le mettre aux enchères qu'ensuite",
       "offer_unchecked": "votre nœud n'a pas pu vérifier si {{name}} est offert à quelqu'un. Réessayez",
       "starting_bid": "mise de départ",
       "starting_bid_hint": "la première enchère la plus basse. Chaque enchère suivante doit dépasser la précédente d'un petit pas",
@@ -446,11 +446,11 @@
     "pay_back": "renvoyer {{price}} QORT",
     "paying": "renvoi du prix…",
     "paid": "paiement envoyé",
-    "paid_already": "c'était déjà renvoyé : rien n'a été envoyé cette fois",
+    "paid_already": "le prix avait déjà été renvoyé : rien n'a été envoyé cette fois",
     "pay_failed": "le paiement n'a pas pu être envoyé",
-    "pay_unchecked": "votre nœud n'a pas pu dire si c'était déjà renvoyé : rien n'a été envoyé. Réessayez",
+    "pay_unchecked": "votre nœud n'a pas pu dire si le prix avait déjà été renvoyé : rien n'a été envoyé. Réessayez",
     "in": {
-      "open": "{{price}} QORT · jusqu'à {{until}}",
+      "open": "{{price}} QORT · jusqu'au {{until}}",
       "listed": "en vente pour vous à {{price}} QORT : achetez-le maintenant",
       "given": "il est à vous",
       "expired": "l'offre a expiré",
@@ -460,7 +460,7 @@
       "unknown": "impossible à vérifier"
     },
     "out": {
-      "open": "en attente d'acceptation · {{price}} QORT · jusqu'à {{until}}",
+      "open": "en attente d'acceptation · {{price}} QORT · jusqu'au {{until}}",
       "listed": "en vente à {{price}} QORT, prêt à être acheté",
       "given": "il lui appartient maintenant",
       "given_unpaid": "accepté : vous avez reçu {{price}} QORT",
@@ -493,12 +493,12 @@
       "short": "il vous faut {{fees}} QORT pour les frais",
       "submit": "signer et envoyer",
       "signing": "en attente de Qortal…",
-      "sent": "offert à {{recipient}} jusqu'à {{until}}. Il peut l'accepter dans Names ou dans Q-Assets",
+      "sent": "offert à {{recipient}} jusqu'au {{until}}. Il peut l'accepter dans Names ou dans Q-Assets",
       "sign_failed": "rien n'a été signé ni envoyé{{reason}}",
       "publish_failed": "la vente signée n'a pas été publiée, donc rien n'a été envoyé{{reason}}"
     },
     "accept": {
-      "offered_by": "offert par {{giver}} · jusqu'à {{until}}",
+      "offered_by": "offert par {{giver}} · jusqu'au {{until}}",
       "how_title": "comment l'obtenir",
       "how": "le propriétaire, {{giver}}, a signé une vente de {{name}} à ce prix. Vous la mettez en vente et l'achetez ; ensuite {{giver}} peut vous renvoyer le prix",
       "open_sale": "pendant environ une minute, le temps d'accepter, {{name}} est en vente libre à {{price}} QORT : quelqu'un d'autre pourrait l'acheter avant vous. Gardez Names ouvert jusqu'à ce qu'il soit à vous ; Qortal vous demandera d'approuver l'achat dès que la vente sera dans un bloc",

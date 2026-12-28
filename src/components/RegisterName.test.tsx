@@ -264,7 +264,7 @@ describe('approving it in Hub', () => {
     const store = await registerWithApprovalAfter(3600);
     await wait(5 * 60_000 + 1000, 20_000);
     expect(vi.mocked(showError).mock.calls.map((call) => call[0])).toEqual([
-      "Qortal didn't answer in time, but it may still have gone through. Names keeps looking for it: wait for that before you try again",
+      "Qortal didn't answer in time, but it may still have gone through. Names keeps looking for it: wait for the result before you try again",
     ]);
     expect(
       screen.getByText('Registering newname · no answer yet, looking for it')
