@@ -17,11 +17,12 @@ import {
   fetchWaitingTxs,
   findSentTx,
   lastBlockTime,
-  nameLostBy,
+  obstacleTo,
 } from '../../api/nameActions';
 import { knownAvatar, rememberAvatar } from '../../api/names';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import { describeTx } from '../../utils/describeTx';
+import { formatQort } from '../../utils/format';
 import { TX_EXPIRY_MS } from '../../utils/sellNameTx';
 
 /** Core's error code for a signature it doesn't have. */
@@ -34,6 +35,8 @@ const WAITING_INTERVAL = 120_000;
  * approval closes after a minute, so by then it was sent or it wasn't.
  */
 const LOOK_FOR_MS = 15 * 60_000;
+/** Blocks come about every minute: one that waits longer may never get in. */
+const HOLD_MS = 60 * 60_000;
 /** Long enough to read what became of it. */
 const GONE_TOAST_MS = 15_000;
 
@@ -55,13 +58,15 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
   // of it is sent elsewhere, such as a gift's sale by its recipient.
   const readWaiting = useCallback(async () => {
     for (const tx of await fetchWaitingTxs(address)) {
-      if (gone.current.has(tx.signature)) continue;
+      const known = store.get(pendingTxsAtom)[tx.type]?.[tx.signature];
+      if (known || gone.current.has(tx.signature)) continue;
       // Old ones may have come to nothing before the app was opened.
-      if (Date.now() - tx.timestamp > LOOK_FOR_MS && (await nameLostBy(tx)))
-        gone.current.add(tx.signature);
-      else track(tx);
+      const age = Date.now() - tx.timestamp;
+      const obstacle = age > LOOK_FOR_MS ? await obstacleTo(tx) : null;
+      if (obstacle?.kind === 'lost') gone.current.add(tx.signature);
+      else track(tx, obstacle || age > HOLD_MS ? 'STUCK' : 'PENDING');
     }
-  }, [address, track]);
+  }, [address, store, track]);
   useVisiblePolling(readWaiting, WAITING_INTERVAL, Boolean(address));
 
   const checkPendingTxs = useCallback(async () => {
@@ -102,8 +107,21 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
       if (!response.ok && data?.error !== TRANSACTION_UNKNOWN)
         throw new Error(`Fetch failed for ${tx.signature}`);
       if (expired) return giveUp(tx);
-      const lost = await nameLostBy(tx);
-      if (lost !== null) giveUp(tx, lost);
+      const obstacle = await obstacleTo(tx);
+      if (obstacle?.kind === 'lost') return giveUp(tx, obstacle.name);
+      const status = obstacle || age > HOLD_MS ? 'STUCK' : 'PENDING';
+      const listed = store.get(pendingTxsAtom)[tx.type]?.[tx.signature];
+      if (!listed || listed.status === status) return;
+      track(tx, status);
+      if (obstacle && tx.type === 'BUY_NAME')
+        showError(
+          t('core:pending.off_sale', {
+            name: tx.name,
+            price: formatQort(tx.amount),
+            postProcess: 'capitalizeFirstChar',
+          }),
+          GONE_TOAST_MS
+        );
     };
     await Promise.all(
       Object.values(store.get(pendingTxsAtom))

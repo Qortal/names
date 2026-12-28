@@ -48,7 +48,9 @@ export const PendingTxsList = () => {
             ])}
             {tx.status === 'UNANSWERED'
               ? ` · ${t('core:pending.unanswered')}`
-              : null}
+              : tx.status === 'STUCK'
+                ? ` · ${t('core:pending.stuck')}`
+                : null}
           </Typography>
         </Line>
       ))}

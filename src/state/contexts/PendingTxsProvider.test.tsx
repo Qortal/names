@@ -4,7 +4,12 @@ import { showError } from 'qapp-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { PendingTxsProvider, TX_CHECK_INTERVAL } from './PendingTxsProvider';
-import { forSaleAtom, pendingTxsAtom, PendingTxsState } from '../global/names';
+import {
+  forSaleAtom,
+  isNamePendingTx,
+  pendingTxsAtom,
+  PendingTxsState,
+} from '../global/names';
 import { fetchCallsFor, mockFetchRoute } from '../../test/setup';
 
 vi.mock('qapp-core', () =>
@@ -138,6 +143,8 @@ describe('what waits for a block', () => {
       Object.values(txs).map((item) => `${item.type} ${item.name}`)
     );
   const said = () => vi.mocked(showError).mock.calls.map((call) => call[0]);
+  const holds = (store: ReturnType<typeof createStore>, name: string) =>
+    isNamePendingTx(name, store.get(pendingTxsAtom));
 
   beforeEach(() => {
     vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 18) });
@@ -263,13 +270,67 @@ describe('what waits for a block', () => {
     });
   });
 
+  it('holds its name back for an hour at most, also after a reload', async () => {
+    waiting = { 'sig-bob': tx('CANCEL_SELL_NAME', 'bob') };
+    owners = { bob: ME };
+    const store = open();
+    await wait(50 * 60_000);
+    expect(holds(store, 'bob')).toBe(true);
+    await wait(12 * 60_000);
+    expect(holds(store, 'bob')).toBe(false);
+    // It may still get into a block, so it stays in the list.
+    expect(names(store)).toEqual(['CANCEL_SELL_NAME bob']);
+    expect(said()).toEqual([]);
+
+    const later = open();
+    await wait(100);
+    expect(names(later)).toEqual(['CANCEL_SELL_NAME bob']);
+    expect(holds(later, 'bob')).toBe(false);
+
+    waiting['sig-bob'] = { ...waiting['sig-bob'], blockHeight: 42 };
+    await wait(TX_CHECK_INTERVAL);
+    expect(names(later)).toEqual([]);
+  });
+
+  it('says when a name is no longer on sale at the price of its purchase', async () => {
+    waiting = {
+      'sig-bob': tx('BUY_NAME', 'bob', {
+        seller: 'QSeller',
+        amount: '5.00000000',
+      }),
+    };
+    owners = { bob: 'QSeller' };
+    prices = { bob: '5.00000000' };
+    const store = open();
+    await wait(2 * TX_CHECK_INTERVAL);
+    expect(holds(store, 'bob')).toBe(true);
+
+    prices = { bob: '6.00000000' };
+    await wait(3 * TX_CHECK_INTERVAL);
+    expect(said()).toEqual([
+      "Your purchase of bob can't go through now: it's no longer on sale at 5 QORT. If it is again within a day, the purchase still goes through",
+    ]);
+    // It can be bought at the new price: only one of the two can succeed.
+    expect(holds(store, 'bob')).toBe(false);
+    expect(names(store)).toEqual(['BUY_NAME bob']);
+
+    // The seller takes it back.
+    prices = { bob: '5.00000000' };
+    await wait(TX_CHECK_INTERVAL);
+    expect(holds(store, 'bob')).toBe(true);
+    expect(said()).toHaveLength(1);
+  });
+
   it.each([
     ['BUY_NAME', { seller: 'QSeller', amount: '5.00000000' }, 'buying bob'],
     ['REGISTER_NAME', {}, 'registering bob'],
     ['CANCEL_SELL_NAME', {}, 'removing bob from sale'],
   ])('ends when somebody else has the name: %s', async (type, extra, what) => {
     waiting = { 'sig-bob': tx(type, 'bob', extra) };
-    if (type === 'BUY_NAME') owners = { bob: 'QSeller' };
+    if (type === 'BUY_NAME') {
+      owners = { bob: 'QSeller' };
+      prices = { bob: '5.00000000' };
+    }
     if (type === 'CANCEL_SELL_NAME') owners = { bob: ME };
     const store = open();
     await wait(5 * 60_000);

@@ -11,7 +11,7 @@ export const isNamePendingTx = (
     if (!txMap) continue;
 
     for (const tx of Object.values(txMap)) {
-      if (tx.name === name) {
+      if (tx.name === name && tx.status !== 'STUCK') {
         return true;
       }
     }
@@ -20,20 +20,27 @@ export const isNamePendingTx = (
   return false;
 };
 
-/** The account's transaction of this kind on the name, until a block has it. */
+/**
+ * The account's transaction of this kind on the name, until a block has it
+ * or it got stuck.
+ */
 export const waitingTx = (
   type: TransactionCategory,
   name: string,
   pendingTxs: PendingTxsState
 ): NameTransactions | null =>
-  Object.values(pendingTxs[type] ?? {}).find((tx) => tx.name === name) ?? null;
+  Object.values(pendingTxs[type] ?? {}).find(
+    (tx) => tx.name === name && tx.status !== 'STUCK'
+  ) ?? null;
 
 interface AdditionalFields {
   /**
    * PENDING: sent, and waiting for its block. UNANSWERED: nobody said whether
    * it was sent, so the node is asked for it, and its signature is made up.
+   * STUCK: no block took it so far and maybe none will, so it holds nothing
+   * back: of two on the same name, Core takes only one.
    */
-  status: 'PENDING' | 'UNANSWERED';
+  status: 'PENDING' | 'UNANSWERED' | 'STUCK';
 }
 interface RegisterNameTransaction {
   type: 'REGISTER_NAME';
@@ -270,9 +277,11 @@ export const allSortedPendingTxsAtom = atom((get) => {
 export const namesOnTheirWayAtom = atom((get) => {
   const { REGISTER_NAME = {}, UPDATE_NAME = {} } = get(pendingTxsAtom);
   return new Set(
-    [...Object.values(REGISTER_NAME), ...Object.values(UPDATE_NAME)].map((tx) =>
-      (tx.type === 'UPDATE_NAME' ? tx.newName : tx.name).toLowerCase()
-    )
+    [...Object.values(REGISTER_NAME), ...Object.values(UPDATE_NAME)]
+      .filter((tx) => tx.status !== 'STUCK')
+      .map((tx) =>
+        (tx.type === 'UPDATE_NAME' ? tx.newName : tx.name).toLowerCase()
+      )
   );
 });
 

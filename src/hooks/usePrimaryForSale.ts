@@ -4,6 +4,7 @@ import {
   forSaleAtom,
   pendingTxsAtom,
   primaryNameAtom,
+  waitingTx,
 } from '../state/global/names';
 
 /**
@@ -16,11 +17,9 @@ export function usePrimaryForSale(): boolean {
   const pendingTxs = useAtomValue(pendingTxsAtom);
   return useMemo(() => {
     if (!primaryName) return false;
-    const sellingPrimary = Object.values(pendingTxs?.['SELL_NAME'] ?? {}).some(
-      (tx) => tx?.name === primaryName
-    );
     return (
-      sellingPrimary || namesForSale.some((item) => item.name === primaryName)
+      waitingTx('SELL_NAME', primaryName, pendingTxs) !== null ||
+      namesForSale.some((item) => item.name === primaryName)
     );
   }, [pendingTxs, primaryName, namesForSale]);
 }

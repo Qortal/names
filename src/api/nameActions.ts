@@ -4,6 +4,7 @@
  */
 import { unansweredSignature, type NameTx } from '../state/global/names';
 import { hubMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
+import { toAtomic } from '../utils/sellNameTx';
 import { fetchNameState } from './names';
 
 export type NameAction =
@@ -120,20 +121,32 @@ export async function lastBlockTime(): Promise<number> {
   return block.timestamp;
 }
 
-/**
- * The name somebody else has now that a waiting transaction needed: Core
- * takes it into no block any more. Null when there is none, or Core can't say.
- */
-export async function nameLostBy(tx: NameTx): Promise<string | null> {
+/** Why Core takes a waiting transaction into no block, as things stand. */
+export type Obstacle =
+  /** Somebody else has this name, which it needed. */
+  | { kind: 'lost'; name: string }
+  /** The name it buys isn't on sale at its price; it could be again. */
+  | { kind: 'price' };
+
+/** What keeps a waiting transaction out; null for nothing, or if Core can't say. */
+export async function obstacleTo(tx: NameTx): Promise<Obstacle | null> {
   const holder = tx.type === 'BUY_NAME' ? tx.seller : tx.creatorAddress;
   if (!holder) return null;
   const state = await fetchNameState(tx.name);
   if (state?.owner && ![holder, tx.creatorAddress].includes(state.owner))
-    return tx.name;
+    return { kind: 'lost', name: tx.name };
+  if (tx.type === 'BUY_NAME') {
+    const paid = Number(tx.amount);
+    // Theirs already: a block took it a moment ago.
+    if (state?.owner !== tx.seller || !(paid > 0)) return null;
+    const onSale =
+      state.price !== null && toAtomic(state.price) === toAtomic(paid);
+    return state.forSale && onSale ? null : { kind: 'price' };
+  }
   if (tx.type !== 'UPDATE_NAME') return null;
   const wanted = await fetchNameState(tx.newName);
   return wanted?.owner && wanted.owner !== tx.creatorAddress
-    ? tx.newName
+    ? { kind: 'lost', name: tx.newName }
     : null;
 }
 

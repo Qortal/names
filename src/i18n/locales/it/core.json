@@ -342,9 +342,11 @@
     "CANCEL_SELL_NAME": "rimozione di {{name}} dalla vendita",
     "BUY_NAME": "acquisto di {{name}}",
     "unanswered": "ancora nessuna risposta, la sto cercando",
+    "stuck": "in sospeso: potrebbe non andare mai a buon fine, e allora non costa nulla",
     "no_answer": "Qortal non ha risposto in tempo, ma l'operazione potrebbe essere andata comunque a buon fine. Names continua a cercarla: aspetta l'esito prima di riprovare",
     "dropped": "non è andata a buon fine e non è costato nulla: {{what}}. Puoi riprovare",
     "lost": "non è andata a buon fine e non è costato nulla: {{what}}. Ora {{name}} è di qualcun altro",
+    "off_sale": "il tuo acquisto di {{name}} ora non può andare a buon fine: il nome non è più in vendita a {{price}} QORT. Se torna a esserlo entro un giorno, l'acquisto si concluderà comunque",
     "hint": "confermata con il prossimo blocco, di solito entro uno o due minuti"
   },
   "settings": {
