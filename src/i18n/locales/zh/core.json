@@ -501,7 +501,7 @@
     "accept": {
       "offered_by": "由 {{giver}} 赠送 · 截止 {{until}}",
       "how_title": "如何获得",
-      "how": "所有者 {{giver}} 已按此价格签署了 {{name}} 的出售。你把它挂出并买下，之后 {{giver}} 可以把这笔钱退还给你",
+      "how": "所有者 {{giver}} 已按此价格签署了 {{name}} 的出售。你把它挂出并买下。之后是否把这笔钱退还给你，由 {{giver}} 决定",
       "open_sale": "在你接受期间约一分钟内，{{name}} 会以 {{price}} QORT 公开出售：别人可能抢先买下。请保持 Names 打开直到它归你；出售进入区块后，Qortal 会立即请你确认购买",
       "submit": "以 {{price}} QORT 接受",
       "stop": "停止等待",

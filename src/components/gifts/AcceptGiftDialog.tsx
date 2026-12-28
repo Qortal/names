@@ -150,9 +150,14 @@ export function AcceptGiftDialog({
 
   const offerOpen =
     (view.status === 'open' || view.status === 'listed') && !purchase && !owned;
-  // After a refused purchase the name is on sale at the price: buy it again.
-  const showButton =
-    offerOpen || (phase.kind === 'buy_failed' && !purchase && !owned);
+  // After a refused purchase the name is on sale at the price: buy it again,
+  // unless someone else was faster, or it is off sale again.
+  const buyAgain =
+    phase.kind === 'buy_failed' &&
+    !purchase &&
+    !owned &&
+    (offerOpen || view.status === 'unknown');
+  const showButton = offerOpen || buyAgain;
   const canAct =
     showButton && !primaryForSale && !short && fee !== null && !!auth?.address;
 
@@ -207,7 +212,7 @@ export function AcceptGiftDialog({
         {phase.detail ? ` (${phase.detail})` : ''}
       </Alert>
     );
-  } else if (phase.kind === 'buy_failed') {
+  } else if (buyAgain) {
     state = (
       <Alert severity="warning">
         {strikeNames(

@@ -4,7 +4,11 @@ import { useAtomValue } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import { useTranslation } from 'react-i18next';
 import { ThemePicker, type ThemePickerProps } from '../hub-theme';
-import { namesAtom, primaryNameAtom } from '../state/global/names';
+import {
+  namesAtom,
+  namesStatusAtom,
+  primaryNameAtom,
+} from '../state/global/names';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PageBody } from '../components/layout/PageBody';
 import { CopyAddressButton } from '../components/names/CopyAddressButton';
@@ -53,6 +57,7 @@ export const Settings = () => {
   const address = auth?.address ?? '';
   const primaryName = useAtomValue(primaryNameAtom);
   const names = useAtomValue(namesAtom);
+  const read = useAtomValue(namesStatusAtom) === 'ready' || names.length > 0;
   const cap = { postProcess: 'capitalizeFirstChar' };
 
   const themeLabels: ThemePickerProps['labels'] = {
@@ -89,13 +94,15 @@ export const Settings = () => {
                 <Typography sx={{ fontWeight: 700 }} noWrap={!!primaryName}>
                   {primaryName ? (
                     <NameText name={primaryName} />
-                  ) : address ? (
+                  ) : !address ? (
+                    t('core:settings.not_signed_in', cap)
+                  ) : read ? (
                     t('core:settings.no_primary_name', cap)
                   ) : (
-                    t('core:settings.not_signed_in', cap)
+                    shortAddress(address)
                   )}
                 </Typography>
-                {address ? (
+                {address && read ? (
                   <Typography variant="body2" color="text.secondary">
                     {t('core:settings.names_owned', {
                       ...cap,

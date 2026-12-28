@@ -4,7 +4,11 @@ import { createStore, Provider } from 'jotai';
 import { describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { HubThemeProvider } from '../hub-theme';
-import { namesAtom, primaryNameAtom } from '../state/global/names';
+import {
+  namesAtom,
+  namesStatusAtom,
+  primaryNameAtom,
+} from '../state/global/names';
 import { themeConfig, THEME_STORAGE_KEY } from '../theme/hubThemeConfig';
 import Settings from './Settings';
 
@@ -40,6 +44,30 @@ describe('Settings', () => {
       'aria-checked',
       'true'
     );
+  });
+
+  it("doesn't say there are no names before they are read", () => {
+    const store = createStore();
+    const show = () =>
+      render(
+        <Provider store={store}>
+          <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
+            <Settings />
+          </HubThemeProvider>
+        </Provider>
+      );
+    for (const status of ['idle', 'loading', 'error'] as const) {
+      store.set(namesStatusAtom, status);
+      const { unmount } = show();
+      expect(screen.queryByText('No primary name yet')).toBeNull();
+      expect(screen.queryByText(/^Names owned/)).toBeNull();
+      expect(screen.getByRole('button', { name: /address/i })).toBeVisible();
+      unmount();
+    }
+    store.set(namesStatusAtom, 'ready');
+    show();
+    expect(screen.getByText('No primary name yet')).toBeInTheDocument();
+    expect(screen.getByText('Names owned: 0')).toBeInTheDocument();
   });
 
   it('saves the theme picked', async () => {

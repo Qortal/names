@@ -501,7 +501,7 @@
     "accept": {
       "offered_by": "angeboten von {{giver}} · bis {{until}}",
       "how_title": "so bekommst du ihn",
-      "how": "der Besitzer, {{giver}}, hat einen Verkauf von {{name}} zu diesem Preis unterschrieben. Du stellst ihn zum Verkauf und kaufst ihn; danach kann {{giver}} dir den Preis zurücksenden",
+      "how": "der Besitzer, {{giver}}, hat einen Verkauf von {{name}} zu diesem Preis unterschrieben. Du stellst ihn zum Verkauf und kaufst ihn. Danach entscheidet {{giver}}, ob du den Preis zurückbekommst",
       "open_sale": "etwa eine Minute lang, während du annimmst, steht {{name}} offen für {{price}} QORT zum Verkauf: Jemand anderes könnte ihn zuerst kaufen. Lass Names offen, bis er dir gehört; Qortal bittet dich, den Kauf zu bestätigen, sobald der Verkauf in einem Block ist",
       "submit": "für {{price}} QORT annehmen",
       "stop": "nicht mehr warten",

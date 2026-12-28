@@ -501,7 +501,7 @@
     "accept": {
       "offered_by": "offert par {{giver}} · jusqu'au {{until}}",
       "how_title": "comment l'obtenir",
-      "how": "le propriétaire, {{giver}}, a signé une vente de {{name}} à ce prix. Vous la mettez en vente et l'achetez ; ensuite {{giver}} peut vous renvoyer le prix",
+      "how": "le propriétaire, {{giver}}, a signé une vente de {{name}} à ce prix. Vous le mettez en vente et l'achetez. Ensuite, {{giver}} décide de vous renvoyer le prix ou non",
       "open_sale": "pendant environ une minute, le temps d'accepter, {{name}} est en vente libre à {{price}} QORT : quelqu'un d'autre pourrait l'acheter avant vous. Gardez Names ouvert jusqu'à ce qu'il soit à vous ; Qortal vous demandera d'approuver l'achat dès que la vente sera dans un bloc",
       "submit": "accepter pour {{price}} QORT",
       "stop": "arrêter d'attendre",
