@@ -14,29 +14,43 @@ export interface PublishTx {
   metadataHash?: string;
 }
 
-const known = new Map<string, Promise<PublishTx>>();
+/** Core's error for a transaction it doesn't have. */
+const TRANSACTION_UNKNOWN = 311;
+
+const known = new Map<string, Promise<PublishTx | null>>();
 const queue = limiter(6);
 
-/** Asked for once when a block has it. Throws when the node can't say. */
-export function fetchPublishTx(signature: string): Promise<PublishTx> {
+/**
+ * The transaction with that signature, asked for once when a block has it.
+ * Null when the node doesn't have it; throws when it can't say.
+ */
+export function findTx(signature: string): Promise<PublishTx | null> {
   let hit = known.get(signature);
   if (!hit) {
     hit = queue(async () => {
       const res = await fetch(
         `/transactions/signature/${encodeURIComponent(signature)}`
       );
-      const tx = (await res.json()) as PublishTx | null;
+      const tx = (await res.json()) as (PublishTx & { error?: number }) | null;
+      if (tx?.error === TRANSACTION_UNKNOWN) return null;
       if (!res.ok || typeof tx?.creatorAddress !== 'string')
         throw new Error(`transactions/signature failed: ${res.status}`);
       return tx;
     });
     known.set(signature, hit);
     hit.then(
-      (tx) => tx.blockHeight === undefined && known.delete(signature),
+      (tx) => tx?.blockHeight === undefined && known.delete(signature),
       () => known.delete(signature)
     );
   }
   return hit;
+}
+
+/** The same, for one the node named itself: throws when it doesn't have it. */
+export async function fetchPublishTx(signature: string): Promise<PublishTx> {
+  const tx = await findTx(signature);
+  if (!tx) throw new Error('transactions/signature: unknown');
+  return tx;
 }
 
 /** A search row's metadata: what its publisher wrote about it. */

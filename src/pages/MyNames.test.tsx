@@ -150,7 +150,7 @@ beforeEach(() => {
   vi.mocked(useGlobal).mockReturnValue(
     makeGlobalMock() as unknown as ReturnType<typeof useGlobal>
   );
-  mockFetchRoute('/arbitrary/resources/searchsimple', []);
+  mockFetchRoute('/arbitrary/resources/search', []);
   mockFetchRoute('/arbitrary/resources/search', []);
   mockFetchRoute('/transactions/unitfee', '125000000');
 });
@@ -334,7 +334,7 @@ describe('Name gifts on My names', () => {
       }) as unknown as ReturnType<typeof useGlobal>
     );
     const pkg = giftPackage('spare', 2.5, { createdAt: Date.now() });
-    mockFetchRoute('/arbitrary/resources/searchsimple', (url) =>
+    mockFetchRoute('/arbitrary/resources/search', (url) =>
       url.searchParams.get('service') === 'DOCUMENT_PRIVATE'
         ? [
             {
@@ -404,7 +404,7 @@ describe('Name gifts on My names', () => {
         name: 'Taker',
       }) as unknown as ReturnType<typeof useGlobal>
     );
-    mockFetchRoute('/arbitrary/resources/searchsimple', []);
+    mockFetchRoute('/arbitrary/resources/search', []);
     mockFetchRoute('/transactions/search', (url) =>
       url.searchParams.get('txType') === 'BUY_NAME'
         ? [{ type: 'BUY_NAME', signature: 'b', name: 'spare' }]
@@ -423,7 +423,7 @@ describe('Name gifts on My names', () => {
         name: 'Taker',
       }) as unknown as ReturnType<typeof useGlobal>
     );
-    mockFetchRoute('/arbitrary/resources/searchsimple', []);
+    mockFetchRoute('/arbitrary/resources/search', []);
     mockFetchRoute('/transactions/search', []);
     renderPage(['Taker'], { primary: 'Taker' });
     await screen.findByRole('link', { name: 'Settings' });

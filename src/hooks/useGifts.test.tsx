@@ -121,7 +121,7 @@ beforeEach(() => {
       ? { name, owner: node.owners[name], isForSale: false }
       : { error: 401, message: 'name unknown' };
   });
-  served('/arbitrary/resources/searchsimple', () =>
+  served('/arbitrary/resources/search', () =>
     node.packages.map(({ name, created, pkg }) => ({
       name,
       created,

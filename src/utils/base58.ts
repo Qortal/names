@@ -3,6 +3,8 @@
  * raw transactions (utils/sellNameTx.ts). Small inputs only: a transaction is
  * a few hundred bytes, and this is quadratic in the length.
  */
+/** Longer than any of those; a stranger's text can have any length. */
+const MAX_LENGTH = 1_000;
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const VALUE = new Map<string, number>(
   [...ALPHABET].map((char, index) => [char, index])
@@ -30,8 +32,9 @@ export function base58Encode(bytes: Uint8Array): string {
   return out;
 }
 
-/** The bytes, or null when the text isn't base58. */
+/** The bytes, or null when the text isn't base58, or too long to be ours. */
 export function base58Decode(text: string): Uint8Array | null {
+  if (text.length > MAX_LENGTH) return null;
   let zeros = 0;
   while (zeros < text.length && text[zeros] === '1') zeros++;
   // Bytes, least significant first.

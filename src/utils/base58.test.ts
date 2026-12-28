@@ -17,6 +17,12 @@ describe('base58', () => {
     expect(base58Decode('')).toEqual(new Uint8Array());
   });
 
+  it('refuses a text too long to be a transaction', () => {
+    // It would take minutes for a megabyte, and nothing else runs meanwhile.
+    expect(base58Decode('z'.repeat(1_000))).not.toBeNull();
+    expect(base58Decode('z'.repeat(1_001))).toBeNull();
+  });
+
   it('refuses text with letters base58 leaves out', () => {
     for (const text of ['0abc', 'OI', 'l1', 'ab c']) {
       expect(base58Decode(text)).toBeNull();

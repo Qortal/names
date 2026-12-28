@@ -38,7 +38,7 @@ import {
   primaryNameOf,
   type NameState,
 } from './names';
-import { fetchPublishTx, resetPublishCaches } from './publishes';
+import { findTx, resetPublishCaches } from './publishes';
 import {
   accountOf,
   coreText,
@@ -72,6 +72,12 @@ const SEARCH_PAGE = 100;
 const SEARCH_MAX_PAGES = 5;
 /** The most packages opened that others made for an account, newest first. */
 const MAX_OPENED = 100;
+/** A package is about a kilobyte; a stranger's can have any size. */
+const MAX_PACKAGE_BYTES = 1_000_000;
+/** One of theirs that can't be opened is tried again after a minute, then two, four, up to this. */
+const MAX_RETRY_MINUTES = 30;
+/** How far apart the clocks of two computers may be. */
+export const CLOCK_MARGIN_MS = 60 * 60_000;
 /** How long a package the node is still getting may hold up the others. */
 const OPEN_WAIT_MS = 10_000;
 const ADDRESS = /^Q[1-9A-HJ-NP-Za-km-z]{33}$/;
@@ -204,6 +210,9 @@ export function giftFromPackage(row: GiftRow, value: unknown): Gift | null {
   const tx = bytes ? decodeSellName(bytes) : null;
   if (!tx?.signature || tx.name !== pkg.transferName) return null;
   if (tx.amount !== toAtomic(pkg.amount)) return null;
+  // Its 24 hours begin at its time, and Core takes no sale from the future.
+  if (tx.timestamp > (row.updated ?? row.created) + CLOCK_MARGIN_MS)
+    return null;
   if (
     pkg.transferor.publicKey &&
     pkg.transferor.publicKey !== base58Encode(tx.ownerPublicKey)
@@ -377,17 +386,21 @@ const sentGifts: Gift[] = [];
 const rowKey = (row: GiftRow) =>
   `${row.name}\u0000${row.identifier}\u0000${row.updated ?? row.created}`;
 
-/** Every package's row, newest first, without withdrawn ones. */
-export async function searchGiftRows(): Promise<GiftRow[]> {
+/**
+ * The rows of the packages that name the address, newest first, without
+ * withdrawn ones. Only those are asked for, so that no number of packages
+ * for other accounts can push them out of the answer.
+ */
+export async function searchGiftRows(address: string): Promise<GiftRow[]> {
   const rows: GiftRow[] = [];
   const seen = new Set<string>();
   for (let page = 0; page < SEARCH_MAX_PAGES; page++) {
     const text = await coreText(
-      `/arbitrary/resources/searchsimple?service=${GIFT_SERVICE}&identifier=${GIFT_PREFIX}&prefix=true&limit=${SEARCH_PAGE}&offset=${page * SEARCH_PAGE}&reverse=true`
+      `/arbitrary/resources/search?mode=ALL&service=${GIFT_SERVICE}&identifier=-${abbreviateAddress(address)}-&includemetadata=false&reverse=true&limit=${SEARCH_PAGE}&offset=${page * SEARCH_PAGE}`
     );
     const batch: unknown = JSON.parse(text);
     if (!Array.isArray(batch))
-      throw new Error('resources/searchsimple: unexpected answer');
+      throw new Error('resources/search: unexpected answer');
     for (const item of batch) {
       if (
         typeof item?.name !== 'string' ||
@@ -399,6 +412,7 @@ export async function searchGiftRows(): Promise<GiftRow[]> {
       if (seen.has(key)) continue;
       seen.add(key);
       if (Number(item.size) === TOMBSTONE_SIZE) continue;
+      if (Number(item.size) > MAX_PACKAGE_BYTES) continue;
       rows.push({
         name: item.name,
         identifier: item.identifier,
@@ -457,26 +471,38 @@ type Opened = Gift | null | 'unopened';
 
 /** Opened packages by row, for the session: a package doesn't change without a new row. */
 const openedGifts = new Map<string, Promise<Opened>>();
-const openQueue = limiter(6);
+/**
+ * So few at a time: one whose file no node has takes up to a minute, and what
+ * else the app asks for waits behind it. The account's own have a turn of
+ * their own, so that no stranger's package holds them up.
+ */
+const ownQueue = limiter(3);
+const othersQueue = limiter(2);
+/** Others' packages that couldn't be opened, and when to try again. */
+const failures = new Map<string, { times: number; again: number }>();
 
 /** What is in a package, or 'unopened' when that can't be told now. */
-export function readGift(row: GiftRow): Promise<Opened> {
+function readGift(row: GiftRow, own: boolean): Promise<Opened> {
   const key = rowKey(row);
   let pending = openedGifts.get(key);
-  if (!pending) {
-    pending = openQueue(() => openGift(row)).catch(() => {
-      // The next read tries again.
-      openedGifts.delete(key);
-      return 'unopened' as const;
-    });
-    openedGifts.set(key, pending);
-  }
+  if (pending) return pending;
+  const failed = own ? undefined : failures.get(key);
+  if (failed && Date.now() < failed.again) return Promise.resolve('unopened');
+  pending = (own ? ownQueue : othersQueue)(() => openGift(row)).catch(() => {
+    openedGifts.delete(key);
+    const times = (failed?.times ?? 0) + 1;
+    const minutes = Math.min(2 ** (times - 1), MAX_RETRY_MINUTES);
+    failures.set(key, { times, again: Date.now() + minutes * 60_000 });
+    return 'unopened' as const;
+  });
+  openedGifts.set(key, pending);
   return pending;
 }
 
 export function resetGiftCaches(): void {
   resetPublishCaches();
   openedGifts.clear();
+  failures.clear();
   sentGifts.length = 0;
 }
 
@@ -485,8 +511,8 @@ export function resetGiftCaches(): void {
  * now. Throws when the node can't say.
  */
 async function publisherOf(row: GiftRow): Promise<string> {
-  if (row.signature)
-    return (await fetchPublishTx(row.signature)).creatorAddress;
+  const tx = row.signature ? await findTx(row.signature) : null;
+  if (tx) return tx.creatorAddress;
   // A node that was just updated may still be filling in the signatures.
   const state = await fetchNameState(row.name);
   if (!state) throw new Error(`Couldn't check who has ${row.name}`);
@@ -497,15 +523,17 @@ async function publisherOf(row: GiftRow): Promise<string> {
  * The account's gifts, newest first: those made for it and those it made.
  * Only packages whose identifier names its address are opened, and a gift
  * counts only when its giver published it, so nobody else can put an offer
- * in the giver's list, or crowd one out. `unopened` are packages of its own
- * that can't be read now.
+ * in the giver's list, or keep one from it. `unopened` are packages of its
+ * own that can't be read now.
  */
 export async function loadGifts(address: string): Promise<{
   incoming: Gift[];
   outgoing: Gift[];
   unopened: GiftRow[];
 }> {
-  const found = (await searchGiftRows()).filter((row) => isNamed(row, address));
+  const found = (await searchGiftRows(address)).filter((row) =>
+    isNamed(row, address)
+  );
   const publishers = new Map(
     await Promise.all(
       found.map(async (row) => [row, await publisherOf(row)] as const)
@@ -516,7 +544,13 @@ export async function loadGifts(address: string): Promise<{
     (row) => publishers.get(row) === address || ++others <= MAX_OPENED
   );
   const opened = await Promise.all(
-    rows.map((row) => within(readGift(row), OPEN_WAIT_MS, 'unopened' as const))
+    rows.map((row) =>
+      within(
+        readGift(row, publishers.get(row) === address),
+        OPEN_WAIT_MS,
+        'unopened' as const
+      )
+    )
   );
   const valid = opened.filter(
     (gift, i): gift is Gift =>
