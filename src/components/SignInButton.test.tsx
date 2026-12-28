@@ -18,6 +18,7 @@ import { makeGlobalMock } from '../test/qappCoreMock';
 import { mockFetchRoute } from '../test/setup';
 import { themeConfig, THEME_STORAGE_KEY } from '../theme/hubThemeConfig';
 import { AuctionBox } from './market/AuctionBox';
+import { SaleDialog } from './market/SaleDialog';
 
 vi.mock('qapp-core', () =>
   import('../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
@@ -74,6 +75,12 @@ beforeEach(() => {
   mockFetchRoute('/transactions/', []);
   mockFetchRoute('/transactions/unitfee', '1000000');
   mockFetchRoute('/names/', { error: 401, message: 'name unknown' });
+  mockFetchRoute('/names/spare', {
+    name: 'spare',
+    owner: GIVER,
+    isForSale: true,
+    salePrice: '5',
+  });
 });
 
 describe('Signed out', () => {
@@ -97,8 +104,29 @@ describe('Signed out', () => {
         onEnded={() => {}}
       />,
     ],
+    [
+      'a name for sale',
+      <SaleDialog
+        item={{
+          name: 'spare',
+          price: 5,
+          owner: GIVER,
+          auction: null,
+          listedAt: 0,
+        }}
+        mine={false}
+        primaryForSale={false}
+        pending={false}
+        purchase={null}
+        onBuy={async () => true}
+        onCancelSale={async () => true}
+        onList={async () => true}
+        onClose={() => {}}
+      />,
+    ],
   ])('%s: Qortal can be asked again', async (_where, page) => {
     await userEvent.click(renderSignedOut(page));
+    expect(screen.queryByRole('button', { name: /^Buy for/ })).toBeNull();
     // With nothing: it would take what it is given for the account.
     expect(authenticateUser.mock.calls).toEqual([[]]);
   });
