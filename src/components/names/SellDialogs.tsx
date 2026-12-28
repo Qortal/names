@@ -121,10 +121,12 @@ export const SellNameModal = ({
   const isOpen = modalFunctionsSellName?.isShow;
   const name = String(modalFunctionsSellName?.data ?? '');
   // Whoever a gift is offered to can take the name while people bid on it.
-  const offer = useOpenOffer(name, Boolean(isOpen) && how === 'auction');
+  const byAuction = how === 'auction';
+  const { offer, again } = useOpenOffer(name, Boolean(isOpen) && byAuction);
+  const gift = byAuction && offer.kind === 'offered' ? offer.gift : null;
   const offeredTo =
-    offer?.pkg.transferee.name ??
-    shortAddress(offer?.pkg.transferee.address ?? '');
+    gift?.pkg.transferee.name ??
+    shortAddress(gift?.pkg.transferee.address ?? '');
   useEffect(() => {
     if (!isOpen) return;
     setHow('price');
@@ -135,7 +137,7 @@ export const SellNameModal = ({
   const typed = readTypedPrice(price);
   const priceProblem = problemOf(typed);
   const isValid = typed.kind === 'amount';
-  const built = how === 'auction' ? auctionFromForm(auction, now) : null;
+  const built = byAuction ? auctionFromForm(auction, now) : null;
   const problem = tried && built && 'problem' in built ? built.problem : null;
 
   // What the button sends, said beside it.
@@ -156,6 +158,12 @@ export const SellNameModal = ({
       })
     )
     .join(' · ');
+  const beside =
+    byAuction && offer.kind === 'checking'
+      ? t('core:auction.steps.checking', cap)
+      : gift
+        ? ''
+        : sends;
 
   const submit = () => {
     if (how === 'price') {
@@ -251,24 +259,42 @@ export const SellNameModal = ({
               </Typography>
             ) : null}
           </>
-        ) : offer ? (
+        ) : gift ? (
           <Alert severity="info">
             {strikeNames(
               t('core:auction.form.offered', {
                 name,
                 recipient: offeredTo,
-                until: formatDateTime(offer.until),
+                until: formatDateTime(gift.until),
               }),
               [name, offeredTo]
             )}
           </Alert>
         ) : (
-          <AuctionFields
-            name={name}
-            value={auction}
-            onChange={setAuction}
-            now={now}
-          />
+          <>
+            {offer.kind === 'unknown' ? (
+              <Alert
+                severity="warning"
+                sx={{ mb: 2 }}
+                action={
+                  <Button color="inherit" size="small" onClick={again}>
+                    {t('core:actions.check_again', cap)}
+                  </Button>
+                }
+              >
+                {strikeNames(
+                  t('core:auction.form.offer_unchecked', { name, ...cap }),
+                  [name]
+                )}
+              </Alert>
+            ) : null}
+            <AuctionFields
+              name={name}
+              value={auction}
+              onChange={setAuction}
+              now={now}
+            />
+          </>
         )}
         {problem ? (
           <Alert severity="error" role="alert" sx={{ mt: 2 }}>
@@ -281,14 +307,12 @@ export const SellNameModal = ({
         ) : null}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-        {sends && !offer ? (
-          <SendsLine id="sell-name-sends">{sends}</SendsLine>
-        ) : null}
+        {beside ? <SendsLine id="sell-name-sends">{beside}</SendsLine> : null}
         <Button
           color="primary"
           variant="contained"
-          disabled={how === 'price' ? !isValid : offer !== null}
-          aria-describedby={sends ? 'sell-name-sends' : undefined}
+          disabled={byAuction ? offer.kind !== 'none' : !isValid}
+          aria-describedby={beside ? 'sell-name-sends' : undefined}
           onClick={submit}
         >
           {how === 'price'

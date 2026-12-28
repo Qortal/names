@@ -202,6 +202,7 @@
       "at_price": "a un prezzo",
       "auction": "asta",
       "offered": "{{name}} è offerto a {{recipient}} fino a {{until}}. Potrebbe accettarlo mentre altri fanno offerte, quindi si può mettere all'asta dopo",
+      "offer_unchecked": "il tuo nodo non è riuscito a controllare se {{name}} è offerto a qualcuno. Riprova",
       "starting_bid": "offerta iniziale",
       "starting_bid_hint": "la prima offerta più bassa. Ogni offerta successiva deve superare l'ultima di un piccolo passo",
       "ends": "termina",

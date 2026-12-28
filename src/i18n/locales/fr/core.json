@@ -202,6 +202,7 @@
       "at_price": "à un prix",
       "auction": "enchère",
       "offered": "{{name}} est offert à {{recipient}} jusqu'à {{until}}. Il peut être accepté pendant les enchères : vous pourrez le mettre aux enchères ensuite",
+      "offer_unchecked": "votre nœud n'a pas pu vérifier si {{name}} est offert à quelqu'un. Réessayez",
       "starting_bid": "mise de départ",
       "starting_bid_hint": "la première enchère la plus basse. Chaque enchère suivante doit dépasser la précédente d'un petit pas",
       "ends": "fin",

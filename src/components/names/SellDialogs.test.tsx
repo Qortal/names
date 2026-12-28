@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useGlobal } from 'qapp-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,8 @@ beforeEach(() => {
   resetGiftCaches();
   resetNamesApiCaches();
   mockFetchRoute('/transactions/unitfee', '1000000');
+  // No gifts.
+  mockFetchRoute('/arbitrary/resources/searchsimple', []);
 });
 
 function openSell() {
@@ -38,25 +40,77 @@ const priceField = () => screen.getByPlaceholderText('Choose selling price');
 const go = () => screen.getByRole('button', { name: 'Continue' });
 
 describe('an auction of a name offered as a gift', () => {
-  it('waits until the offer is over: they could take the name meanwhile', async () => {
+  const start = () => screen.getByRole('button', { name: 'Start the auction' });
+  const UNCHECKED =
+    "Your node couldn't check whether spare is offered to someone. Try again";
+  /** The giver's one package, published a minute ago. */
+  function offerSpare() {
     const created = Date.now() - 60_000;
     const pkg = giftPackage('spare', 1, { createdAt: created });
-    mockFetchRoute('/arbitrary/resources/searchsimple', [
+    mockFetchRoute('/names/', { name: 'Giver', owner: GIVER });
+    mockQortalRequest('FETCH_QDN_RESOURCE', 'ZW5jcnlwdGVk');
+    mockQortalRequest('DECRYPT_DATA', toBase64(pkg));
+    return [
       {
         name: 'Giver',
         identifier: pkg.packageIdentifier,
         size: 1300,
         created,
       },
-    ]);
-    mockFetchRoute('/names/', { name: 'Giver', owner: GIVER });
-    mockQortalRequest('FETCH_QDN_RESOURCE', 'ZW5jcnlwdGVk');
-    mockQortalRequest('DECRYPT_DATA', toBase64(pkg));
+    ];
+  }
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(useGlobal).mockReturnValue(
       makeGlobalMock({ address: GIVER }) as unknown as ReturnType<
         typeof useGlobal
       >
     );
+  });
+
+  it("doesn't start before the node says that it isn't", async () => {
+    let answer: (rows: object[]) => void = () => {};
+    mockFetchRoute(
+      '/arbitrary/resources/searchsimple',
+      () => new Promise((resolve) => (answer = resolve))
+    );
+    const { user } = openSell();
+    await user.click(screen.getByRole('button', { name: 'Auction' }));
+    expect(start()).toBeDisabled();
+    expect(start()).toHaveAccessibleDescription('Checking…');
+    answer([]);
+    await waitFor(() => expect(start()).toBeEnabled());
+    expect(start()).not.toHaveAccessibleDescription('Checking…');
+  });
+
+  it("doesn't start while the node can't say, and asks again", async () => {
+    let rows: object[] | null = null;
+    mockFetchRoute(
+      '/arbitrary/resources/searchsimple',
+      () => rows ?? new Response('', { status: 503 })
+    );
+    const { user } = openSell();
+    await user.click(screen.getByRole('button', { name: 'Auction' }));
+    expect(await screen.findByText(UNCHECKED)).toBeInTheDocument();
+    expect(start()).toBeDisabled();
+    // A package of the last day that can't be opened may be an offer of it.
+    rows = offerSpare();
+    mockQortalRequest('DECRYPT_DATA', () => {
+      throw 'The request timed out';
+    });
+    const again = () => screen.getByRole('button', { name: 'Check again' });
+    await user.click(again());
+    expect(await screen.findByText(UNCHECKED)).toBeInTheDocument();
+    expect(start()).toBeDisabled();
+    // An older one can't be taken any more.
+    rows = [{ ...rows[0], created: Date.now() - 25 * 3_600_000 }];
+    await user.click(again());
+    await waitFor(() => expect(start()).toBeEnabled());
+    expect(screen.queryByText(UNCHECKED)).toBeNull();
+  });
+
+  it('waits until the offer is over: they could take the name meanwhile', async () => {
+    mockFetchRoute('/arbitrary/resources/searchsimple', offerSpare());
     const { user } = openSell();
     await user.click(screen.getByRole('button', { name: 'Auction' }));
     expect(
@@ -64,9 +118,7 @@ describe('an auction of a name offered as a gift', () => {
         /^spare is offered to Taker until .+\. They could take it while people bid, so it can be auctioned after that$/
       )
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Start the auction' })
-    ).toBeDisabled();
+    expect(start()).toBeDisabled();
     // A sale at a price ends the offer at once: that stays the giver's choice.
     await user.click(screen.getByRole('button', { name: 'At a price' }));
     await user.type(priceField(), '5');

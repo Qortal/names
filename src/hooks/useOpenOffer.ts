@@ -1,22 +1,38 @@
 import { useGlobal } from 'qapp-core';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchOpenOffer, type Gift } from '../api/gifts';
 
-/** The account's offer of the name that can still be accepted; null without one. */
-export function useOpenOffer(name: string, enabled: boolean): Gift | null {
+export type OpenOffer =
+  | { kind: 'checking' }
+  /** The node can't say. */
+  | { kind: 'unknown' }
+  | { kind: 'none' }
+  /** It can still be accepted. */
+  | { kind: 'offered'; gift: Gift };
+
+const CHECKING: OpenOffer = { kind: 'checking' };
+
+/** Whether the account offers the name to someone; `again` asks once more. */
+export function useOpenOffer(name: string, enabled: boolean) {
   const address = useGlobal().auth?.address;
-  const [offer, setOffer] = useState<Gift | null>(null);
+  const [offer, setOffer] = useState(CHECKING);
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
-    setOffer(null);
+    setOffer(CHECKING);
     if (!enabled || !name || !address) return;
     let alive = true;
     fetchOpenOffer(name, address).then(
-      (found) => alive && setOffer(found),
-      (error) => console.error(error)
+      (gift) =>
+        alive && setOffer(gift ? { kind: 'offered', gift } : { kind: 'none' }),
+      (error) => {
+        console.error(error);
+        if (alive) setOffer({ kind: 'unknown' });
+      }
     );
     return () => {
       alive = false;
     };
-  }, [name, address, enabled]);
-  return offer;
+  }, [name, address, enabled, asked]);
+  const again = useCallback(() => setAsked((n) => n + 1), []);
+  return { offer, again };
 }
