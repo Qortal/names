@@ -28,6 +28,7 @@
     "choose_image": "选择图片",
     "retry": "重试",
     "check_again": "重新检查",
+    "sign_in": "登录",
     "confirm_buy": "以 {{price}} QORT 购买"
   },
   "new_name": {

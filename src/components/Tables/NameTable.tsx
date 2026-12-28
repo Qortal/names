@@ -73,6 +73,7 @@ import {
   RowSkeletons,
   RowTitle,
 } from '../names/ListStates';
+import { SignInButton } from '../SignInButton';
 import { strikeNames } from '../../utils/strikeNames';
 import { NameText } from '../names/NameText';
 
@@ -445,6 +446,7 @@ export const NameTable = ({
       <EmptyState
         icon={<BadgeOutlinedIcon />}
         title={t('core:names.sign_in', cap)}
+        action={<SignInButton />}
       />
     );
   } else if (status !== 'ready' && status !== 'error' && totalNames === 0) {

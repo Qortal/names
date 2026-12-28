@@ -32,6 +32,7 @@ import { SaleCard } from '../components/market/SaleCard';
 import { SaleDialog } from '../components/market/SaleDialog';
 import { SellPicker } from '../components/market/SellPicker';
 import { EmptyState, ErrorState } from '../components/names/ListStates';
+import { SignInButton } from '../components/SignInButton';
 import { PendingTxsList } from '../components/PendingTxsList';
 import { useMarket } from '../hooks/useMarket';
 import { useNameData } from '../hooks/useNameData';
@@ -328,9 +329,19 @@ export const Market = () => {
           {body}
         </Box>
         {!address ? (
-          <Typography variant="body2" color="text.secondary">
-            {t('core:names.sign_in', cap)}
-          </Typography>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 1.5,
+            }}
+          >
+            <Typography variant="body2" color="text.secondary">
+              {t('core:names.sign_in', cap)}
+            </Typography>
+            <SignInButton size="small" />
+          </Box>
         ) : null}
       </PageBody>
       {openItem ? (

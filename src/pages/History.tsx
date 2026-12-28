@@ -28,6 +28,8 @@ import {
   type NameEventKind,
 } from '../api/history';
 import { giftStateKey } from '../components/gifts/giftState';
+import { EmptyState } from '../components/names/ListStates';
+import { SignInButton } from '../components/SignInButton';
 import { PageBody } from '../components/layout/PageBody';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NameAvatar } from '../components/names/NameAvatar';
@@ -227,9 +229,10 @@ export const History = () => {
   let body: ReactNode;
   if (!address) {
     body = (
-      <Typography color="text.secondary">
-        {t('core:settings.not_signed_in', cap)}
-      </Typography>
+      <EmptyState
+        title={t('core:settings.not_signed_in', cap)}
+        action={<SignInButton />}
+      />
     );
   } else if (firstLoad) {
     body = (

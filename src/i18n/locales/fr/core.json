@@ -28,6 +28,7 @@
     "choose_image": "choisir une image",
     "retry": "réessayer",
     "check_again": "vérifier à nouveau",
+    "sign_in": "se connecter",
     "confirm_buy": "acheter pour {{price}} QORT"
   },
   "new_name": {

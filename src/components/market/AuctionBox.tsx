@@ -39,6 +39,7 @@ import { nextKeptPrice, readTypedPrice } from '../../utils/hubPrice';
 import { openQortalLink, qShopNameLink } from '../../utils/openQortalLink';
 import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { NameAvatar } from '../names/NameAvatar';
+import { SignInButton } from '../SignInButton';
 import { AuctionEnd } from './AuctionEnd';
 import { Amount } from './parts';
 import { strikeNames } from '../../utils/strikeNames';
@@ -523,6 +524,9 @@ export function AuctionBox({
               ? t('core:auction.need_name', cap)
               : t('core:auction.sign_in', cap)}
         </Typography>
+      ) : null}
+      {phase === 'live' && !mine && !address ? (
+        <SignInButton size="small" sx={{ alignSelf: 'flex-start' }} />
       ) : null}
 
       {mine && state && phase !== 'ended' && state.accepted.length === 0 ? (
