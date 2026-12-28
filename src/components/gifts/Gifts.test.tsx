@@ -641,6 +641,24 @@ describe('Accepting a gift', () => {
     expect(qortalCallsFor('BUY_NAME')).toEqual([]);
   });
 
+  it("isn't put on sale at a price that Hub can't buy it at", async () => {
+    mockNode();
+    renderCard(makeGift('spare', 8.2, { createdAt: Date.now() }), 'open');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Accept: spare' }));
+    await clickWhenEnabled(
+      user,
+      screen.getByRole('button', { name: 'Accept for 8.2 QORT' })
+    );
+    expect(
+      await screen.findByText(
+        'In Hub today, nobody can buy a name at exactly 8.2 QORT. Giver has to offer it at another price'
+      )
+    ).toBeInTheDocument();
+    expect(fetchCallsFor('/transactions/process')).toEqual([]);
+    expect(qortalCallsFor('BUY_NAME')).toEqual([]);
+  });
+
   it("can't start while the primary name is for sale", async () => {
     mockNode();
     renderCard(fresh(), 'open', true);

@@ -29,12 +29,15 @@ export function nextKeptPrice(price: number): number {
   return next;
 }
 
+/** What Hub puts a name on sale at when it is told `price`. */
+export function priceHubLists(price: number): number {
+  return Math.trunc(price * UNITS) / UNITS;
+}
+
 /** Whether a listing is what Hub makes of a sale at `price`: that, or cut off. */
 export function isPriceAsHubLists(listed: number, price: number): boolean {
   const units = toAtomic(listed);
-  return (
-    units === toAtomic(price) || units === BigInt(Math.trunc(price * UNITS))
-  );
+  return units === toAtomic(price) || units === toAtomic(priceHubLists(price));
 }
 
 /** What the text in a price field says; `near`: a price to take instead. */

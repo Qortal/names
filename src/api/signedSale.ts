@@ -11,8 +11,10 @@
  * or never.
  */
 import { base58Decode, base58Encode } from '../utils/base58';
+import { hubKeepsPrice } from '../utils/hubPrice';
 import {
   encodeSellName,
+  fromAtomic,
   isSignedCopy,
   PUBLIC_KEY_LENGTH,
   REFERENCE_LENGTH,
@@ -193,6 +195,7 @@ export type ListFailure =
   | 'node'
   | 'changed_hands'
   | 'other_price'
+  | 'hub_cuts'
   | 'expired'
   | 'not_owner'
   | 'short'
@@ -210,13 +213,14 @@ const sleepFor = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * The buyer's side up to the purchase: check that the name is still the
- * seller's and not on sale at another price, that the signed sale is the
- * owner's and in time, and that both can pay (the buyer the price and the
- * purchase's fee, the seller the sale's fee), so it isn't put on sale with
- * nobody able to buy it; send the signed sale; wait for it to be in a
- * block. The caller then buys it through Hub, as the Buy button does. A
- * name already on sale at the price needs none of that.
+ * The buyer's side up to the purchase: check that Hub can buy at the price
+ * (utils/hubPrice), that the name is still the seller's and not on sale at
+ * another price, that the signed sale is the owner's and in time, and that
+ * both can pay (the buyer the price and the purchase's fee, the seller the
+ * sale's fee), so it isn't put on sale with nobody able to buy it; send the
+ * signed sale; wait for it to be in a block. The caller then buys it through
+ * Hub, as the Buy button does. A name already on sale at the price needs only
+ * the first checks.
  */
 export async function listSignedSale(args: {
   name: string;
@@ -249,6 +253,7 @@ export async function listSignedSale(args: {
     toAtomic(state.price) === tx.amount;
 
   args.onStep?.('checking');
+  if (!hubKeepsPrice(fromAtomic(tx.amount))) return fail('hub_cuts');
   let listed: boolean;
   try {
     const state = await fetchNameState(name);
