@@ -740,6 +740,43 @@ describe('Accepting a gift', () => {
     });
   });
 
+  it("isn't offered any more once someone else bought it", async () => {
+    mockNode(() => onSale);
+    mockQortalRequest('BUY_NAME', () => {
+      throw { error: 'refused', message: 'NAME_NOT_FOR_SALE' };
+    });
+    const gift = fresh();
+    const store = createStore();
+    store.set(balanceAtom, { address: signedIn, value: 10 });
+    const card = (incoming: GiftView[], pastIncoming: GiftView[] = []) => (
+      <Provider store={store}>
+        <GiftsCard
+          incoming={incoming}
+          outgoing={[]}
+          pastIncoming={pastIncoming}
+          primaryForSale={false}
+          onChanged={() => {}}
+        />
+      </Provider>
+    );
+    const { rerender } = render(card([view(gift, 'listed')]));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Buy: spare' }));
+    const buy = screen.getByRole('button', { name: 'Buy for 2.5 QORT' });
+    await clickWhenEnabled(user, buy);
+    const retry =
+      'The name is on sale at 2.5 QORT now: buy spare before someone else does';
+    expect(await screen.findByText(retry)).toBeInTheDocument();
+    expect(buy).toBeEnabled();
+    // The gifts are read again.
+    rerender(card([], [view(gift, 'taken')]));
+    expect(
+      screen.getByText('Someone else holds spare now')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(retry)).toBeNull();
+    expect(buy).not.toBeInTheDocument();
+  });
+
   it('buys one on sale for the account only at its price', async () => {
     // On sale at the gift's price when the gifts were read, then for more.
     mockNode(() => ({ ...onSale, salePrice: '500' }));
