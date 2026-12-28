@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { giftId } from '../api/gifts';
 import {
   fetchNameEvents,
   hasNameTrades,
@@ -142,7 +143,7 @@ export function historyEntries(args: {
         if (time < oldest) continue;
         entries.push({
           type: 'gift',
-          key: view.gift.pkg.packageIdentifier,
+          key: giftId(view.gift),
           time,
           view,
           incoming,

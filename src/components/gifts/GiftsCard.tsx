@@ -4,6 +4,7 @@ import { useAtomValue } from 'jotai';
 import { dismissToast, showError, showLoading, showSuccess } from 'qapp-core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { giftId } from '../../api/gifts';
 import { payGiftBack } from '../../api/paybacks';
 import type { GiftView } from '../../hooks/useGifts';
 import { useSellerName } from '../../hooks/useSellerName';
@@ -192,14 +193,13 @@ export function GiftsCard({
   const openView =
     open &&
     ([...incoming, ...pastIncoming].find(
-      ({ gift }) =>
-        gift.pkg.packageIdentifier === open.gift.pkg.packageIdentifier
+      ({ gift }) => giftId(gift) === giftId(open.gift)
     ) ??
       open);
 
   /** Runs one thing at a time for the gift, then reads the gifts again. */
   const run = async (view: GiftView, task: () => Promise<void>) => {
-    setBusy(view.gift.pkg.packageIdentifier);
+    setBusy(giftId(view.gift));
     try {
       await task();
       await onChanged();
@@ -248,13 +248,13 @@ export function GiftsCard({
         <Lines aria-labelledby={incomingList ? 'gifts-in' : 'gifts-out'}>
           {views.map((view) => (
             <GiftLine
-              key={view.gift.pkg.packageIdentifier}
+              key={giftId(view.gift)}
               view={view}
               incoming={incomingList}
               onOpen={() => setOpen(view)}
               onPayBack={() => void run(view, () => payBack(view))}
               onCheck={() => void run(view, async () => {})}
-              busy={busy === view.gift.pkg.packageIdentifier}
+              busy={busy === giftId(view.gift)}
               pending={isNamePendingTx(view.gift.pkg.transferName, pendingTxs)}
             />
           ))}

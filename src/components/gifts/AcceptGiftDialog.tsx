@@ -14,7 +14,12 @@ import { useAtomValue } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listGift, type ListFailure, type ListStep } from '../../api/gifts';
+import {
+  giftId,
+  listGift,
+  type ListFailure,
+  type ListStep,
+} from '../../api/gifts';
 import type { GiftView } from '../../hooks/useGifts';
 import { useBalance } from '../../hooks/useBalance';
 import { useNameSale } from '../../hooks/useNameSale';
@@ -72,6 +77,7 @@ export function AcceptGiftDialog({
   /** The accept under way. Closing the dialog or leaving it ends that for good. */
   const run = useRef<{ ended: boolean } | null>(null);
   const gift = view?.gift ?? null;
+  const id = gift && giftId(gift);
   const owned = useAtomValue(namesAtom).some(
     (item) => item.name === gift?.pkg.transferName
   );
@@ -82,7 +88,7 @@ export function AcceptGiftDialog({
     return () => {
       if (run.current) run.current.ended = true;
     };
-  }, [gift?.pkg.packageIdentifier]);
+  }, [id]);
 
   if (!view || !gift) return null;
   const name = gift.pkg.transferName;

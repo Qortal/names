@@ -426,6 +426,29 @@ describe('The gifts card', () => {
     expect(screen.getByText('The name is yours now')).toBeInTheDocument();
   });
 
+  it('opens the offer that was pressed, whatever identifier others carry', async () => {
+    signIn(TAKER, TAKER_KEY, 'Taker');
+    const spare = makeGift('spare', 2.5, { createdAt: Date.now() });
+    const bait = makeGift('bait', 50, {
+      createdAt: Date.now(),
+      packageIdentifier: spare.pkg.packageIdentifier,
+      transferor: { address: OTHER, name: 'Mallory' },
+    });
+    bait.row = { ...bait.row, name: 'Mallory' };
+    withStore(
+      <GiftsCard
+        incoming={[view(bait, 'open'), view(spare, 'open')]}
+        outgoing={[]}
+        primaryForSale={false}
+        onChanged={() => {}}
+      />
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Accept: spare' })
+    );
+    expect(screen.getByRole('dialog', { name: 'spare' })).toBeInTheDocument();
+  });
+
   it('says where the price of each gift stands', () => {
     signIn(GIVER, GIVER_KEY, 'Giver');
     withStore(
