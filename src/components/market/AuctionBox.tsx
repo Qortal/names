@@ -505,9 +505,8 @@ export function AuctionBox({
               }}
             >
               {t('core:amount.named', {
-                what: t('core:auction.your_bid'),
+                what: t('core:auction.your_bid', cap),
                 price: formatQort(amount),
-                ...cap,
               })}
             </Typography>
           ) : null}

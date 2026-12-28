@@ -349,9 +349,8 @@ export function GiveNameDialog({
             {amount !== null ? (
               <SendsLine id="give-name-sends">
                 {t('core:amount.named', {
-                  what: t('core:gift.give.price'),
+                  what: t('core:gift.give.price', cap),
                   price: formatQort(amount),
-                  ...cap,
                 })}
               </SendsLine>
             ) : null}
