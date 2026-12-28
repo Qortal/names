@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { resetGiftCaches, type Gift, type GiftStatus } from '../../api/gifts';
 import { resetNamesApiCaches } from '../../api/names';
@@ -528,6 +528,95 @@ describe('Accepting a gift', () => {
     expect(
       screen.getByRole('button', { name: 'Accept: spare' })
     ).toBeDisabled();
+  });
+
+  describe('while it is under way', () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
+    let listed: boolean;
+    beforeEach(() => {
+      listed = false;
+      mockNode(() => (listed ? onSale : notForSale));
+      mockFetchRoute('/transactions/process', 'true');
+      mockQortalRequest('BUY_NAME', {
+        signature: 'buy-sig',
+        name: 'spare',
+        creatorAddress: TAKER,
+      });
+    });
+
+    /** Accepts the offer; what the card is given afterwards can be changed. */
+    async function accept(gift: Gift) {
+      const store = createStore();
+      store.set(balanceAtom, { address: signedIn, value: balance });
+      const card = (props: {
+        incoming: GiftView[];
+        pastIncoming?: GiftView[];
+      }) => (
+        <Provider store={store}>
+          <GiftsCard
+            outgoing={[]}
+            primaryForSale={false}
+            onChanged={() => {}}
+            {...props}
+          />
+        </Provider>
+      );
+      const { rerender } = render(card({ incoming: [view(gift, 'open')] }));
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole('button', { name: 'Accept: spare' }));
+      await clickWhenEnabled(
+        user,
+        screen.getByRole('button', { name: 'Accept for 2.5 QORT' })
+      );
+      return {
+        stop: () =>
+          user.click(screen.getByRole('button', { name: 'Stop waiting' })),
+        show: (props: Parameters<typeof card>[0]) => rerender(card(props)),
+      };
+    }
+    const waitForBlock = async () => {
+      listed = true;
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+    };
+
+    it('sends nothing once it is stopped during the checks', async () => {
+      let tell: (state: object) => void = () => {};
+      const state = new Promise<object>((resolve) => (tell = resolve));
+      mockNode(() => state);
+      const { stop } = await accept(fresh());
+      await stop();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      tell(notForSale);
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(fetchCallsFor(`/addresses/balance/${GIVER}`)).toHaveLength(1);
+      expect(fetchCallsFor('/transactions/process')).toEqual([]);
+    });
+
+    it("doesn't ask for the purchase once the waiting is stopped", async () => {
+      const { stop } = await accept(fresh());
+      await screen.findByText('Waiting for the sale to be in a block…');
+      await stop();
+      await waitForBlock();
+      expect(qortalCallsFor('BUY_NAME')).toEqual([]);
+    });
+
+    it.each([
+      ['runs out', (gift: Gift) => [view(gift, 'expired')]],
+      ["isn't found", () => []],
+    ])('goes on when the offer %s in the list', async (_, past) => {
+      const gift = fresh();
+      const { show } = await accept(gift);
+      await screen.findByText('Waiting for the sale to be in a block…');
+      show({ incoming: [], pastIncoming: past(gift) });
+      expect(
+        screen.getByText('Waiting for the sale to be in a block…')
+      ).toBeInTheDocument();
+      await waitForBlock();
+      expect(qortalCallsFor('BUY_NAME')).toHaveLength(1);
+      expect(screen.getByText(/^Purchase sent/)).toBeInTheDocument();
+    });
   });
 
   it("stops before putting it on sale when the giver can't pay the sale's fee", async () => {

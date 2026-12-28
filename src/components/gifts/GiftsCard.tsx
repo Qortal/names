@@ -156,8 +156,8 @@ export interface GiftsCardProps {
   incoming: GiftView[];
   outgoing: GiftView[];
   /**
-   * Gifts made to the account that are settled: none has a line, but an
-   * offer accepted here keeps its dialog open as it settles.
+   * Gifts made to the account that are settled: none has a line, but the
+   * dialog of one accepted here says what became of it.
    */
   pastIncoming?: GiftView[];
   /** Settled ones it made: a payment for one of them settles no other. */
@@ -182,14 +182,20 @@ export function GiftsCard({
 }: GiftsCardProps) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
-  const [open, setOpen] = useState<string | null>(null);
+  /** The gift whose dialog shows, as it stood when that was opened. */
+  const [open, setOpen] = useState<GiftView | null>(null);
   /** The gift being paid back or checked. */
   const [busy, setBusy] = useState<string | null>(null);
   const pendingTxs = useAtomValue(pendingTxsAtom);
+  // One missing from the lists keeps its dialog, as an accept may be under
+  // way in it.
   const openView =
-    [...incoming, ...pastIncoming].find(
-      (view) => view.gift.pkg.packageIdentifier === open
-    ) ?? null;
+    open &&
+    ([...incoming, ...pastIncoming].find(
+      ({ gift }) =>
+        gift.pkg.packageIdentifier === open.gift.pkg.packageIdentifier
+    ) ??
+      open);
 
   /** Runs one thing at a time for the gift, then reads the gifts again. */
   const run = async (view: GiftView, task: () => Promise<void>) => {
@@ -245,7 +251,7 @@ export function GiftsCard({
               key={view.gift.pkg.packageIdentifier}
               view={view}
               incoming={incomingList}
-              onOpen={() => setOpen(view.gift.pkg.packageIdentifier)}
+              onOpen={() => setOpen(view)}
               onPayBack={() => void run(view, () => payBack(view))}
               onCheck={() => void run(view, async () => {})}
               busy={busy === view.gift.pkg.packageIdentifier}
@@ -256,34 +262,32 @@ export function GiftsCard({
       </>
     );
 
-  const dialog = (
-    <AcceptGiftDialog
-      view={openView}
-      primaryForSale={primaryForSale}
-      purchase={
-        openView &&
-        waitingTx('BUY_NAME', openView.gift.pkg.transferName, pendingTxs)
-      }
-      onClose={() => setOpen(null)}
-      onChanged={onChanged}
-    />
-  );
-  // The last gift settled while its dialog shows: the dialog stays, the card goes.
-  if (incoming.length === 0 && outgoing.length === 0)
-    return openView ? dialog : null;
-
   return (
-    <Card aria-labelledby="gifts-title">
-      <Typography
-        id="gifts-title"
-        component="h2"
-        sx={{ fontWeight: 700, fontSize: 14 }}
-      >
-        {t('core:gift.title', cap)}
-      </Typography>
-      {section(incoming, true)}
-      {section(outgoing, false)}
-      {dialog}
-    </Card>
+    <>
+      {incoming.length > 0 || outgoing.length > 0 ? (
+        <Card aria-labelledby="gifts-title">
+          <Typography
+            id="gifts-title"
+            component="h2"
+            sx={{ fontWeight: 700, fontSize: 14 }}
+          >
+            {t('core:gift.title', cap)}
+          </Typography>
+          {section(incoming, true)}
+          {section(outgoing, false)}
+        </Card>
+      ) : null}
+      {/* Beside the card, so it stays the same one when the card goes. */}
+      <AcceptGiftDialog
+        view={openView}
+        primaryForSale={primaryForSale}
+        purchase={
+          openView &&
+          waitingTx('BUY_NAME', openView.gift.pkg.transferName, pendingTxs)
+        }
+        onClose={() => setOpen(null)}
+        onChanged={onChanged}
+      />
+    </>
   );
 }

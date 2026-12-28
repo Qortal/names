@@ -434,6 +434,14 @@ describe("reading an account's gifts", () => {
     expect(await namesOf()).toEqual(['spare']);
   });
 
+  it("doesn't take the node's error for no gifts", async () => {
+    mockFetchRoute('/arbitrary/resources/searchsimple', {
+      error: 1,
+      message: 'busy',
+    });
+    await expect(loadGifts(TAKER)).rejects.toThrow();
+  });
+
   it("drops no gift because the node couldn't say whose it is", async () => {
     mockFetchRoute('/names/Giver', () => new Response('', { status: 503 }));
     await expect(loadGifts(TAKER)).rejects.toThrow();

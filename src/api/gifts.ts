@@ -372,8 +372,9 @@ export async function searchGiftRows(): Promise<GiftRow[]> {
     const text = await coreText(
       `/arbitrary/resources/searchsimple?service=${GIFT_SERVICE}&identifier=${GIFT_PREFIX}&prefix=true&limit=${SEARCH_PAGE}&offset=${page * SEARCH_PAGE}&reverse=true`
     );
-    const data: unknown = JSON.parse(text);
-    const batch = Array.isArray(data) ? data : [];
+    const batch: unknown = JSON.parse(text);
+    if (!Array.isArray(batch))
+      throw new Error('resources/searchsimple: unexpected answer');
     for (const item of batch) {
       if (
         typeof item?.name !== 'string' ||
