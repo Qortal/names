@@ -6,8 +6,8 @@
  */
 import { base58Encode } from '../utils/base58';
 import { hubMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
-import { fromAtomic, toAtomic } from '../utils/sellNameTx';
-import { giftId, type Gift } from './gifts';
+import { fromAtomic, toAtomic, TX_EXPIRY_MS } from '../utils/sellNameTx';
+import { giftId, isNamed, loadGifts, type Gift, type GiftRow } from './gifts';
 import { coreText } from './signedSale';
 
 /**
@@ -96,43 +96,59 @@ function matchPurchases(
   return found;
 }
 
-/** The gift each payment of this session was made for, by signature. */
-const sentFor = new Map<string, string>();
+/** Each payment of this session, by signature, and the gift it was made for. */
+const sentHere = new Map<string, { tx: ChainTx; giftId: string }>();
 
-/** The gifts whose price a payment sent back, the oldest purchase first. */
+export function resetPaybacks(): void {
+  sentHere.clear();
+}
+
+/** Whether the payment came after the purchase. A clock may be wrong, so their blocks say it. */
+const isLater = (payment: ChainTx, purchase: ChainTx) =>
+  payment.blockHeight === undefined ||
+  purchase.blockHeight === undefined ||
+  (payment.blockHeight === purchase.blockHeight
+    ? payment.timestamp >= purchase.timestamp
+    : payment.blockHeight > purchase.blockHeight);
+
+/** The payment that sent the price of a gift back, the oldest purchase first. */
 function matchPayments(
   purchases: Map<Gift, ChainTx>,
   payments: ChainTx[]
-): Set<Gift> {
-  const settled = new Set<Gift>();
+): Map<Gift, ChainTx> {
+  const settled = new Map<Gift, ChainTx>();
   const settles = (tx: ChainTx, gift: Gift, purchase: ChainTx) =>
     !settled.has(gift) &&
     tx.recipient === gift.pkg.transferee.address &&
     isAmount(tx, gift) &&
-    // Sent after the purchase; either computer's clock may be wrong.
-    (tx.timestamp >= purchase.timestamp ||
-      (tx.blockHeight ?? Infinity) > (purchase.blockHeight ?? Infinity));
+    isLater(tx, purchase);
   const byAge = [...purchases].sort(
     ([, a], [, b]) => a.timestamp - b.timestamp
   );
-  const known = (tx: ChainTx) => sentFor.has(tx.signature);
+  const known = (tx: ChainTx) => sentHere.has(tx.signature);
   const txs = inOrder(payments);
   for (const tx of [...txs.filter(known), ...txs.filter((tx) => !known(tx))]) {
     const open = byAge.filter(([gift, purchase]) =>
       settles(tx, gift, purchase)
     );
     const [gift] =
-      open.find(([one]) => giftId(one) === sentFor.get(tx.signature)) ??
+      open.find(
+        ([one]) => giftId(one) === sentHere.get(tx.signature)?.giftId
+      ) ??
       open[0] ??
       [];
-    if (gift) settled.add(gift);
+    if (gift) settled.set(gift, tx);
   }
   return settled;
 }
 
-/** What became of the price of each of a giver's gifts. */
+/**
+ * What became of the price of each of a giver's gifts. `unopened` are their
+ * packages that can't be read now: a payment may have been for one of those.
+ */
 export async function fetchPaybacks(
-  gifts: readonly Gift[]
+  gifts: readonly Gift[],
+  unopened: readonly GiftRow[] = []
 ): Promise<Map<Gift, Payback>> {
   const paybacks = new Map<Gift, Payback>(
     gifts.map((gift) => [gift, 'unknown'])
@@ -164,12 +180,25 @@ export async function fetchPaybacks(
       giver,
       oldest([...purchases.values()].map((tx) => tx.timestamp))
     );
+    // What this session sent counts until it runs out, also when this answer
+    // comes from another node, which doesn't have it yet.
+    const sent = [...sentHere.values()]
+      .map(({ tx }) => tx)
+      .filter((tx) => Date.now() < tx.timestamp + TX_EXPIRY_MS);
     const settled = matchPayments(
       purchases,
-      [...waiting, ...inBlocks].filter((tx) => tx.creatorAddress === giver)
+      [...sent, ...waiting, ...inBlocks].filter(
+        (tx) => tx.creatorAddress === giver
+      )
     );
-    for (const gift of purchases.keys())
-      paybacks.set(gift, settled.has(gift) ? 'sent' : 'due');
+    for (const gift of purchases.keys()) {
+      const tx = settled.get(gift);
+      const certain =
+        !!tx &&
+        (sentHere.get(tx.signature)?.giftId === giftId(gift) ||
+          !unopened.some((row) => isNamed(row, gift.pkg.transferee.address)));
+      paybacks.set(gift, !tx ? 'due' : certain ? 'sent' : 'unknown');
+    }
   } catch (error) {
     console.error('Failed to check the payments for gifts', error);
   }
@@ -187,15 +216,25 @@ export type PaybackOutcome =
   | { kind: 'unanswered' }
   | { kind: 'failed'; message: string };
 
+/** What became of the gift's price, by what the node says right now. */
+async function paybackNow(gift: Gift): Promise<Payback> {
+  try {
+    const { outgoing, unopened } = await loadGifts(gift.pkg.transferor.address);
+    const paybacks = await fetchPaybacks(outgoing, unopened);
+    const one = outgoing.find((made) => giftId(made) === giftId(gift));
+    return (one && paybacks.get(one)) ?? 'unknown';
+  } catch (error) {
+    console.error('Failed to read the gifts', error);
+    return 'unknown';
+  }
+}
+
 /**
  * Sends the price of a gift back to its recipient, once the node says that it
- * is due. `gifts` are all the giver made.
+ * is due.
  */
-export async function payGiftBack(
-  gift: Gift,
-  gifts: readonly Gift[]
-): Promise<PaybackOutcome> {
-  const payback = (await fetchPaybacks(gifts)).get(gift);
+export async function payGiftBack(gift: Gift): Promise<PaybackOutcome> {
+  const payback = await paybackNow(gift);
   if (payback === 'sent') return { kind: 'already' };
   if (payback !== 'due') return { kind: 'unchecked' };
   try {
@@ -206,7 +245,15 @@ export async function payGiftBack(
       amount: fromAtomic(gift.tx.amount),
     })) as { signature?: unknown; error?: unknown } | null;
     if (typeof answer?.signature === 'string') {
-      sentFor.set(answer.signature, giftId(gift));
+      const { signature } = answer;
+      const tx: ChainTx = {
+        signature,
+        timestamp: Date.now(),
+        creatorAddress: gift.pkg.transferor.address,
+        recipient: gift.pkg.transferee.address,
+        amount: String(fromAtomic(gift.tx.amount)),
+      };
+      sentHere.set(signature, { tx, giftId: giftId(gift) });
       return { kind: 'sent' };
     }
     // Hub hands the node's refusal back as an answer.

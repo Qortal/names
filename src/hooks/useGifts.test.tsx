@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetGiftCaches, type GiftPackage } from '../api/gifts';
 import { resetNamesApiCaches } from '../api/names';
+import { resetPaybacks } from '../api/paybacks';
 import { GiftsCard } from '../components/gifts/GiftsCard';
 import {
   giftPackage,
@@ -98,6 +99,7 @@ const paid = (
 beforeEach(() => {
   resetGiftCaches();
   resetNamesApiCaches();
+  resetPaybacks();
   vi.mocked(showError).mockClear();
   vi.mocked(showSuccess).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -267,6 +269,31 @@ describe('the price of a gift', () => {
       paid('1.00000000', 1, { blockHeight: 105 }),
     ];
     expect((await giverSees()).past).toEqual(['spare sent']);
+    // Theirs is behind: it was sent to them first all the same.
+    node.txs = [
+      paid('1.00000000', 3, { blockHeight: 101 }),
+      bought('spare', '1.00000000', 1, 103),
+    ];
+    expect((await giverSees()).now).toEqual(['spare due']);
+  });
+
+  it('stays unknown while another offer to them cannot be opened', async () => {
+    node.packages.unshift(offer('extra', 1, T0 + 1000));
+    node.owners.extra = TAKER;
+    // One of the two went back: the older one's, which can't be read now.
+    node.txs.push(bought('extra', '1.00000000', 2), paid('1.00000000', 5));
+    let opens = false;
+    mockQortalRequest('FETCH_QDN_RESOURCE', ({ identifier }) => {
+      if (!opens && String(identifier).endsWith('-spare'))
+        throw 'The request timed out';
+      return `enc:${String(identifier)}`;
+    });
+    expect(await giverSees()).toEqual({ now: ['extra unknown'], past: [] });
+    opens = true;
+    expect(await giverSees()).toEqual({
+      now: ['extra due'],
+      past: ['spare sent'],
+    });
   });
 
   it('stays unknown while the node cannot say', async () => {
@@ -289,7 +316,6 @@ function Card() {
     <GiftsCard
       incoming={gifts.incoming}
       outgoing={gifts.outgoing}
-      pastOutgoing={gifts.past.outgoing}
       primaryForSale={false}
       onChanged={gifts.reload}
     />
@@ -301,13 +327,14 @@ describe('sending the price back', () => {
   const backButtons = () =>
     screen.queryAllByRole('button', { name: 'Send 1 QORT back' });
 
-  async function openCard() {
-    render(
-      <Provider store={createStore()}>
+  async function openCard(store = createStore()) {
+    const { unmount } = render(
+      <Provider store={store}>
         <Card />
       </Provider>
     );
     await screen.findByRole('region', { name: 'Name gifts' });
+    return { store, leave: unmount };
   }
 
   beforeEach(() => {
@@ -339,6 +366,42 @@ describe('sending the price back', () => {
     await user.click(backButtons()[0]);
     await waitFor(() => expect(backButtons()).toHaveLength(0));
     expect(qortalCallsFor('SEND_COIN')).toHaveLength(2);
+  });
+
+  it('pays one at a time, also after leaving the page and coming back', async () => {
+    node.packages.unshift(offer('extra', 1, T0 + 1000));
+    node.owners.extra = TAKER;
+    node.txs.push(bought('extra', '1.00000000', 2));
+    let answer: (tx: Tx) => void = () => {};
+    mockQortalRequest(
+      'SEND_COIN',
+      () => new Promise((resolve) => (answer = resolve))
+    );
+    const { store, leave } = await openCard();
+    await user.click(backButtons()[0]);
+    await waitFor(() => expect(qortalCallsFor('SEND_COIN')).toHaveLength(1));
+    // Hub shows one request at a time: a second would take its place.
+    for (const button of backButtons()) expect(button).toBeDisabled();
+    leave();
+    await openCard(store);
+    expect(backButtons()).toHaveLength(2);
+    for (const button of backButtons()) expect(button).toBeDisabled();
+
+    const tx = paid('1.00000000', 170, { blockHeight: undefined });
+    node.txs.push(tx);
+    answer(tx);
+    await waitFor(() => expect(backButtons()[0]).toBeEnabled());
+    expect(qortalCallsFor('SEND_COIN')).toHaveLength(1);
+  });
+
+  it("isn't due again when the node read next doesn't have the payment yet", async () => {
+    mockQortalRequest('SEND_COIN', () =>
+      paid('1.00000000', 170, { blockHeight: undefined })
+    );
+    await openCard();
+    await user.click(backButtons()[0]);
+    await waitFor(() => expect(backButtons()).toHaveLength(0));
+    expect((await giverSees()).past).toEqual(['spare sent']);
   });
 
   it('sends nothing when it was sent from elsewhere meanwhile', async () => {

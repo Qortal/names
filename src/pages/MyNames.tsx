@@ -156,7 +156,6 @@ export const MyNames = () => {
           incoming={gifts.incoming}
           outgoing={gifts.outgoing}
           pastIncoming={gifts.past.incoming}
-          pastOutgoing={gifts.past.outgoing}
           primaryForSale={primaryForSale}
           onChanged={gifts.reload}
         />
