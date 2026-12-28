@@ -280,6 +280,8 @@ describe('the winner buys it', () => {
       publicKey: GIVER_KEY,
     });
     mockFetchRoute('/addresses/balance/', '100');
+    mockFetchRoute('/names/primary/', {});
+    mockFetchRoute('/transactions/unconfirmed', []);
     mockFetchRoute('/transactions/unitfee', '1000000');
     mockFetchRoute('/transactions/process', (_url, init) => {
       sent = String(init?.body);
@@ -289,7 +291,7 @@ describe('the winner buys it', () => {
     const result = await listAuctionSale({
       auction,
       winner,
-      buyerAddress: TAKER,
+      buyer: { address: TAKER, publicKey: TAKER_KEY },
       onStep: (step) => steps.push(step),
       now: () => NOW,
       sleep: async () => {},
@@ -312,7 +314,7 @@ describe('the winner buys it', () => {
       await listAuctionSale({
         auction,
         winner,
-        buyerAddress: TAKER,
+        buyer: { address: TAKER, publicKey: TAKER_KEY },
         now: () => NOW,
         sleep: async () => {},
       })

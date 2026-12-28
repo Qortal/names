@@ -44,6 +44,7 @@ import {
   listSignedSale,
   messageOf,
   signSellName,
+  type Buyer,
   type ListResult,
   type ListStep,
 } from './signedSale';
@@ -557,16 +558,13 @@ export async function fetchOpenOffer(
 // ------------------------------------------------------------ the recipient
 
 /**
- * The recipient's side up to the purchase: check that the name is still the
- * giver's and not on sale at another price, that the signed sale is the
- * owner's and in time, and that both can pay (the recipient the price and
- * the purchase's fee, the giver the sale's fee), so it isn't put on sale with
- * nobody able to buy it; send the giver's signed sale; wait for it to be in
- * a block. The caller then buys it through Hub, as the Buy button does.
+ * The recipient's side up to the purchase (api/signedSale.ts): every check,
+ * then the giver's signed sale goes out and gets into a block. The caller
+ * then buys the name through Hub, as the Buy button does.
  */
 export function listGift(args: {
   gift: Gift;
-  buyerAddress: string;
+  buyer: Buyer;
   onStep?: (step: ListStep) => void;
   isAlive?: () => boolean;
   now?: () => number;

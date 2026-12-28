@@ -21,7 +21,7 @@ import {
   toAtomic,
   type SellNameTx,
 } from '../utils/sellNameTx';
-import { fetchNameState, type NameState } from './names';
+import { fetchNameState, fetchPrimaryName, type NameState } from './names';
 
 /** How often the buyer's app looks whether the sale is in a block yet, and for how long. */
 export const LISTING_POLL_MS = 4_000;
@@ -51,6 +51,37 @@ export async function balanceOf(address: string): Promise<bigint> {
   );
   if (!Number.isFinite(balance) || balance < 0) throw new Error('No balance');
   return toAtomic(balance);
+}
+
+interface WaitingTx {
+  type: string;
+  name?: string;
+  amount?: string;
+  fee: string;
+}
+
+/** What an account sent that no block has yet. */
+async function waitingTxsOf(publicKey: string): Promise<WaitingTx[]> {
+  const rows: unknown = JSON.parse(
+    await coreText(
+      `/transactions/unconfirmed?creator=${encodeURIComponent(publicKey)}`
+    )
+  );
+  if (!Array.isArray(rows))
+    throw new Error('transactions/unconfirmed: unexpected answer');
+  return rows as WaitingTx[];
+}
+
+/** What they take from its QORT once a block has them, QORT × 10^8. */
+function spentBy(txs: readonly WaitingTx[]): bigint {
+  const atomic = (qort: string | undefined) => toAtomic(Number(qort) || 0);
+  return txs.reduce(
+    (sum, { type, amount, fee }) =>
+      sum +
+      atomic(fee) +
+      (type === 'PAYMENT' || type === 'BUY_NAME' ? atomic(amount) : 0n),
+    0n
+  );
 }
 
 /** An account's public key and last reference, or null when Core has never seen it. */
@@ -188,6 +219,12 @@ export async function processSigned(
   }
 }
 
+/** Who buys: the account signed in. */
+export interface Buyer {
+  address: string;
+  publicKey: string;
+}
+
 export type ListStep = 'checking' | 'listing' | 'waiting';
 
 /** Why the buyer's app stopped short; the name is on sale at the price only when `listed`. */
@@ -198,6 +235,7 @@ export type ListFailure =
   | 'hub_cuts'
   | 'expired'
   | 'not_owner'
+  | 'primary_for_sale'
   | 'short'
   | 'giver_fee'
   | 'refused'
@@ -215,12 +253,13 @@ const sleepFor = (ms: number) =>
 /**
  * The buyer's side up to the purchase: check that Hub can buy at the price
  * (utils/hubPrice), that the name is still the seller's and not on sale at
- * another price, that the signed sale is the owner's and in time, and that
- * both can pay (the buyer the price and the purchase's fee, the seller the
- * sale's fee), so it isn't put on sale with nobody able to buy it; send the
- * signed sale; wait for it to be in a block. The caller then buys it through
- * Hub, as the Buy button does. A name already on sale at the price needs only
- * the first checks.
+ * another price, that the signed sale is the owner's and in time, that the
+ * buyer's primary name isn't for sale (Core refuses their purchase then),
+ * and that both can pay (the buyer the price and the purchase's fee, beside
+ * what they sent before; the seller the sale's fee), so it isn't put on sale
+ * with nobody able to buy it; send the signed sale; wait for it to be in a
+ * block. The caller then buys it through Hub, as the Buy button does. A name
+ * already on sale at the price needs only the first checks.
  */
 export async function listSignedSale(args: {
   name: string;
@@ -231,7 +270,7 @@ export async function listSignedSale(args: {
   signed: string;
   /** It must be sent before then. */
   until: number;
-  buyerAddress: string;
+  buyer: Buyer;
   onStep?: (step: ListStep) => void;
   isAlive?: () => boolean;
   now?: () => number;
@@ -263,15 +302,27 @@ export async function listSignedSale(args: {
     if (listed && !atPrice(state)) return fail('other_price');
     if (!listed) {
       if (args.until <= now()) return fail('expired');
-      const [account, buyFee, mine, theirs] = await Promise.all([
-        accountOf(seller),
-        unitFeeAtomic('BUY_NAME'),
-        balanceOf(args.buyerAddress),
-        balanceOf(seller),
-      ]);
+      const [account, buyFee, mine, theirs, waiting, primary] =
+        await Promise.all([
+          accountOf(seller),
+          unitFeeAtomic('BUY_NAME'),
+          balanceOf(args.buyer.address),
+          balanceOf(seller),
+          waitingTxsOf(args.buyer.publicKey),
+          fetchPrimaryName(args.buyer.address),
+        ]);
       if (account?.publicKey !== base58Encode(tx.ownerPublicKey))
         return fail('not_owner');
-      if (mine < tx.amount + buyFee) return fail('short');
+      const primaryState = primary ? await fetchNameState(primary) : null;
+      if (primary && !primaryState) return fail('node');
+      if (
+        primaryState?.forSale ||
+        waiting.some(
+          (sent) => sent.type === 'SELL_NAME' && sent.name === primary
+        )
+      )
+        return fail('primary_for_sale');
+      if (mine - spentBy(waiting) < tx.amount + buyFee) return fail('short');
       if (theirs < tx.fee) return fail('giver_fee');
     }
   } catch {
