@@ -138,6 +138,10 @@ export interface NamesForSale {
 export const namesAtom = atom<Names[]>([]);
 /** The account's primary name as Core has it, '' when it has none. */
 export const primaryNameAtom = atom('');
+/** An address's QORT, as the node last gave it (useBalance). */
+export const balanceAtom = atom<{ address: string; value: number } | null>(
+  null
+);
 /** How My names orders the names, kept while the app is open. */
 export const myNamesSortAtom = atom<MyNamesSort>('oldest');
 /** Names for sale's filter and order, kept while the app is open. */

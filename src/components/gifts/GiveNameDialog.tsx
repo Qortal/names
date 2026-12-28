@@ -12,7 +12,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useGlobal, useQortBalance } from 'qapp-core';
+import { useGlobal } from 'qapp-core';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,6 +21,7 @@ import {
   type Gift,
   type Recipient,
 } from '../../api/gifts';
+import { useBalance } from '../../hooks/useBalance';
 import { useAmountProblem } from '../../hooks/useAmountProblem';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
@@ -63,7 +64,7 @@ export function GiveNameDialog({
   const cap = { postProcess: 'capitalizeFirstChar' };
   const phone = usePhoneLayout();
   const { auth } = useGlobal();
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
   const sellFee = useUnitFee('SELL_NAME');
   const publishFee = useUnitFee('ARBITRARY');
   const problemOf = useAmountProblem();

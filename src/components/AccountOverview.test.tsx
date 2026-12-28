@@ -8,6 +8,7 @@ import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
 import { PendingTxsContext } from '../hooks/useHandlePendingTxs';
 import {
+  balanceAtom,
   forSaleAtom,
   namesAtom,
   namesStatusAtom,
@@ -40,6 +41,7 @@ function renderOverview(
 ) {
   const store = createStore();
   store.set(primaryNameAtom, primaryName);
+  store.set(balanceAtom, { address: ADDRESS, value: 100 });
   store.set(
     namesAtom,
     ['alice', 'bob', 'carol', 'dave', 'erin', 'fay', 'gus'].map((name) => ({

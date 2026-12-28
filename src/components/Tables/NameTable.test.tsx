@@ -8,6 +8,7 @@ import '../../i18n/i18n';
 import { resetNamesApiCaches } from '../../api/names';
 import { PendingTxsProvider } from '../../state/contexts/PendingTxsProvider';
 import {
+  balanceAtom,
   forSaleAtom,
   avatarVersionsAtom,
   ListStatus,
@@ -79,6 +80,7 @@ function renderTable(options: Options = {}) {
   const store = createStore();
   store.set(forSaleAtom, options.forSale ?? []);
   store.set(pendingTxsAtom, options.pending ?? {});
+  store.set(balanceAtom, { address: 'QTestAddress', value: 100 });
   const names = options.names ?? [];
   render(
     <Provider store={store}>

@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import { showError, useQortBalance } from 'qapp-core';
+import { showError } from 'qapp-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetNamesApiCaches } from '../api/names';
 import {
+  balanceAtom,
   forSaleAtom,
   pendingTxsAtom,
   primaryNameAtom,
@@ -23,19 +24,20 @@ vi.mock('qapp-core', () =>
   import('../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
 );
 
-type Balance = ReturnType<typeof useQortBalance>;
-
-function setBalance(value: number) {
-  vi.mocked(useQortBalance).mockReturnValue({
-    value,
-    isLoading: false,
-  } as unknown as Balance);
-}
-
 function renderRegister(
-  options: { primary?: string; forSale?: string[] } = {}
+  options: {
+    primary?: string;
+    forSale?: string[];
+    /** Null: not known yet. */
+    balance?: number | null;
+  } = {}
 ) {
   const store = createStore();
+  const { balance = 100 } = options;
+  store.set(
+    balanceAtom,
+    balance === null ? null : { address: 'QTestAddress', value: balance }
+  );
   store.set(primaryNameAtom, options.primary ?? '');
   store.set(
     forSaleAtom,
@@ -56,7 +58,6 @@ async function openDialog() {
 
 beforeEach(() => {
   resetNamesApiCaches();
-  setBalance(100);
   mockFetchRoute('/transactions/unitfee', '125000000');
   // Core matches names by their reduced form, so ALICE finds alice.
   mockFetchRoute('/names/', (url) => {
@@ -156,9 +157,16 @@ describe('Register a name', () => {
     ).toBeInTheDocument();
   });
 
+  it("doesn't take a balance that isn't known yet for an empty one", async () => {
+    renderRegister({ balance: null });
+    const dialog = await openDialog();
+    expect(await within(dialog).findByText('1.25 QORT')).toBeInTheDocument();
+    expect(within(dialog).getByText('…')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
   it('stops when the balance does not cover the fee', async () => {
-    setBalance(1);
-    renderRegister();
+    renderRegister({ balance: 1 });
     const dialog = await openDialog();
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       "Your balance doesn't cover the fee"
@@ -221,6 +229,7 @@ describe('approving it in Hub', () => {
         )
     );
     const store = createStore();
+    store.set(balanceAtom, { address: 'QTestAddress', value: 100 });
     render(
       <Provider store={store}>
         <PendingTxsProvider>

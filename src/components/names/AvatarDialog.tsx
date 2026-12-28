@@ -17,10 +17,10 @@ import {
   showError,
   showLoading,
   showSuccess,
-  useQortBalance,
 } from 'qapp-core';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useBalance } from '../../hooks/useBalance';
 import { usePendingTxs } from '../../hooks/useHandlePendingTxs';
 import type { ModalFunctionsAvatar } from '../../hooks/useModal';
 import { useUnitFee } from '../../hooks/useNamesApi';
@@ -76,7 +76,7 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
   const forceRefresh = useSetAtom(forceRefreshAtom);
   const setAvatarVersions = useSetAtom(avatarVersionsAtom);
   const fee = useUnitFee('ARBITRARY');
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
 
   const [pickedAvatar, setPickedAvatar] = useState<null | PickedAvatar>(null);
   const [isLoadingPublish, setIsLoadingPublish] = useState(false);

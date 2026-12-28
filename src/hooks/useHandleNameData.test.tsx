@@ -7,6 +7,7 @@ import {
   TX_CHECK_INTERVAL,
 } from '../state/contexts/PendingTxsProvider';
 import {
+  balanceAtom,
   forSaleAtom,
   forSaleStatusAtom,
   namesAtom,
@@ -130,6 +131,8 @@ describe('the names, read again while the app is open', () => {
     act(async () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
+  /** Null: the node doesn't answer for it. */
+  let balance: string | null;
   const shown = (made: ReturnType<typeof createStore>) => ({
     names: made.get(namesAtom).map((item) => item.name),
     primary: made.get(primaryNameAtom),
@@ -142,6 +145,11 @@ describe('the names, read again while the app is open', () => {
     owned = [];
     primary = '';
     down = false;
+    balance = '250.5';
+    mockFetchRoute(
+      '/addresses/balance/QTestAddress',
+      () => balance ?? new Response('', { status: 500 })
+    );
     mockFetchRoute('/names/forsale', []);
     mockFetchRoute('/names/primary/', () =>
       down
@@ -203,6 +211,23 @@ describe('the names, read again while the app is open', () => {
       primary: 'alice',
       status: 'ready',
     });
+  });
+
+  it("a balance the node couldn't give is not 0, and is asked for again soon", async () => {
+    balance = null;
+    const made = store();
+    const value = () => made.get(balanceAtom)?.value;
+    await wait(100);
+    expect(value()).toBeUndefined();
+    balance = '250.5';
+    await wait(15_000);
+    expect(value()).toBe(250.5);
+    balance = null;
+    await wait(3 * FOR_SALE_REFRESH_MS);
+    expect(value()).toBe(250.5);
+    balance = '7';
+    await wait(3 * FOR_SALE_REFRESH_MS);
+    expect(value()).toBe(7);
   });
 
   it('Try again reads the primary name too', async () => {

@@ -27,8 +27,9 @@ import {
 import PersonIcon from '@mui/icons-material/Person';
 import { AvatarDialog } from '../names/AvatarDialog';
 import { NameAvatar } from '../names/NameAvatar';
+import { useBalance } from '../../hooks/useBalance';
 import { useModal } from '../../hooks/useModal';
-import { showError, Spacer, useGlobal, useQortBalance } from 'qapp-core';
+import { showError, Spacer, useGlobal } from 'qapp-core';
 import { useNameAction } from '../../hooks/useNameAction';
 import { useNameSale } from '../../hooks/useNameSale';
 import { Availability } from '../../interfaces';
@@ -647,7 +648,7 @@ const UpdateNameModal = ({
   );
   const { t } = useTranslation();
   const nameFee = useUnitFee('UPDATE_NAME');
-  const { value: balance } = useQortBalance();
+  const balance = useBalance();
   const cannotUpdate = Boolean(
     !newName?.trim() ||
       nameCheck.status !== Availability.AVAILABLE ||

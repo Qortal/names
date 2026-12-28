@@ -9,7 +9,11 @@ import { resetAuctionSaleCaches } from '../../api/auctionSale';
 import { resetAuctionCaches, type NameAuction } from '../../api/auctions';
 import { resetNamesApiCaches } from '../../api/names';
 import { HubThemeProvider } from '../../hub-theme';
-import { namesAtom, primaryNameAtom } from '../../state/global/names';
+import {
+  balanceAtom,
+  namesAtom,
+  primaryNameAtom,
+} from '../../state/global/names';
 import {
   GIVER,
   GIVER_KEY,
@@ -124,6 +128,7 @@ function renderBox({
     names.map((name) => ({ name, owner: account }))
   );
   store.set(primaryNameAtom, primary);
+  store.set(balanceAtom, { address: account, value: 100 });
   const props = {
     onBuy: vi.fn(async () => true),
     onList: vi.fn(async () => true),
