@@ -115,7 +115,7 @@ describe('an auction of a name offered as a gift', () => {
     await user.click(screen.getByRole('button', { name: 'Auction' }));
     expect(
       await screen.findByText(
-        /^spare is offered to Taker until .+\. They could take it while people bid, so it can be auctioned after that$/
+        /^spare is offered to Taker until .+\. They could take it while people bid, so it can only be auctioned after that$/
       )
     ).toBeInTheDocument();
     expect(start()).toBeDisabled();
