@@ -22,6 +22,7 @@ import {
   forSaleAtom,
   comingNamesAtom,
   isNamePendingTx,
+  nameBusyAtom,
   Names,
   pendingTxsAtom,
 } from '../../state/global/names';
@@ -158,6 +159,7 @@ export const NameTable = ({
   const address = auth?.address || '';
   const [namesForSale] = useAtom(forSaleAtom);
   const [pendingTxs] = useAtom(pendingTxsAtom);
+  const isBusy = useAtomValue(nameBusyAtom);
   // The names on their way count for the guards on the primary name too.
   const hasOthers = totalNames + useAtomValue(comingNamesAtom) > 1;
   const send = useNameAction();
@@ -191,18 +193,11 @@ export const NameTable = ({
       isPrimary: item.name === primaryName,
       isSelling: priceByName.has(item.name),
       salePrice: priceByName.get(item.name),
-      pending: isNamePendingTx(item.name, pendingTxs),
+      pending: isBusy(item.name),
       hasAvatar: avatarStatuses[item.name],
       auction: myAuctions.get(item.name) ?? null,
     }));
-  }, [
-    names,
-    namesForSale,
-    primaryName,
-    pendingTxs,
-    avatarStatuses,
-    myAuctions,
-  ]);
+  }, [names, namesForSale, primaryName, isBusy, avatarStatuses, myAuctions]);
 
   const head = useRef<HTMLDivElement | null>(null);
   const setHead = useCallback(

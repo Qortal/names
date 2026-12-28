@@ -13,7 +13,12 @@ import {
   type PendingTxsState,
   type TransactionCategory,
 } from '../state/global/names';
-import { mockFetchRoute, mockQortalRequest, qortalCalls } from '../test/setup';
+import {
+  mockFetchRoute,
+  mockQortalRequest,
+  qortalCalls,
+  qortalCallsFor,
+} from '../test/setup';
 import { useNameSale } from './useNameSale';
 
 vi.mock('qapp-core', () =>
@@ -257,7 +262,30 @@ describe('an approval after 40 seconds', () => {
   });
 });
 
-describe('an action that was sent', () => {
+describe('one request at a time for a name', () => {
+  it('sends no second one while Hub is still asking about the first', async () => {
+    let answer: (tx: object) => void = () => {};
+    mockQortalRequest(
+      'CANCEL_SELL_NAME',
+      () => new Promise((resolve) => (answer = resolve))
+    );
+    mockQortalRequest('BUY_NAME', { signature: 'sig-bob', name: 'bob' });
+    const onResult = vi.fn();
+    setup({ onResult });
+    const cancel = screen.getByRole('button', { name: 'take alice off sale' });
+    await userEvent.click(cancel);
+    await userEvent.click(cancel);
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+    expect(qortalCallsFor('CANCEL_SELL_NAME')).toHaveLength(1);
+    // Another name can be bought meanwhile.
+    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
+    await waitFor(() => expect(qortalCallsFor('BUY_NAME')).toHaveLength(1));
+
+    await act(async () => answer({ signature: 'sig-alice', name: 'alice' }));
+    await userEvent.click(cancel);
+    expect(qortalCallsFor('CANCEL_SELL_NAME')).toHaveLength(2);
+  });
+
   it("says that it was sent, and doesn't call it done", async () => {
     mockQortalRequest('BUY_NAME', { signature: 'sig-bob', name: 'bob' });
     vi.mocked(showSuccess).mockClear();

@@ -1,4 +1,4 @@
-import { useSetAtom } from 'jotai';
+import { useSetAtom, useStore } from 'jotai';
 import {
   dismissToast,
   showError,
@@ -8,8 +8,8 @@ import {
 } from 'qapp-core';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { sendNameAction, type NameAction } from '../api/nameActions';
-import { trackTxAtom } from '../state/global/names';
+import { nameIn, sendNameAction, type NameAction } from '../api/nameActions';
+import { askedNamesAtom, trackTxAtom } from '../state/global/names';
 import { describeTx } from '../utils/describeTx';
 
 /** What each says while it is sent, and when it wasn't. */
@@ -44,17 +44,24 @@ const NO_ANSWER_TOAST_MS = 15_000;
  * it. It says how that went, and keeps the transaction in the waiting list
  * until a block has it (state/contexts/PendingTxsProvider). Resolves to false
  * only when it wasn't sent: without an answer it may have been, so it waits
- * in the list too, where the node is asked for it.
+ * in the list too, where the node is asked for it. While Hub is asking about
+ * a name, nothing more is sent for it: both could be approved, and Core would
+ * keep the second for a day, though no block can take it.
  */
 export function useNameAction() {
   const { t } = useTranslation(['core']);
   const address = useGlobal().auth?.address ?? '';
   const track = useSetAtom(trackTxAtom);
+  const store = useStore();
 
   return useCallback(
     async (action: NameAction): Promise<boolean> => {
       const cap = { postProcess: 'capitalizeFirstChar' };
       const texts = TEXTS[action.action];
+      const name = nameIn(action);
+      const asked = store.get(askedNamesAtom);
+      if (asked.has(name)) return false;
+      store.set(askedNamesAtom, new Set(asked).add(name));
       const loadId = showLoading(t(texts.loading, cap));
       try {
         const outcome = await sendNameAction(action, address);
@@ -81,9 +88,12 @@ export function useNameAction() {
             return false;
         }
       } finally {
+        const rest = new Set(store.get(askedNamesAtom));
+        rest.delete(name);
+        store.set(askedNamesAtom, rest);
         dismissToast(loadId);
       }
     },
-    [t, address, track]
+    [t, address, track, store]
   );
 }

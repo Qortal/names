@@ -33,14 +33,17 @@ const ANSWER_MS = 5 * 60_000;
 /** The node's clock may run behind this device's. */
 const CLOCK_MARGIN_MS = 60_000;
 
+/** The name an action is about: for a rename, the one it has now. */
+export const nameIn = (action: NameAction): string =>
+  action.action === 'REGISTER_NAME'
+    ? action.name
+    : action.action === 'UPDATE_NAME'
+      ? action.oldName
+      : action.nameForSale;
+
 /** What an action's transaction will carry, for looking it up. */
 function expectedTx(action: NameAction, creatorAddress: string): NameTx {
-  const name =
-    action.action === 'REGISTER_NAME'
-      ? action.name
-      : action.action === 'UPDATE_NAME'
-        ? action.oldName
-        : action.nameForSale;
+  const name = nameIn(action);
   return {
     type: action.action,
     signature: unansweredSignature(action.action, name),

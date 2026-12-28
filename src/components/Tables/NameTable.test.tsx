@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { showError, useGlobal } from 'qapp-core';
@@ -253,6 +253,28 @@ describe('NameTable guards', () => {
     for (const button of within(row('dave')).getAllByRole('button')) {
       expect(button).toBeDisabled();
     }
+  });
+
+  it('disables them while Hub is asking about the name', async () => {
+    let answer: (tx: object) => void = () => {};
+    mockQortalRequest(
+      'CANCEL_SELL_NAME',
+      () => new Promise((_, reject) => (answer = reject))
+    );
+    renderTable({
+      names: owned('alice', 'dave'),
+      forSale: [{ name: 'dave', salePrice: 5 }],
+    });
+    const cancel = within(row('dave')).getByRole('button', {
+      name: 'Cancel sell',
+    });
+    await userEvent.click(cancel);
+    expect(cancel).toBeDisabled();
+    expect(
+      within(row('alice')).getByRole('button', { name: 'Sell' })
+    ).toBeEnabled();
+    await act(async () => answer({ error: 'User declined request' }));
+    expect(cancel).toBeEnabled();
   });
 
   it('locks the primary name while a second one is on its way', () => {

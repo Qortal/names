@@ -45,6 +45,7 @@ import {
   isNamePendingTx,
   marketKindAtom,
   marketSortAtom,
+  nameBusyAtom,
   namesAtom,
   pendingTxsAtom,
   primaryNameAtom,
@@ -96,6 +97,7 @@ export const Market = () => {
   const names = useAtomValue(namesAtom);
   const namesForSale = useAtomValue(forSaleAtom);
   const pendingTxs = useAtomValue(pendingTxsAtom);
+  const isBusy = useAtomValue(nameBusyAtom);
   const primaryName = useAtomValue(primaryNameAtom);
   const status = useAtomValue(forSaleStatusAtom);
   // Missing only outside Layout's outlet (tests); then retrying does nothing.
@@ -358,7 +360,7 @@ export const Market = () => {
           primaryName={primaryName}
           forSale={forSaleNames}
           inAuction={auctioned}
-          isPending={(name) => isNamePendingTx(name, pendingTxs)}
+          isPending={isBusy}
           onPick={(name) => {
             setPicking(false);
             sale.sell(name, primaryName, names.length);

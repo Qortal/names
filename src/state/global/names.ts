@@ -273,6 +273,16 @@ export const allSortedPendingTxsAtom = atom((get) => {
   return allTxs.sort((a, b) => b.timestamp - a.timestamp);
 });
 
+/** Names Hub is asking about: each has one request open at a time. */
+export const askedNamesAtom = atom<ReadonlySet<string>>(new Set<string>());
+
+/** Whether something is under way on a name: Hub's question, or a block. */
+export const nameBusyAtom = atom((get) => {
+  const asked = get(askedNamesAtom);
+  const pendingTxs = get(pendingTxsAtom);
+  return (name: string) => asked.has(name) || isNamePendingTx(name, pendingTxs);
+});
+
 /**
  * How many names a block is about to give the account. Core counts them for
  * the primary name's rules before it takes a later sale or rename of it.
