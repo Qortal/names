@@ -1,11 +1,15 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { createElement, type ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { rememberAvatar, resetNamesApiCaches } from '../api/names';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AVATAR_BATCH,
+  rememberAvatar,
+  resetNamesApiCaches,
+} from '../api/names';
 import { forceRefreshAtom } from '../state/global/names';
 import { fetchCallsFor, mockFetchRoute } from '../test/setup';
-import { useAvatarStatuses } from './useNamesApi';
+import { useAvatarStatuses, useUnitFee } from './useNamesApi';
 
 describe('useAvatarStatuses', () => {
   beforeEach(() => resetNamesApiCaches());
@@ -59,5 +63,69 @@ describe('useAvatarStatuses', () => {
       expect(fetchCallsFor('/arbitrary/resources/searchsimple')).toHaveLength(1)
     );
     expect(result.current.bob).toBeUndefined();
+  });
+});
+
+describe('an answer that did not come', () => {
+  beforeEach(() => {
+    resetNamesApiCaches();
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => vi.useRealTimers());
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it('is asked for again, and the other avatars show meanwhile', async () => {
+    const names = Array.from({ length: AVATAR_BATCH + 2 }, (_, i) => `n${i}`);
+    let down = true;
+    mockFetchRoute('/arbitrary/resources/searchsimple', (url) =>
+      down && url.searchParams.getAll('name').includes('n51')
+        ? new Response('', { status: 503 })
+        : [{ name: 'n1' }, { name: 'n51' }]
+    );
+    const { result } = renderHook(() => useAvatarStatuses(names));
+    await wait(1_000);
+    expect(result.current).toMatchObject({ n0: false, n1: true, n49: false });
+    expect(result.current.n51).toBeUndefined();
+
+    down = false;
+    await wait(60_000);
+    expect(result.current).toMatchObject({ n1: true, n50: false, n51: true });
+    // Only the names that had no answer were asked for again.
+    const asked = fetchCallsFor('/arbitrary/resources/searchsimple').map(
+      (call) => call.split('&name=').length - 1
+    );
+    expect(asked).toEqual([50, 2, 2]);
+  });
+
+  it('is asked for less and less often, and not once the page is gone', async () => {
+    mockFetchRoute(
+      '/arbitrary/resources/searchsimple',
+      () => new Response('', { status: 503 })
+    );
+    const { unmount } = renderHook(() => useAvatarStatuses(['bob']));
+    const calls = () =>
+      fetchCallsFor('/arbitrary/resources/searchsimple').length;
+    await wait(10 * 60_000);
+    expect(calls()).toBeGreaterThan(3);
+    expect(calls()).toBeLessThan(12);
+    const before = calls();
+    unmount();
+    await wait(10 * 60_000);
+    expect(calls()).toBe(before);
+  });
+
+  it('is asked for again when it was a fee', async () => {
+    let down = true;
+    mockFetchRoute('/transactions/unitfee', () =>
+      down ? new Response('', { status: 503 }) : '1000000'
+    );
+    const { result } = renderHook(() => useUnitFee('BUY_NAME'));
+    await wait(1_000);
+    expect(result.current).toBeNull();
+    down = false;
+    await wait(60_000);
+    expect(result.current).toBe(0.01);
+    expect(fetchCallsFor('/transactions/unitfee')).toHaveLength(2);
   });
 });

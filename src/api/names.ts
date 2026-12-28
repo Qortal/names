@@ -185,7 +185,8 @@ function requestAvatar(name: string): Promise<boolean> {
  * Which of these names have an avatar published (THUMBNAIL `qortal_avatar`),
  * with one search per 50 names instead of one per name. Both answers are kept
  * for 5 minutes. Names asked for at about the same time, by any caller, share
- * one search, so each avatar on screen can ask for itself.
+ * one search, so each avatar on screen can ask for itself. When a search fails
+ * this does too, once `knownAvatar` has what the others found.
  */
 export async function checkAvatars(
   names: string[]
@@ -200,7 +201,10 @@ export async function checkAvatars(
     }
     waits.push(requestAvatar(name).then((has) => result.set(name, has)));
   }
-  await Promise.all(waits);
+  const failed = (await Promise.allSettled(waits)).find(
+    (answer) => answer.status === 'rejected'
+  );
+  if (failed?.status === 'rejected') throw failed.reason;
   return result;
 }
 
