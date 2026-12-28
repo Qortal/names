@@ -136,6 +136,7 @@ export interface NamesForSale {
   registered?: number;
 }
 export const namesAtom = atom<Names[]>([]);
+/** The account's primary name as Core has it, '' when it has none. */
 export const primaryNameAtom = atom('');
 /** How My names orders the names, kept while the app is open. */
 export const myNamesSortAtom = atom<MyNamesSort>('oldest');

@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { resetNamesApiCaches } from '../../api/names';
-import { FetchNamesProvider } from '../../state/contexts/FetchNamesProvider';
 import { PendingTxsProvider } from '../../state/contexts/PendingTxsProvider';
 import {
   forSaleAtom,
@@ -83,24 +82,22 @@ function renderTable(options: Options = {}) {
   const names = options.names ?? [];
   render(
     <Provider store={store}>
-      <FetchNamesProvider>
-        <PendingTxsProvider>
-          <PendingTxsList />
-          <NameTable
-            names={names}
-            totalNames={options.totalNames ?? names.length}
-            primaryName={options.primaryName ?? ''}
-            status={options.status ?? 'ready'}
-            filter={options.filter ?? ''}
-            signedIn={options.signedIn ?? true}
-            onRetry={options.onRetry ?? (() => {})}
-            registerAction={<button type="button">Register a name</button>}
-            giftOffers={options.giftOffers}
-            // The window scrolls the names here.
-            scrollParent={null}
-          />
-        </PendingTxsProvider>
-      </FetchNamesProvider>
+      <PendingTxsProvider>
+        <PendingTxsList />
+        <NameTable
+          names={names}
+          totalNames={options.totalNames ?? names.length}
+          primaryName={options.primaryName ?? ''}
+          status={options.status ?? 'ready'}
+          filter={options.filter ?? ''}
+          signedIn={options.signedIn ?? true}
+          onRetry={options.onRetry ?? (() => {})}
+          registerAction={<button type="button">Register a name</button>}
+          giftOffers={options.giftOffers}
+          // The window scrolls the names here.
+          scrollParent={null}
+        />
+      </PendingTxsProvider>
     </Provider>
   );
   return store;

@@ -4,12 +4,16 @@ import {
   forSaleStatusAtom,
   namesAtom,
   namesStatusAtom,
+  primaryNameAtom,
 } from '../state/global/names';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useGlobal } from 'qapp-core';
-import { fetchAccountNames, fetchNamesForSale } from '../api/names';
+import {
+  fetchAccountNames,
+  fetchNamesForSale,
+  fetchPrimaryName,
+} from '../api/names';
 import { usePendingTxs } from './useHandlePendingTxs';
-import { useFetchNames } from './useFetchNames';
 import { useVisiblePolling } from './useVisiblePolling';
 
 export const FOR_SALE_REFRESH_MS = 120_000;
@@ -19,9 +23,9 @@ export const useHandleNameData = () => {
   const setForSaleStatus = useSetAtom(forSaleStatusAtom);
   const setNames = useSetAtom(namesAtom);
   const setNamesStatus = useSetAtom(namesStatusAtom);
+  const setPrimaryName = useSetAtom(primaryNameAtom);
   const address = useGlobal().auth.address;
   const { clearPendingTxs } = usePendingTxs();
-  const { fetchPrimaryName } = useFetchNames();
   const forSaleLoadedRef = useRef(false);
 
   const getNamesForSale = useCallback(async () => {
@@ -66,11 +70,12 @@ export const useHandleNameData = () => {
   const getPrimaryName = useCallback(async () => {
     if (!address) return;
     try {
-      fetchPrimaryName(address);
+      setPrimaryName(await fetchPrimaryName(address));
     } catch (error) {
+      // The last one stays: that the account has none would be a guess.
       console.error(error);
     }
-  }, [address, fetchPrimaryName]);
+  }, [address, setPrimaryName]);
 
   // The market loads at once, then refreshes every 2 minutes while the tab
   // is visible.

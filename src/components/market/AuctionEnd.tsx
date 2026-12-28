@@ -20,6 +20,7 @@ import {
 import type { NameAuction } from '../../api/auctions';
 import type { NameState } from '../../api/names';
 import { useNow } from '../../hooks/useNow';
+import { usePublishName } from '../../hooks/usePublishName';
 import { auctionsVersionAtom } from '../../state/global/names';
 import type { Bid } from '../../utils/auctionRules';
 import { formatDateTime, formatQort } from '../../utils/format';
@@ -114,6 +115,7 @@ export function AuctionEnd({
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const { auth } = useGlobal();
+  const publishName = usePublishName();
   const bump = useSetAtom(auctionsVersionAtom);
   const now = useNow(30_000);
   const price = formatQort(winner.amount);
@@ -151,7 +153,7 @@ export function AuctionEnd({
       seller: {
         address: auth.address,
         publicKey: auth.publicKey,
-        name: auth.name ?? null,
+        name: publishName || null,
       },
     });
     if (!mounted.current) return;

@@ -242,7 +242,7 @@
     "place_bid": "fai un'offerta",
     "placing": "invio…",
     "bid_note": "la tua offerta è pubblicata con {{name}}, quindi tutti possono vederla. Se vinci, chi vende firma la vendita per te e lo compri qui",
-    "need_name": "le offerte sono pubblicate con il tuo nome principale: registra un nome per fare offerte",
+    "need_name": "le offerte sono pubblicate con il tuo nome: registra un nome per fare offerte",
     "sign_in": "accedi a Qortal per fare offerte",
     "bid_low": "offri almeno {{price}} QORT",
     "bid_high": "un'offerta può essere al massimo {{max}} QORT",

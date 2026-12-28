@@ -2,7 +2,6 @@ import { render, waitFor } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { describe, expect, it, vi } from 'vitest';
 import { useHandleNameData } from './useHandleNameData';
-import { FetchNamesProvider } from '../state/contexts/FetchNamesProvider';
 import { PendingTxsProvider } from '../state/contexts/PendingTxsProvider';
 import {
   forSaleAtom,
@@ -11,8 +10,13 @@ import {
   namesStatusAtom,
   pendingTxsAtom,
   PendingTxsState,
+  primaryNameAtom,
 } from '../state/global/names';
-import { mockFetchRoute, mockQortalRequest } from '../test/setup';
+import {
+  fetchCallsFor,
+  mockFetchRoute,
+  mockQortalRequest,
+} from '../test/setup';
 
 vi.mock('qapp-core', () =>
   import('../test/qappCoreMock').then((m) => m.qappCoreModuleMock())
@@ -34,11 +38,9 @@ const registration = (name: string, signature: string) => ({
 const renderLoader = (store: ReturnType<typeof createStore>) =>
   render(
     <Provider store={store}>
-      <FetchNamesProvider>
-        <PendingTxsProvider>
-          <Loader />
-        </PendingTxsProvider>
-      </FetchNamesProvider>
+      <PendingTxsProvider>
+        <Loader />
+      </PendingTxsProvider>
     </Provider>
   );
 
@@ -46,7 +48,7 @@ describe('useHandleNameData', () => {
   it('loads the market and the account names and marks both ready', async () => {
     const store = createStore();
     mockFetchRoute('/names/forsale', [{ name: 'bob', salePrice: 5 }]);
-    mockQortalRequest('GET_PRIMARY_NAME', 'alice');
+    mockFetchRoute('/names/primary/', { name: 'alice' });
     mockQortalRequest('GET_ACCOUNT_NAMES', [
       { name: 'alice', owner: 'QTestAddress' },
     ]);
@@ -60,7 +62,7 @@ describe('useHandleNameData', () => {
     const store = createStore();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockFetchRoute('/names/forsale', () => new Response('', { status: 503 }));
-    mockQortalRequest('GET_PRIMARY_NAME', 'alice');
+    mockFetchRoute('/names/primary/', { name: 'alice' });
     mockQortalRequest('GET_ACCOUNT_NAMES', () => {
       throw new Error('Hub refused');
     });
@@ -79,7 +81,7 @@ describe('useHandleNameData', () => {
       },
     } as unknown as PendingTxsState);
     mockFetchRoute('/names/forsale', []);
-    mockQortalRequest('GET_PRIMARY_NAME', 'alice');
+    mockFetchRoute('/names/primary/', { name: 'alice' });
     mockQortalRequest('GET_ACCOUNT_NAMES', [
       { name: 'alice', owner: 'QTestAddress' },
     ]);
@@ -89,6 +91,23 @@ describe('useHandleNameData', () => {
     await waitFor(() => expect(store.get(namesAtom)).toHaveLength(1));
     expect(Object.keys(store.get(pendingTxsAtom).REGISTER_NAME ?? {})).toEqual([
       'b',
+    ]);
+  });
+
+  it("takes the node's primary name, not the name chosen in Hub", async () => {
+    const store = createStore();
+    mockFetchRoute('/names/forsale', []);
+    mockFetchRoute('/names/primary/', { name: 'alice', owner: 'QTestAddress' });
+    // Hub answers this with the name picked in its account menu.
+    mockQortalRequest('GET_PRIMARY_NAME', 'bob');
+    mockQortalRequest('GET_ACCOUNT_NAMES', [
+      { name: 'alice', owner: 'QTestAddress' },
+      { name: 'bob', owner: 'QTestAddress' },
+    ]);
+    renderLoader(store);
+    await waitFor(() => expect(store.get(primaryNameAtom)).toBe('alice'));
+    expect(fetchCallsFor('/names/primary/')).toEqual([
+      '/names/primary/QTestAddress',
     ]);
   });
 });

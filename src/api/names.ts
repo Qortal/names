@@ -319,6 +319,18 @@ export async function fetchListingTimes(): Promise<Map<string, number>> {
   return times;
 }
 
+/**
+ * An address's primary name as Core has it now, or '' when it has none.
+ * Hub's GET_PRIMARY_NAME gives the account's chosen name instead. Throws when
+ * the node can't say.
+ */
+export async function fetchPrimaryName(address: string): Promise<string> {
+  const res = await fetch(`/names/primary/${encodeURIComponent(address)}`);
+  if (!res.ok) throw new Error(`names/primary failed: ${res.status}`);
+  const data = (await res.json()) as { name?: unknown } | null;
+  return typeof data?.name === 'string' ? data.name : '';
+}
+
 const primaryNames = new Map<string, Promise<string | null>>();
 /** Runs at most `max` tasks at once, the rest in turn. */
 function limiter(max: number) {
@@ -339,16 +351,20 @@ function limiter(max: number) {
 
 const primaryQueue = limiter(4);
 
-/** An address's primary name, read once a session; null when it has none. */
+/**
+ * An address's primary name, read once a session; null when it has none, or
+ * when the node couldn't say (it is asked again next time then).
+ */
 export function primaryNameOf(address: string): Promise<string | null> {
   let hit = primaryNames.get(address);
   if (!hit) {
-    hit = primaryQueue(async () => {
-      const res = await fetch(`/names/primary/${encodeURIComponent(address)}`);
-      if (!res.ok) return null;
-      const data = (await res.json()) as { name?: unknown } | null;
-      return typeof data?.name === 'string' && data.name ? data.name : null;
-    }).catch(() => null);
+    hit = primaryQueue(() => fetchPrimaryName(address)).then(
+      (name) => name || null,
+      () => {
+        primaryNames.delete(address);
+        return null;
+      }
+    );
     primaryNames.set(address, hit);
   }
   return hit;

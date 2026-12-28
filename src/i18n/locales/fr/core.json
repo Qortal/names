@@ -242,7 +242,7 @@
     "place_bid": "enchérir",
     "placing": "envoi…",
     "bid_note": "votre enchère est publiée sous {{name}}, donc tout le monde peut la voir. Si vous gagnez, le vendeur signe la vente pour vous et vous l'achetez ici",
-    "need_name": "les enchères sont publiées sous votre nom principal : enregistrez un nom pour enchérir",
+    "need_name": "les enchères sont publiées sous votre nom : enregistrez un nom pour enchérir",
     "sign_in": "connectez-vous à Qortal pour enchérir",
     "bid_low": "enchérissez d'au moins {{price}} QORT",
     "bid_high": "une enchère peut être au plus de {{max}} QORT",

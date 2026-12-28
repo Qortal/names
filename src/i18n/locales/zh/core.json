@@ -242,7 +242,7 @@
     "place_bid": "出价",
     "placing": "正在出价…",
     "bid_note": "你的出价以 {{name}} 发布，所有人都能看到。如果你获胜，卖家会为你签署出售，你在这里购买",
-    "need_name": "出价以你的主名称发布：请先注册一个名称再出价",
+    "need_name": "出价以你的名称发布：请先注册一个名称再出价",
     "sign_in": "登录 Qortal 后才能出价",
     "bid_low": "出价至少 {{price}} QORT",
     "bid_high": "出价最高为 {{max}} QORT",
