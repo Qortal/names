@@ -30,8 +30,10 @@ import {
   GIVER,
   GIVER_KEY,
   makeGift,
+  mockPublishes,
   NOW,
   OTHER,
+  publishedBy,
   REFERENCE,
   sign,
   signedSale,
@@ -432,6 +434,63 @@ describe("reading an account's gifts", () => {
       },
     ]);
     expect(await namesOf()).toEqual(['spare']);
+  });
+
+  describe('by who published it', () => {
+    const SPARE = 'nba-transfer-qgixxxx-qrexxxx-20261219-spare';
+    const row = (name: string, by: string, identifier = SPARE) => ({
+      name,
+      identifier,
+      latestSignature: publishedBy(by),
+      size: 1300,
+      created: NOW,
+    });
+    beforeEach(() => {
+      mockPublishes();
+      mockFetchRoute('/names/', { error: 401, message: 'name unknown' });
+    });
+
+    it("stays the giver's after they renamed or sold the name", async () => {
+      mockFetchRoute('/arbitrary/resources/searchsimple', [
+        row('Giver', GIVER),
+      ]);
+      expect(await namesOf()).toEqual(['spare']);
+      mockFetchRoute('/names/Giver', { name: 'Giver', owner: OTHER });
+      expect(await namesOf()).toEqual(['spare']);
+    });
+
+    it("isn't the giver's when somebody else had the name before them", async () => {
+      mockFetchRoute('/names/Giver', { name: 'Giver', owner: GIVER });
+      mockFetchRoute('/arbitrary/resources/searchsimple', [
+        row('Giver', OTHER),
+      ]);
+      expect(await namesOf()).toEqual([]);
+    });
+
+    it("isn't hidden by an offer that carries its identifier", async () => {
+      mockFetchRoute('/names/Giver', { name: 'Giver', owner: GIVER });
+      mockFetchRoute('/names/Mallory', { name: 'Mallory', owner: OTHER });
+      const bait = 'nba-transfer-qsoxxxx-qrexxxx-20261219-bait00';
+      packages[bait] = giftPackage('bait', 50, {
+        packageIdentifier: SPARE,
+        transferor: { address: OTHER, name: 'Mallory' },
+      });
+      mockFetchRoute('/arbitrary/resources/searchsimple', [
+        row('Mallory', OTHER, bait),
+        row('Giver', GIVER),
+      ]);
+      expect(await namesOf()).toEqual(['bait', 'spare']);
+    });
+
+    it('is read whatever the name it is published under', async () => {
+      // Core answers this path with the names for sale.
+      mockFetchRoute('/names/forsale', []);
+      mockFetchRoute('/arbitrary/resources/searchsimple', [
+        row('forsale', OTHER, 'nba-transfer-qgixxxx-qrexxxx-20261219-forged'),
+        row('Giver', GIVER),
+      ]);
+      expect(await namesOf()).toEqual(['spare']);
+    });
   });
 
   it("doesn't take the node's error for no gifts", async () => {

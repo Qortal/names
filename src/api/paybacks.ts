@@ -7,7 +7,7 @@
 import { base58Encode } from '../utils/base58';
 import { hubMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
 import { fromAtomic, toAtomic } from '../utils/sellNameTx';
-import type { Gift } from './gifts';
+import { giftId, type Gift } from './gifts';
 import { coreText } from './signedSale';
 
 /**
@@ -122,9 +122,7 @@ function matchPayments(
       settles(tx, gift, purchase)
     );
     const [gift] =
-      open.find(
-        ([one]) => one.pkg.packageIdentifier === sentFor.get(tx.signature)
-      ) ??
+      open.find(([one]) => giftId(one) === sentFor.get(tx.signature)) ??
       open[0] ??
       [];
     if (gift) settled.add(gift);
@@ -208,7 +206,7 @@ export async function payGiftBack(
       amount: fromAtomic(gift.tx.amount),
     })) as { signature?: unknown; error?: unknown } | null;
     if (typeof answer?.signature === 'string') {
-      sentFor.set(answer.signature, gift.pkg.packageIdentifier);
+      sentFor.set(answer.signature, giftId(gift));
       return { kind: 'sent' };
     }
     // Hub hands the node's refusal back as an answer.

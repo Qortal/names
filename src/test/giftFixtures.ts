@@ -5,6 +5,7 @@
 import { giftFromPackage, type Gift, type GiftPackage } from '../api/gifts';
 import { base58Decode, base58Encode } from '../utils/base58';
 import { encodeSellName, toAtomic } from '../utils/sellNameTx';
+import { mockFetchRoute } from './setup';
 
 export const GIVER = 'QGiverAddressxxxxxxxxxxxxxxxxxxxxx';
 export const TAKER = 'QRecipientAddressxxxxxxxxxxxxxxxxx';
@@ -67,6 +68,19 @@ export function giftPackage(
     reencryptedResources: [],
     ...overrides,
   };
+}
+
+const PUBLISH = 'publish-by-';
+/** For a search row's `latestSignature`: published by this address. */
+export const publishedBy = (address: string) => `${PUBLISH}${address}`;
+
+/** The node's answers for those signatures. */
+export function mockPublishes() {
+  mockFetchRoute(`/transactions/signature/${PUBLISH}`, ({ pathname }) => ({
+    type: 'ARBITRARY',
+    creatorAddress: pathname.split(PUBLISH)[1],
+    blockHeight: 100,
+  }));
 }
 
 export const GIFT_ROW = {

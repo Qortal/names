@@ -37,6 +37,7 @@ import {
   primaryNameOf,
   type NameState,
 } from './names';
+import { fetchPublishTx, resetPublishCaches } from './publishes';
 import {
   accountOf,
   coreText,
@@ -101,6 +102,8 @@ export interface GiftRow {
   /** The name it is published under. */
   name: string;
   identifier: string;
+  /** Of the transaction that published it (api/publishes.ts). */
+  signature?: string;
   size: number;
   created: number;
   updated?: number;
@@ -114,6 +117,10 @@ export interface Gift {
   /** The recipient starts before then (ms). */
   until: number;
 }
+
+/** Tells gifts apart: nobody else can publish at the same place. */
+export const giftId = ({ row }: Pick<Gift, 'row'>): string =>
+  `${row.name}\u0000${row.identifier}`;
 
 /**
  * Where a gift stands, from the name as Core has it now:
@@ -389,6 +396,9 @@ export async function searchGiftRows(): Promise<GiftRow[]> {
       rows.push({
         name: item.name,
         identifier: item.identifier,
+        ...(typeof item.latestSignature === 'string' && {
+          signature: item.latestSignature,
+        }),
         size: Number(item.size) || 0,
         created: Number(item.created) || 0,
         ...(Number(item.updated) > 0 && { updated: Number(item.updated) }),
@@ -464,15 +474,29 @@ function within<T>(pending: Promise<T>, ms: number): Promise<T | null> {
 }
 
 export function resetGiftCaches(): void {
+  resetPublishCaches();
   openedGifts.clear();
   sentGifts.length = 0;
 }
 
 /**
+ * The account that published the package, whoever has the name it is under
+ * now. Throws when the node can't say.
+ */
+async function publisherOf(row: GiftRow): Promise<string> {
+  if (row.signature)
+    return (await fetchPublishTx(row.signature)).creatorAddress;
+  // A node that was just updated may still be filling in the signatures.
+  const state = await fetchNameState(row.name);
+  if (!state) throw new Error(`Couldn't check who has ${row.name}`);
+  return state.owner;
+}
+
+/**
  * The account's gifts, newest first: those made for it and those it made.
  * Only packages whose identifier names its address are opened, and a gift
- * counts only when the name it is published under belongs to its giver, so
- * nobody else can put an offer in the giver's list.
+ * counts only when its giver published it, so nobody else can put an offer
+ * in the giver's list.
  */
 export async function loadGifts(
   address: string
@@ -484,34 +508,17 @@ export async function loadGifts(
   const opened = await Promise.all(
     rows.map((row) => within(readGift(row), OPEN_WAIT_MS))
   );
-  const publishers = new Map<string, Promise<string>>();
-  const publisherOf = (name: string) => {
-    let pending = publishers.get(name);
-    if (!pending) {
-      pending = fetchNameState(name).then((state) => {
-        if (!state) throw new Error(`Couldn't check who has ${name}`);
-        return state.owner;
-      });
-      publishers.set(name, pending);
-    }
-    return pending;
-  };
-  const owners = await Promise.all(
-    opened.map((gift) => (gift ? publisherOf(gift.row.name) : null))
+  const publishers = await Promise.all(
+    opened.map((gift) => (gift ? publisherOf(gift.row) : null))
   );
-  const valid: Gift[] = [];
-  const seen = new Set<string>();
-  opened.forEach((gift, i) => {
-    if (!gift || owners[i] !== gift.pkg.transferor.address) return;
-    if (seen.has(gift.pkg.packageIdentifier)) return;
-    seen.add(gift.pkg.packageIdentifier);
-    valid.push(gift);
-  });
-  for (const gift of sentGifts) {
-    if (gift.pkg.transferor.address !== address) continue;
-    if (seen.has(gift.pkg.packageIdentifier)) continue;
-    valid.unshift(gift);
-  }
+  const valid = opened.filter(
+    (gift, i): gift is Gift =>
+      gift !== null && publishers[i] === gift.pkg.transferor.address
+  );
+  const listed = new Set(valid.map(giftId));
+  for (const gift of sentGifts)
+    if (gift.pkg.transferor.address === address && !listed.has(giftId(gift)))
+      valid.unshift(gift);
   return {
     incoming: valid.filter((gift) => gift.pkg.transferee.address === address),
     outgoing: valid.filter((gift) => gift.pkg.transferor.address === address),
