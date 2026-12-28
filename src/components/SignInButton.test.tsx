@@ -131,6 +131,12 @@ describe('Signed out', () => {
     expect(authenticateUser.mock.calls).toEqual([[]]);
   });
 
+  it("Settings: doesn't call a name missing that nobody asked for", () => {
+    renderSignedOut(<Settings />);
+    expect(screen.getByText('Not signed in')).toBeInTheDocument();
+    expect(screen.queryByText('No primary name yet')).toBeNull();
+  });
+
   it('waits while Qortal is asking', () => {
     expect(renderSignedOut(<Settings />, true)).toBeDisabled();
   });
