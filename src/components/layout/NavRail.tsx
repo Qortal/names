@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { headerFill, primarySoft } from '../../hub-theme';
 import { useCompactRail } from '../../hooks/usePhoneLayout';
 import { useGlobal } from 'qapp-core';
+import namesLogo from '../../assets/names-logo.webp';
 import { isNavActive, navItems } from './navItems';
 
 export const RAIL_WIDTH = 220;
@@ -44,19 +45,12 @@ const Brand = styled('div')(({ theme }) => ({
   },
 }));
 
-const BrandMark = styled('span')(({ theme }) => ({
-  width: 32,
-  height: 32,
-  borderRadius: theme.shape.borderRadius,
-  backgroundColor: primarySoft(theme),
-  color: theme.palette.primary.main,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontWeight: 800,
-  fontSize: 16,
+/** The app's logo, the picture the name Names has on QDN. */
+const BrandLogo = styled('img')({
+  width: 40,
+  height: 40,
   flexShrink: 0,
-}));
+});
 
 const NavButton = styled('button', {
   shouldForwardProp: (prop) => prop !== '$active',
@@ -123,7 +117,8 @@ export function NavRail() {
       })}
     >
       <Brand>
-        <BrandMark aria-hidden>N</BrandMark>
+        {/* Read out only where the name isn't written beside it. */}
+        <BrandLogo src={namesLogo} alt={compact ? 'Names' : ''} />
         {compact ? null : (
           <Typography sx={{ fontWeight: 700, fontSize: 18 }}>Names</Typography>
         )}
