@@ -50,6 +50,32 @@ describe('usePagedNames', () => {
     );
   });
 
+  it.each(['_', '%'])(
+    'finds only the names with a %s when one is typed',
+    async (sign) => {
+      // Core reads the two as "any character" and "anything".
+      const names = Array.from({ length: 7_000 }, (_, i) => ({
+        name: i % 100 === 0 ? `A${sign}b${i}` : `axb${i}`,
+        owner: 'QOwner',
+      }));
+      mockFetchRoute('/names/search', (url) => {
+        const from = Number(url.searchParams.get('offset'));
+        const limit = Number(url.searchParams.get('limit'));
+        return names.slice(from, from + limit);
+      });
+      const { result } = renderHook(() => usePagedNames(`a${sign}B`));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(result.current.names.length).toBeGreaterThanOrEqual(NAMES_PAGE);
+      expect(result.current.done).toBe(false);
+      act(() => result.current.loadMore());
+      await waitFor(() => expect(result.current.done).toBe(true));
+      expect(result.current.names.map((n) => n.name)).toEqual(
+        names.filter((n) => n.name.includes(sign)).map((n) => n.name)
+      );
+      expect(fetchCallsFor('/names/search').length).toBeLessThan(12);
+    }
+  );
+
   it('keeps each name once when pages overlap', async () => {
     mockFetchRoute('/names', (url) =>
       Number(url.searchParams.get('offset')) === 0

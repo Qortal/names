@@ -50,6 +50,8 @@ i18n
     ns: ['core'],
     defaultNS: 'core',
     interpolation: { escapeValue: false },
+    // The processors see the text as it was before names were put in.
+    postProcessPassResolved: true,
     react: { useSuspense: false },
     debug: import.meta.env.MODE === 'development',
   });

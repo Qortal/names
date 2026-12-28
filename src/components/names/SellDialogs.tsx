@@ -151,9 +151,8 @@ export const SellNameModal = ({
     .filter(([, amount]) => amount !== null)
     .map(([label, amount]) =>
       t('core:amount.named', {
-        what: t(label),
+        what: t(label, cap),
         price: formatQort(amount),
-        ...cap,
       })
     )
     .join(' · ');
