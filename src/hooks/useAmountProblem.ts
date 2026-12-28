@@ -1,15 +1,16 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TypedAmount } from '../utils/typedAmount';
+import { formatQort, formatQortPlain } from '../utils/format';
+import type { TypedPrice } from '../utils/hubPrice';
 
 /**
- * Says what's wrong with a typed amount, or null. `invalid` is the field's
+ * Says what's wrong with a typed amount or price, or null. `invalid` is the field's
  * own text for what isn't an amount it takes.
  */
 export function useAmountProblem() {
   const { t } = useTranslation(['core']);
   return useCallback(
-    (amount: TypedAmount, invalid?: string): string | null => {
+    (amount: TypedPrice, invalid?: string): string | null => {
       const cap = { postProcess: 'capitalizeFirstChar' };
       switch (amount.kind) {
         case 'two_ways':
@@ -20,6 +21,12 @@ export function useAmountProblem() {
           });
         case 'unreadable':
           return t('core:amount.unreadable', cap);
+        case 'hub_cuts':
+          return t('core:amount.hub_cuts', {
+            price: formatQort(amount.value),
+            near: formatQortPlain(amount.near),
+            ...cap,
+          });
         case 'invalid':
           return invalid ?? t('core:sell_name.price_invalid', cap);
         default:

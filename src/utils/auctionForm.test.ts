@@ -33,13 +33,26 @@ describe('the auction form', () => {
       terms: { startingBid: 1.5 },
     });
     expect(auctionFromForm({ ...form, startingBid: '1,000' }, NOW)).toEqual({
-      problem: 'starting_bid',
+      problem: 'starting_bid_amount',
     });
     expect(auctionFromForm({ ...form, reserve: '2,500' }, NOW)).toEqual({
       problem: 'reserve_amount',
     });
     expect(auctionFromForm({ ...form, buyNow: '1.000,50' }, NOW)).toEqual({
       problem: 'buy_now_amount',
+    });
+  });
+
+  it('takes no price that Hub cuts off, but any reserve', () => {
+    const form = { ...defaultAuctionValues(NOW), startingBid: '5' };
+    expect(auctionFromForm({ ...form, startingBid: '5.1' }, NOW)).toEqual({
+      problem: 'starting_bid_amount',
+    });
+    expect(auctionFromForm({ ...form, buyNow: '8.2' }, NOW)).toEqual({
+      problem: 'buy_now_amount',
+    });
+    expect(auctionFromForm({ ...form, reserve: '8.2' }, NOW)).toMatchObject({
+      terms: { reserve: 8.2 },
     });
   });
 

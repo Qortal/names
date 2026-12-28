@@ -103,6 +103,7 @@ function renderBox({
   primary = 'Giver',
   mine = true,
   live = false,
+  onSaleAt = null as number | null,
 } = {}) {
   vi.mocked(useGlobal).mockReturnValue(
     makeGlobalMock({
@@ -131,8 +132,8 @@ function renderBox({
           nameState={{
             name: 'spare',
             owner: GIVER,
-            forSale: false,
-            price: null,
+            forSale: onSaleAt !== null,
+            price: onSaleAt,
           }}
           pending={false}
           buying={false}
@@ -188,14 +189,35 @@ describe('a bid', () => {
     const user = userEvent.setup({ delay: null });
     const field = await within(box).findByRole('textbox', { name: 'Your bid' });
     const place = within(box).getByRole('button', { name: 'Place bid' });
+    // The least by the rules is 5.1, which Hub couldn't pay exactly.
     await waitFor(() =>
-      expect(place).toHaveAccessibleDescription('Your bid: 5.1 QORT')
+      expect(place).toHaveAccessibleDescription('Your bid: 5.11 QORT')
     );
+    expect(within(box).getByText('At least 5.11 QORT')).toBeInTheDocument();
+    await user.type(field, '5.1');
+    expect(place).toBeDisabled();
+    expect(within(box).getByText(/exactly 5\.1 QORT/)).toBeInTheDocument();
+    await user.clear(field);
     await user.type(field, '1000');
     expect(place).toHaveAccessibleDescription('Your bid: 1,000 QORT');
     await user.click(place);
     await waitFor(() => expect(bids()).toEqual(['bid:1000;to:spare']));
   });
+});
+
+it('tells the winner to buy it when Hub listed it a unit below the bid', async () => {
+  node({ bids: [bidRow('Taker', 8.2, 'BBB222')] });
+  const { box } = renderBox({
+    account: TAKER,
+    names: ['Taker'],
+    primary: 'Taker',
+    mine: false,
+    // What Hub's SELL_NAME makes of 8.2.
+    onSaleAt: 8.19999999,
+  });
+  expect(
+    await within(box).findByText(/^You won\. .* has listed it at your bid/)
+  ).toBeInTheDocument();
 });
 
 describe('the seller', () => {

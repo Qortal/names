@@ -14,6 +14,7 @@ import {
   type AuctionFormValues,
 } from '../../utils/auctionForm';
 import { strikeNames } from '../../utils/strikeNames';
+import { readTypedPrice } from '../../utils/hubPrice';
 import { readTypedAmount } from '../../utils/typedAmount';
 import { useAmountProblem } from '../../hooks/useAmountProblem';
 
@@ -51,9 +52,10 @@ export function AuctionFields({
     onChange({ ...value, [key]: next });
   const problemOf = useAmountProblem();
   const problems = {
-    startingBid: problemOf(readTypedAmount(value.startingBid)),
+    startingBid: problemOf(readTypedPrice(value.startingBid)),
+    // Nobody pays the reserve itself, only a bid that reaches it.
     reserve: problemOf(readTypedAmount(value.reserve)),
-    buyNow: problemOf(readTypedAmount(value.buyNow)),
+    buyNow: problemOf(readTypedPrice(value.buyNow)),
   };
 
   return (

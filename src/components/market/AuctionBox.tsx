@@ -33,7 +33,7 @@ import {
   formatQortPlain,
   shortAddress,
 } from '../../utils/format';
-import { readTypedAmount } from '../../utils/typedAmount';
+import { nextKeptPrice, readTypedPrice } from '../../utils/hubPrice';
 import { openQortalLink, qShopNameLink } from '../../utils/openQortalLink';
 import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { NameAvatar } from '../names/NameAvatar';
@@ -115,14 +115,16 @@ export function AuctionBox({
   const iWon = !!winner && accountNames.has(winner.bidder);
   const iLead = !!high && accountNames.has(high.bidder);
   const minNext = state?.minNext ?? auction.terms.startingBid;
-  const typed = readTypedAmount(amountText);
+  /** The least Names bids: the rules' minimum, or the next price Hub keeps. */
+  const least = nextKeptPrice(minNext);
+  const typed = readTypedPrice(amountText);
   const bidProblem = problemOf(typed);
-  // Nothing typed bids the least there can be; null: it can't be read.
+  // Nothing typed bids the least; null: what's typed can't be used.
   const amount =
     typed.kind === 'amount'
       ? typed.value
       : typed.kind === 'empty'
-        ? minNext
+        ? least
         : null;
   const overBalance =
     typeof balance === 'number' && amount !== null && amount > balance;
@@ -151,7 +153,7 @@ export function AuctionBox({
     if (amount + EPSILON < minNext)
       return setNotice({
         severity: 'error',
-        text: t('core:auction.bid_low', { price: formatQort(minNext), ...cap }),
+        text: t('core:auction.bid_low', { price: formatQort(least), ...cap }),
       });
     if (amount > MAX_BID)
       return setNotice({
@@ -184,7 +186,7 @@ export function AuctionBox({
       setNotice({
         severity: 'warning',
         text: t('core:auction.outbid', {
-          price: formatQort(outcome.state.minNext),
+          price: formatQort(nextKeptPrice(outcome.state.minNext)),
           ...cap,
         }),
       });
@@ -411,7 +413,7 @@ export function AuctionBox({
             label={t('core:auction.your_bid', cap)}
             value={amountText}
             onChange={(e) => setAmountText(e.target.value)}
-            placeholder={formatQortPlain(minNext)}
+            placeholder={formatQortPlain(least)}
             error={bidProblem !== null}
             helperText={
               bidProblem ??
@@ -421,7 +423,7 @@ export function AuctionBox({
                     ...cap,
                   })
                 : t('core:auction.at_least', {
-                    price: formatQort(minNext),
+                    price: formatQort(least),
                     ...cap,
                   }))
             }

@@ -10,6 +10,7 @@ import {
   type AuctionTerms,
   type TermsProblem,
 } from './auctionRules';
+import { priceOf } from './hubPrice';
 import { amountOf } from './typedAmount';
 
 const DAY = 86_400_000;
@@ -66,6 +67,7 @@ export function defaultAuctionValues(now: number): AuctionFormValues {
 export type AuctionFormProblem =
   | TermsProblem
   | 'end_missing'
+  | 'starting_bid_amount'
   | 'reserve_amount'
   | 'buy_now_amount';
 
@@ -75,17 +77,20 @@ export function auctionFromForm(
   now: number
 ): { terms: AuctionTerms } | { problem: AuctionFormProblem } {
   const end = fromLocalInput(form.end);
+  // null: something is typed that can't be used; its field says why.
+  const startingBid = form.startingBid.trim() ? priceOf(form.startingBid) : NaN;
   const reserve = form.reserve.trim() ? amountOf(form.reserve) : undefined;
-  const buyNow = form.buyNow.trim() ? amountOf(form.buyNow) : undefined;
+  const buyNow = form.buyNow.trim() ? priceOf(form.buyNow) : undefined;
   const extend = Number(form.extendMinutes);
   if (!Number.isFinite(end)) return { problem: 'end_missing' };
+  if (startingBid === null) return { problem: 'starting_bid_amount' };
   if (reserve === null) return { problem: 'reserve_amount' };
   if (buyNow === null) return { problem: 'buy_now_amount' };
   const terms: AuctionTerms = {
     v: 1,
     start: now,
     end,
-    startingBid: roundQort(amountOf(form.startingBid) ?? NaN),
+    startingBid: roundQort(startingBid),
     ...(reserve !== undefined && { reserve: roundQort(reserve) }),
     ...(buyNow !== undefined && { buyNow: roundQort(buyNow) }),
     extendMinutes: Number.isFinite(extend)

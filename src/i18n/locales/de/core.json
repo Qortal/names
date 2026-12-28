@@ -88,6 +88,7 @@
   "amount": {
     "two_ways": "das kann zwei Beträge bedeuten: gib {{whole}} oder {{decimal}} ein",
     "unreadable": "gib nur Ziffern ein, mit einem Punkt oder Komma vor den Nachkommastellen",
+    "hub_cuts": "im heutigen Hub kann niemand einen Namen für genau {{price}} QORT kaufen. Nimm zum Beispiel {{near}}",
     "named": "{{what}}: {{price}} QORT"
   },
   "tooltips": {
@@ -226,8 +227,9 @@
       "buy_now_low": "der Sofortkaufpreis muss über dem Startgebot liegen",
       "buy_now_reserve": "der Sofortkaufpreis darf nicht unter dem Mindestpreis liegen",
       "end_missing": "wähle, wann die Auktion endet",
-      "reserve_amount": "prüfe den Mindestpreis: ein Preis über 0",
-      "buy_now_amount": "prüfe den Sofortkaufpreis: ein Preis über 0"
+      "starting_bid_amount": "prüfe das Startgebot",
+      "reserve_amount": "prüfe den Mindestpreis",
+      "buy_now_amount": "prüfe den Sofortkaufpreis"
     },
     "responses": {
       "starting": "Auktion wird veröffentlicht…",
