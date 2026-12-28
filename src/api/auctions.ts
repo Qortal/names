@@ -32,6 +32,7 @@ import {
 } from '../utils/auctionRules';
 import { hubMessage, isHubDecline } from '../utils/hubErrors';
 import { jsonToBase64 } from '../utils/json64';
+import { lateWinningBids } from './auctionConfirm';
 
 export const NAME_AUCTION_ID = 'q-store-nameauction';
 export const NAME_AUCTION_TITLE = 'Name auction';
@@ -234,19 +235,24 @@ export async function fetchNameAuctions(): Promise<NameAuction[]> {
   return [...found.values()];
 }
 
-const bidCache = new Map<
-  string,
-  { at: number; read: Promise<{ bids: Bid[]; complete: boolean }> }
->();
+export interface BidsRead {
+  bids: Bid[];
+  /** False: there are more than can be read (over 1,000). */
+  complete: boolean;
+  /** When the node was asked. */
+  at: number;
+}
+
+const bidCache = new Map<string, { at: number; read: Promise<BidsRead> }>();
 
 /** Every bid on the auction (at most 1,000 rows), kept for a minute. */
 export function fetchNameBids(
   auction: Pick<NameAuction, 'uid' | 'name'>,
   options: { fresh?: boolean } = {}
-): Promise<{ bids: Bid[]; complete: boolean }> {
+): Promise<BidsRead> {
   const hit = bidCache.get(auction.uid);
-  if (!options.fresh && hit && Date.now() - hit.at < BIDS_TTL_MS)
-    return hit.read;
+  const at = Date.now();
+  if (!options.fresh && hit && at - hit.at < BIDS_TTL_MS) return hit.read;
   const prefix = nameBidPrefix(auction.uid);
   const read = searchDocuments(prefix, false, 10).then(({ rows, complete }) => {
     const bids = bidsFromRows(rows, prefix, auction.name);
@@ -257,13 +263,35 @@ export function fetchNameBids(
     );
     if (waiting.length) placedHere.set(auction.uid, waiting);
     else placedHere.delete(auction.uid);
-    return { bids: [...bids, ...waiting], complete };
+    return { bids: [...bids, ...waiting], complete, at };
   });
-  bidCache.set(auction.uid, { at: Date.now(), read });
+  bidCache.set(auction.uid, { at, read });
   read.catch(() => {
     if (bidCache.get(auction.uid)?.read === read) bidCache.delete(auction.uid);
   });
   return read;
+}
+
+/**
+ * How the auction stands by the bids the node has right now, its winner
+ * checked against the chain. Null when that can't be told: the node didn't
+ * give the bids, or there are more than can be read.
+ */
+export async function freshStanding(
+  auction: NameAuction,
+  now = Date.now()
+): Promise<AuctionState | null> {
+  const { name, terms } = auction;
+  try {
+    const { bids, complete } = await fetchNameBids(auction, { fresh: true });
+    if (!complete) return null;
+    const late = await lateWinningBids(terms, bids, name, now);
+    const voided = [...(terms.voided ?? []), ...late];
+    return auctionState({ ...terms, voided }, bids, now, name);
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
 }
 
 export function resetAuctionCaches(): void {
@@ -432,10 +460,25 @@ export async function startAuction(args: {
   return outcome;
 }
 
-/** Ends an auction that has no bids. */
+export type EndOutcome =
+  | PublishOutcome
+  /** Someone has bid: it runs on, or it has a winner. */
+  | { kind: 'has_bids' }
+  /** The node couldn't give the bids. */
+  | { kind: 'unread' };
+
+/**
+ * Ends an auction nobody has bid on, or that ended without a winner. The
+ * latest bids are read first, as someone may have bid since they were shown.
+ */
 export async function endAuction(
-  auction: Pick<NameAuction, 'name' | 'uid'>
-): Promise<PublishOutcome> {
+  auction: NameAuction,
+  now = Date.now()
+): Promise<EndOutcome> {
+  const state = await freshStanding(auction, now);
+  if (!state) return { kind: 'unread' };
+  if (state.phase === 'ended' ? state.winner : state.accepted.length)
+    return { kind: 'has_bids' };
   const outcome = await publish(auctionEndPublish(auction.name));
   if (outcome.kind === 'sent') {
     startedHere.delete(auction.name);

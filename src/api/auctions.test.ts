@@ -306,6 +306,28 @@ describe('running an auction from Names', () => {
     expect(await startingBids()).toEqual([20]);
   });
 
+  it('ends none that has a bid to honour, or whose bids are unknown', async () => {
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    const auction = auctionFromRow(row)!;
+    searchFor([row]);
+    expect((await fetchNameBids(auction)).bids).toEqual([]);
+    // Someone bids after that read: while it runs, any bid counts.
+    searchFor([row], [bidRow('Taker', 20, 1_200)]);
+    expect(await endAuction(auction, 1_500)).toEqual({ kind: 'has_bids' });
+    // Once it's over, the winner's.
+    searchFor([row], [bidRow('Taker', 60, 1_200)]);
+    expect(await endAuction(auction, 99_000_000)).toEqual({ kind: 'has_bids' });
+    mockFetchRoute(
+      '/arbitrary/resources/search',
+      () => new Response('busy', { status: 500 })
+    );
+    expect(await endAuction(auction, 1_500)).toEqual({ kind: 'unread' });
+    expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toEqual([]);
+    // Below the reserve nobody won.
+    searchFor([row], [bidRow('Taker', 6, 1_200)]);
+    expect(await endAuction(auction, 99_000_000)).toEqual({ kind: 'sent' });
+  });
+
   it("places a bid after reading the latest ones, in Q-Shop's format", async () => {
     mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
     searchFor([row], []);

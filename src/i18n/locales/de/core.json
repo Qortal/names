@@ -267,6 +267,7 @@
     "declined": "du hast in Qortal abgelehnt. Es wurde nichts gesendet",
     "ended_sent": "die Auktion von {{name}} ist geschlossen",
     "end_failed": "die Auktion konnte nicht beendet werden{{reason}}",
+    "has_bids": "jemand hat inzwischen geboten, daher wurde die Auktion nicht beendet",
     "settling": "die letzten Gebote werden geprüft, bevor das Ergebnis feststeht…",
     "incomplete": "diese Auktion hat mehr Gebote, als Names lesen kann, daher lässt sich ihr Ergebnis hier nicht bestimmen. Öffne sie in Q-Shop",
     "steps": {
@@ -289,6 +290,7 @@
       "primary_locked": "{{winner}} hat mit {{price}} QORT gewonnen, aber Qortal kann deinen primären Namen nicht verkaufen, solange du andere Namen besitzt. Verkaufe oder verschenke zuerst deine anderen Namen",
       "signed_sent": "unterschrieben und mit einer Q-Mail an {{winner}} geschickt",
       "list_sent": "gesendet. Sobald der nächste Block es bestätigt, kann {{winner}} den Namen kaufen",
+      "winner_changed": "das gewinnende Gebot hat sich inzwischen geändert, daher wurde nichts gesendet",
       "sign_errors": {
         "winner": "das Konto von {{winner}} wurde nicht gefunden. Versuche es später noch einmal",
         "own": "das Höchstgebot kommt von deinem eigenen Konto",

@@ -267,6 +267,7 @@
     "declined": "hai rifiutato in Qortal. Non è stato inviato nulla",
     "ended_sent": "l'asta di {{name}} è chiusa",
     "end_failed": "impossibile terminare l'asta{{reason}}",
+    "has_bids": "qualcuno ha offerto nel frattempo, quindi l'asta non è stata terminata",
     "settling": "controllo delle ultime offerte prima del risultato definitivo…",
     "incomplete": "quest'asta ha più offerte di quante Names ne possa leggere, quindi il suo risultato non si può stabilire qui. Aprila in Q-Shop",
     "steps": {
@@ -289,6 +290,7 @@
       "primary_locked": "{{winner}} ha vinto con {{price}} QORT, ma Qortal non può vendere il tuo nome principale finché hai altri nomi. Prima vendi o regala gli altri nomi",
       "signed_sent": "firmata e inviata a {{winner}}, con una Q-Mail",
       "list_sent": "inviato. Appena il prossimo blocco lo conferma, {{winner}} può comprarlo",
+      "winner_changed": "l'offerta vincente è cambiata nel frattempo, quindi non è stato inviato nulla",
       "sign_errors": {
         "winner": "account di {{winner}} non trovato. Riprova più tardi",
         "own": "l'offerta vincente è del tuo stesso account",
