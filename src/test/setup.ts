@@ -34,11 +34,11 @@ export function qortalCallsFor(action: string): Array<Record<string, unknown>> {
   return qortalCalls.filter((call) => call.action === action);
 }
 
+const HOUR_MS = 3_600_000;
 /**
  * How long the node's q-apps.js waits for an answer, by action. Every other
  * action has 30 seconds, however long the person takes to approve it in Hub.
  */
-const HOUR_MS = 3_600_000;
 const NODE_LIMITS: Record<string, number> = {
   GET_USER_ACCOUNT: HOUR_MS,
   SIGN_TRANSACTION: HOUR_MS,

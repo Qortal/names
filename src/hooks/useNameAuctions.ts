@@ -13,9 +13,10 @@ const RETRY_MS = 15_000;
 const NONE: readonly NameAuction[] = [];
 
 /**
- * The name auctions (Names' and Q-Shop's) that run, or ended within the week
- * they stay listed. Read at once, after this session changes one, and every
- * two minutes; a read that fails keeps what was there, and is tried again.
+ * The name auctions (Names' and Q-Shop's) that open later, run, or ended
+ * within the week they stay listed. Read at once, after this session changes
+ * one, and every two minutes; a read that fails keeps what was there, and is
+ * tried again.
  */
 export function useNameAuctions(enabled = true): readonly NameAuction[] {
   const version = useAtomValue(auctionsVersionAtom);
