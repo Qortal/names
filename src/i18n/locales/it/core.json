@@ -441,6 +441,7 @@
       "given": "ora è tuo",
       "expired": "l'offerta è scaduta",
       "taken": "ora è di qualcun altro",
+      "gone": "è stato rinominato: ora nessuno ha questo nome",
       "elsewhere": "in vendita a un altro prezzo, quindi l'offerta non può andare a buon fine",
       "unknown": "impossibile verificarlo"
     },
@@ -452,6 +453,7 @@
       "given_paid": "ora è suo: gli hai restituito i {{price}} QORT",
       "expired": "non accettato in tempo",
       "taken": "ora è di qualcun altro",
+      "gone": "è stato rinominato: ora nessuno ha questo nome",
       "elsewhere": "in vendita a un altro prezzo, quindi l'offerta non può andare a buon fine",
       "unknown": "impossibile verificarlo"
     },
@@ -511,6 +513,7 @@
         "given": "il nome ora è tuo",
         "expired": "l'offerta è scaduta il {{until}}: {{giver}} deve rifarla",
         "taken": "ora {{name}} è di qualcun altro",
+        "gone": "{{name}} è stato rinominato, quindi questa offerta non può andare a buon fine",
         "elsewhere": "il proprietario ha messo {{name}} in vendita a un altro prezzo, quindi questa offerta non può andare a buon fine",
         "unknown": "il tuo nodo non è riuscito a leggere {{name}}. Riprova più tardi"
       }

@@ -115,6 +115,7 @@ export interface Gift {
  * - expired: the giver still holds it and the 24 hours ran out;
  * - given: the recipient holds it;
  * - taken: someone else holds it;
+ * - gone: nobody holds it: it was renamed;
  * - elsewhere: the giver has it on sale at another price;
  * - unknown: Core couldn't say.
  */
@@ -124,6 +125,7 @@ export type GiftStatus =
   | 'expired'
   | 'given'
   | 'taken'
+  | 'gone'
   | 'elsewhere'
   | 'unknown';
 
@@ -201,6 +203,7 @@ export function giftStatus(
   now: number
 ): GiftStatus {
   if (!state) return 'unknown';
+  if (!state.owner) return 'gone';
   if (state.owner === gift.pkg.transferee.address) return 'given';
   if (state.owner !== gift.pkg.transferor.address) return 'taken';
   if (state.forSale) {
@@ -235,7 +238,8 @@ export async function lookupRecipient(input: string): Promise<RecipientLookup> {
       address = text;
     } else {
       const state = await fetchNameState(text);
-      if (!state) return { kind: 'unknown' };
+      if (!state) return { kind: 'error' };
+      if (!state.owner) return { kind: 'unknown' };
       address = state.owner;
       typedName = state.name;
     }

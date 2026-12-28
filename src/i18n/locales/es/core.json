@@ -441,6 +441,7 @@
       "given": "ya es tuyo",
       "expired": "la oferta caducó",
       "taken": "ahora lo tiene otra persona",
+      "gone": "se renombró: ya nadie tiene este nombre",
       "elsewhere": "a la venta por otro precio, así que la oferta no puede completarse",
       "unknown": "no se pudo comprobar"
     },
@@ -452,6 +453,7 @@
       "given_paid": "ya es suyo: le devolviste los {{price}} QORT",
       "expired": "no se aceptó a tiempo",
       "taken": "ahora lo tiene otra persona",
+      "gone": "se renombró: ya nadie tiene este nombre",
       "elsewhere": "a la venta por otro precio, así que la oferta no puede completarse",
       "unknown": "no se pudo comprobar"
     },
@@ -511,6 +513,7 @@
         "given": "el nombre ya es tuyo",
         "expired": "la oferta caducó el {{until}}: {{giver}} tiene que hacerla de nuevo",
         "taken": "ahora {{name}} es de otra persona",
+        "gone": "{{name}} se renombró, así que esta oferta no puede completarse",
         "elsewhere": "el dueño tiene {{name}} a la venta por otro precio, así que esta oferta no puede completarse",
         "unknown": "tu nodo no pudo leer {{name}}. Inténtalo más tarde"
       }

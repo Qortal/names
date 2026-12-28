@@ -108,11 +108,13 @@ export async function nameLostBy(tx: NameTx): Promise<string | null> {
   const holder = tx.type === 'BUY_NAME' ? tx.seller : tx.creatorAddress;
   if (!holder) return null;
   const state = await fetchNameState(tx.name);
-  if (state && ![holder, tx.creatorAddress].includes(state.owner))
+  if (state?.owner && ![holder, tx.creatorAddress].includes(state.owner))
     return tx.name;
   if (tx.type !== 'UPDATE_NAME') return null;
   const wanted = await fetchNameState(tx.newName);
-  return wanted && wanted.owner !== tx.creatorAddress ? tx.newName : null;
+  return wanted?.owner && wanted.owner !== tx.creatorAddress
+    ? tx.newName
+    : null;
 }
 
 /**

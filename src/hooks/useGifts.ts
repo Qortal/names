@@ -43,7 +43,7 @@ const EMPTY: GiftsState = {
 
 /** Whether nothing more can happen to it from this app. */
 function settled(view: GiftView, incoming: boolean): boolean {
-  if (view.status === 'expired' || view.status === 'taken') return true;
+  if (['expired', 'taken', 'gone'].includes(view.status)) return true;
   return view.status === 'given' && (incoming || view.payback !== null);
 }
 

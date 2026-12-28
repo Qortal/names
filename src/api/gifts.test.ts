@@ -107,6 +107,7 @@ describe("a gift package, in Q-Assets' format", () => {
     expect(giftStatus(g, state(GIVER, true, 9), NOW)).toBe('elsewhere');
     expect(giftStatus(g, state(TAKER), NOW)).toBe('given');
     expect(giftStatus(g, state(OTHER), NOW)).toBe('taken');
+    expect(giftStatus(g, state(''), NOW)).toBe('gone');
     expect(giftStatus(g, null, NOW)).toBe('unknown');
   });
 });
@@ -270,6 +271,8 @@ describe('finding the recipient', () => {
         )
     );
     expect(await lookupRecipient('nobody')).toEqual({ kind: 'unknown' });
+    mockFetchRoute('/names/busy', () => new Response('', { status: 503 }));
+    expect(await lookupRecipient('busy')).toEqual({ kind: 'error' });
     expect(await lookupRecipient(GIVER)).toEqual({ kind: 'unknown' });
     expect(await lookupRecipient(OTHER)).toEqual({
       kind: 'found',
@@ -510,6 +513,14 @@ describe("the recipient's side", () => {
             error: 401,
             message: 'name unknown',
           }),
+        'changed_hands',
+      ],
+      [
+        () =>
+          mockFetchRoute(
+            '/names/spare',
+            () => new Response('', { status: 503 })
+          ),
         'node',
       ],
     ];

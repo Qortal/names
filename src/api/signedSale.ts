@@ -283,6 +283,7 @@ export async function listSignedSale(args: {
   for (;;) {
     if (!alive()) return { kind: 'stopped' };
     const state = await fetchNameState(name);
+    if (state && !state.owner) return fail('changed_hands');
     if (state && state.owner !== seller) return fail('bought_first');
     if (atPrice(state)) return { kind: 'listed' };
     if (now() >= deadline) return fail('slow');

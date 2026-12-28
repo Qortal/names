@@ -441,6 +441,7 @@
       "given": "il est à vous",
       "expired": "l'offre a expiré",
       "taken": "quelqu'un d'autre le détient maintenant",
+      "gone": "il a été renommé : plus personne n'a ce nom",
       "elsewhere": "en vente à un autre prix : l'offre ne peut pas aboutir",
       "unknown": "impossible à vérifier"
     },
@@ -452,6 +453,7 @@
       "given_paid": "il lui appartient : vous avez renvoyé les {{price}} QORT",
       "expired": "pas accepté à temps",
       "taken": "quelqu'un d'autre le détient maintenant",
+      "gone": "il a été renommé : plus personne n'a ce nom",
       "elsewhere": "en vente à un autre prix : l'offre ne peut pas aboutir",
       "unknown": "impossible à vérifier"
     },
@@ -511,6 +513,7 @@
         "given": "le nom est à vous",
         "expired": "l'offre a expiré le {{until}} : {{giver}} doit la refaire",
         "taken": "quelqu'un d'autre détient {{name}} maintenant",
+        "gone": "{{name}} a été renommé : cette offre ne peut pas aboutir",
         "elsewhere": "le propriétaire a mis {{name}} en vente à un autre prix : cette offre ne peut pas aboutir",
         "unknown": "votre nœud n'a pas pu lire {{name}}. Réessayez plus tard"
       }

@@ -441,6 +441,7 @@
       "given": "yours now",
       "expired": "the offer ran out",
       "taken": "someone else holds it now",
+      "gone": "it was renamed: nobody has this name now",
       "elsewhere": "on sale at another price, so the offer can't go through",
       "unknown": "couldn't check it"
     },
@@ -452,6 +453,7 @@
       "given_paid": "theirs now: you sent the {{price}} QORT back",
       "expired": "not accepted in time",
       "taken": "someone else holds it now",
+      "gone": "it was renamed: nobody has this name now",
       "elsewhere": "on sale at another price, so the offer can't go through",
       "unknown": "couldn't check it"
     },
@@ -511,6 +513,7 @@
         "given": "the name is yours now",
         "expired": "the offer ran out on {{until}}: {{giver}} has to make it again",
         "taken": "someone else holds {{name}} now",
+        "gone": "{{name}} was renamed, so this offer can't go through",
         "elsewhere": "the owner has {{name}} on sale at another price, so this offer can't go through",
         "unknown": "your node couldn't read {{name}}. Try again later"
       }
