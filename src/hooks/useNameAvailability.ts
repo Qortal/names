@@ -1,5 +1,7 @@
+import { useAtomValue } from 'jotai';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Availability } from '../interfaces';
+import { namesOnTheirWayAtom } from '../state/global/names';
 import {
   looksLikeAddress,
   nameProblem,
@@ -9,8 +11,8 @@ import {
 
 export type NameCheck = {
   status: Availability;
-  /** Why the name is INVALID. */
-  problem: NameProblem | 'address' | 'same' | null;
+  /** Why the name is INVALID; waiting: this account already sent for it. */
+  problem: NameProblem | 'address' | 'same' | 'waiting' | null;
   /** The registered name a NOT_AVAILABLE name matches (it may be spelt differently). */
   takenBy: string | null;
   /** The spelling Core would accept, when the problem is the form. */
@@ -73,6 +75,10 @@ export function useNameAvailability(
   const [check, setCheck] = useState<NameCheck>(EMPTY);
   const [attempt, setAttempt] = useState(0);
   const ticketRef = useRef(0);
+  // Core knows a name only once it is in a block.
+  const onItsWay = useAtomValue(namesOnTheirWayAtom).has(
+    name.trim().toLowerCase()
+  );
 
   useEffect(() => {
     const typed = name.trim();
@@ -95,6 +101,10 @@ export function useNameAvailability(
       setCheck({ ...EMPTY, status: Availability.INVALID, problem: 'same' });
       return;
     }
+    if (onItsWay) {
+      setCheck({ ...EMPTY, status: Availability.INVALID, problem: 'waiting' });
+      return;
+    }
     setCheck({ ...EMPTY, status: Availability.LOADING });
     const handle = setTimeout(async () => {
       let result: NameCheck;
@@ -107,7 +117,7 @@ export function useNameAvailability(
       if (ticketRef.current === ticket) setCheck(result);
     }, delayMs);
     return () => clearTimeout(handle);
-  }, [name, currentName, delayMs, attempt]);
+  }, [name, currentName, delayMs, attempt, onItsWay]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 

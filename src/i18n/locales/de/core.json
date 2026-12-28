@@ -46,6 +46,7 @@
     "name_is_address": "ein Name darf keine Qortal-Adresse sein",
     "name_looks_like": "{{name}} sieht {{taken}} zu ähnlich, das bereits registriert ist",
     "name_unchanged": "so wird der Name jetzt schon geschrieben",
+    "name_waiting": "{{name}} ist schon unterwegs: der Name wartet auf den nächsten Block",
     "check_failed": "der Name konnte nicht geprüft werden",
     "rules_hint": "{{min}} bis {{max}} Zeichen. Namen, die gleich aussehen, gelten als derselbe Name.",
     "use_suggestion": "„{{suggestion}}“ verwenden",

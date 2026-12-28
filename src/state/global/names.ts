@@ -252,6 +252,16 @@ export const allSortedPendingTxsAtom = atom((get) => {
   return allTxs.sort((a, b) => b.timestamp - a.timestamp);
 });
 
+/** Names the account registers or renames to, in lower case. */
+export const namesOnTheirWayAtom = atom((get) => {
+  const { REGISTER_NAME = {}, UPDATE_NAME = {} } = get(pendingTxsAtom);
+  return new Set(
+    [...Object.values(REGISTER_NAME), ...Object.values(UPDATE_NAME)].map((tx) =>
+      (tx.type === 'UPDATE_NAME' ? tx.newName : tx.name).toLowerCase()
+    )
+  );
+});
+
 export const refreshAtom = atom(0);
 
 /**

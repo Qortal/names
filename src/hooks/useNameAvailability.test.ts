@@ -1,6 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createStore, Provider } from 'jotai';
+import { createElement, type ReactNode } from 'react';
 import { Availability } from '../interfaces';
+import { trackTxAtom, type NameTx } from '../state/global/names';
 import { fetchCalls, fetchCallsFor, mockFetchRoute } from '../test/setup';
 import { checkName, useNameAvailability } from './useNameAvailability';
 
@@ -150,6 +153,51 @@ describe('useNameAvailability', () => {
     act(() => result.current.retry());
     await waitFor(() =>
       expect(result.current.status).toBe(Availability.AVAILABLE)
+    );
+  });
+});
+
+describe('a name this account already sent for', () => {
+  const checkWith = (txs: object[], name: string, currentName?: string) => {
+    const store = createStore();
+    for (const tx of txs) store.set(trackTxAtom, tx as NameTx);
+    return renderHook(() => useNameAvailability(name, currentName, 10), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(Provider, { store }, children),
+    }).result;
+  };
+
+  it('is not free while it waits for its block', async () => {
+    // Core knows it only from its block on.
+    mockFetchRoute('/names/', unknown);
+    const registering = {
+      type: 'REGISTER_NAME',
+      name: 'Newname',
+      signature: 'a',
+    };
+    const renaming = {
+      type: 'UPDATE_NAME',
+      name: 'bob',
+      newName: 'robert',
+      signature: 'b',
+    };
+    const txs = [registering, renaming];
+    expect(checkWith(txs, 'newname').current).toMatchObject({
+      status: Availability.INVALID,
+      problem: 'waiting',
+    });
+    expect(checkWith(txs, 'robert', 'alice').current).toMatchObject({
+      status: Availability.INVALID,
+      problem: 'waiting',
+    });
+    expect(fetchCallsFor('/names/')).toEqual([]);
+    // Listing a name says nothing about who can register what.
+    const other = checkWith(
+      [...txs, { type: 'SELL_NAME', name: 'carol', signature: 'c' }],
+      'carol'
+    );
+    await waitFor(() =>
+      expect(other.current.status).toBe(Availability.AVAILABLE)
     );
   });
 });
