@@ -27,6 +27,7 @@
     "buy": "acquista",
     "choose_image": "scegli immagine",
     "retry": "riprova",
+    "check_again": "controlla di nuovo",
     "confirm_buy": "compra per {{price}} QORT"
   },
   "new_name": {
@@ -199,6 +200,7 @@
       "how": "come venderlo",
       "at_price": "a un prezzo",
       "auction": "asta",
+      "offered": "{{name}} è offerto a {{recipient}} fino a {{until}}. Potrebbe accettarlo mentre altri fanno offerte, quindi si può mettere all'asta dopo",
       "starting_bid": "offerta iniziale",
       "starting_bid_hint": "la prima offerta più bassa. Ogni offerta successiva deve superare l'ultima di un piccolo passo",
       "ends": "termina",
@@ -434,13 +436,16 @@
     "pay_back": "restituisci {{price}} QORT",
     "paying": "restituzione del prezzo…",
     "paid": "pagamento inviato",
+    "paid_already": "era già stato restituito, quindi ora non è stato inviato nulla",
     "pay_failed": "impossibile inviare il pagamento",
+    "pay_unchecked": "il tuo nodo non ha saputo dire se era già stato restituito, quindi non è stato inviato nulla. Riprova",
     "in": {
       "open": "{{price}} QORT · fino a {{until}}",
       "listed": "in vendita per te a {{price}} QORT: compralo ora",
       "given": "ora è tuo",
       "expired": "l'offerta è scaduta",
       "taken": "ora è di qualcun altro",
+      "gone": "è stato rinominato: ora nessuno ha questo nome",
       "elsewhere": "in vendita a un altro prezzo, quindi l'offerta non può andare a buon fine",
       "unknown": "impossibile verificarlo"
     },
@@ -448,10 +453,12 @@
       "open": "in attesa che lo accetti · {{price}} QORT · fino a {{until}}",
       "listed": "in vendita a {{price}} QORT, pronto per l'acquisto",
       "given": "ora è suo",
-      "given_unpaid": "ora è suo: ti ha pagato {{price}} QORT",
-      "given_paid": "ora è suo: gli hai restituito i {{price}} QORT",
+      "given_unpaid": "accettato: ti ha pagato {{price}} QORT",
+      "given_paid": "accettato: gli hai restituito i {{price}} QORT",
+      "unchecked": "impossibile verificare i pagamenti",
       "expired": "non accettato in tempo",
       "taken": "ora è di qualcun altro",
+      "gone": "è stato rinominato: ora nessuno ha questo nome",
       "elsewhere": "in vendita a un altro prezzo, quindi l'offerta non può andare a buon fine",
       "unknown": "impossibile verificarlo"
     },
@@ -511,6 +518,7 @@
         "given": "il nome ora è tuo",
         "expired": "l'offerta è scaduta il {{until}}: {{giver}} deve rifarla",
         "taken": "ora {{name}} è di qualcun altro",
+        "gone": "{{name}} è stato rinominato, quindi questa offerta non può andare a buon fine",
         "elsewhere": "il proprietario ha messo {{name}} in vendita a un altro prezzo, quindi questa offerta non può andare a buon fine",
         "unknown": "il tuo nodo non è riuscito a leggere {{name}}. Riprova più tardi"
       }

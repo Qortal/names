@@ -22,6 +22,7 @@ import type {
 import { useAmountProblem } from '../../hooks/useAmountProblem';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { useNow } from '../../hooks/useNow';
+import { useOpenOffer } from '../../hooks/useOpenOffer';
 import {
   auctionFromForm,
   defaultAuctionValues,
@@ -29,7 +30,7 @@ import {
   type SaleChoice,
 } from '../../utils/auctionForm';
 import { MAX_AUCTION_DAYS, MAX_BID } from '../../utils/auctionRules';
-import { formatQort } from '../../utils/format';
+import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { priceOf, readTypedPrice } from '../../utils/hubPrice';
 import { amountOf } from '../../utils/typedAmount';
 import { AuctionFields } from './AuctionFields';
@@ -119,6 +120,11 @@ export const SellNameModal = ({
   const now = useNow(60_000);
   const isOpen = modalFunctionsSellName?.isShow;
   const name = String(modalFunctionsSellName?.data ?? '');
+  // Whoever a gift is offered to can take the name while people bid on it.
+  const offer = useOpenOffer(name, Boolean(isOpen) && how === 'auction');
+  const offeredTo =
+    offer?.pkg.transferee.name ??
+    shortAddress(offer?.pkg.transferee.address ?? '');
   useEffect(() => {
     if (!isOpen) return;
     setHow('price');
@@ -246,6 +252,17 @@ export const SellNameModal = ({
               </Typography>
             ) : null}
           </>
+        ) : offer ? (
+          <Alert severity="info">
+            {strikeNames(
+              t('core:auction.form.offered', {
+                name,
+                recipient: offeredTo,
+                until: formatDateTime(offer.until),
+              }),
+              [name, offeredTo]
+            )}
+          </Alert>
         ) : (
           <AuctionFields
             name={name}
@@ -265,11 +282,13 @@ export const SellNameModal = ({
         ) : null}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-        {sends ? <SendsLine id="sell-name-sends">{sends}</SendsLine> : null}
+        {sends && !offer ? (
+          <SendsLine id="sell-name-sends">{sends}</SendsLine>
+        ) : null}
         <Button
           color="primary"
           variant="contained"
-          disabled={how === 'price' && !isValid}
+          disabled={how === 'price' ? !isValid : offer !== null}
           aria-describedby={sends ? 'sell-name-sends' : undefined}
           onClick={submit}
         >

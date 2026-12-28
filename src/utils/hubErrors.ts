@@ -32,3 +32,8 @@ export function isHubDecline(error: unknown): boolean {
     return true;
   return DECLINE.test(hubMessage(error));
 }
+
+/** The node's q-apps.js stopped waiting for an answer: what became of the request is open. */
+export function isHubTimeout(error: unknown): boolean {
+  return /timed out/i.test(hubMessage(error));
+}

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchCallsFor,
   mockFetchRoute,
@@ -9,8 +9,6 @@ import { base58Decode, base58Encode } from '../utils/base58';
 import { decodeSellName, TX_EXPIRY_MS } from '../utils/sellNameTx';
 import {
   abbreviateAddress,
-  findGiftPurchase,
-  findPayback,
   GIFT_MARGIN_MS,
   giftFromPackage,
   giftIdentifier,
@@ -107,6 +105,7 @@ describe("a gift package, in Q-Assets' format", () => {
     expect(giftStatus(g, state(GIVER, true, 9), NOW)).toBe('elsewhere');
     expect(giftStatus(g, state(TAKER), NOW)).toBe('given');
     expect(giftStatus(g, state(OTHER), NOW)).toBe('taken');
+    expect(giftStatus(g, state(''), NOW)).toBe('gone');
     expect(giftStatus(g, null, NOW)).toBe('unknown');
   });
 });
@@ -270,6 +269,8 @@ describe('finding the recipient', () => {
         )
     );
     expect(await lookupRecipient('nobody')).toEqual({ kind: 'unknown' });
+    mockFetchRoute('/names/busy', () => new Response('', { status: 503 }));
+    expect(await lookupRecipient('busy')).toEqual({ kind: 'error' });
     expect(await lookupRecipient(GIVER)).toEqual({ kind: 'unknown' });
     expect(await lookupRecipient(OTHER)).toEqual({
       kind: 'found',
@@ -360,67 +361,82 @@ describe("reading an account's gifts", () => {
       '/arbitrary/resources/searchsimple?service=DOCUMENT_PRIVATE&identifier=nba-transfer-&prefix=true&limit=100&offset=0&reverse=true'
     );
   });
-});
 
-describe('purchase and payment back', () => {
-  it('finds the recipient buying it from the giver at the price', async () => {
-    const g = gift();
-    mockFetchRoute('/transactions/search', (url) =>
-      url.searchParams.get('txType') === 'BUY_NAME'
-        ? [
-            {
-              signature: 'other-price',
-              timestamp: NOW + 10,
-              blockHeight: 5,
-              creatorAddress: TAKER,
-              seller: GIVER,
-              name: 'spare',
-              amount: '3.00000000',
-            },
-            {
-              signature: 'bought',
-              timestamp: NOW + 20,
-              blockHeight: 6,
-              creatorAddress: TAKER,
-              seller: GIVER,
-              name: 'spare',
-              amount: '2.50000000',
-            },
-          ]
-        : [
-            {
-              signature: 'old',
-              timestamp: NOW,
-              blockHeight: 1,
-              creatorAddress: GIVER,
-              recipient: TAKER,
-              amount: '2.50000000',
-            },
-            {
-              signature: 'back',
-              timestamp: NOW + 30,
-              creatorAddress: GIVER,
-              recipient: TAKER,
-              amount: '2.50000000',
-            },
-          ]
+  const namesOf = async () =>
+    (await loadGifts(TAKER)).incoming.map((g) => g.pkg.transferName);
+
+  it("opens one later that couldn't be opened, without holding up the others", async () => {
+    const fetch = vi.fn();
+    mockQortalRequest('FETCH_QDN_RESOURCE', (request) => {
+      if (String(request.identifier).endsWith('-spare')) return fetch();
+      return `enc:${String(request.identifier)}`;
+    });
+    // The node has the row, and is still getting the file.
+    fetch.mockRejectedValueOnce('The request timed out');
+    expect(await namesOf()).toEqual([]);
+
+    vi.useFakeTimers();
+    try {
+      let arrives: (file: string) => void = () => {};
+      fetch.mockReturnValueOnce(
+        new Promise<string>((resolve) => {
+          arrives = resolve;
+        })
+      );
+      const slow = loadGifts(TAKER);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await slow).incoming).toEqual([]);
+      expect((await slow).outgoing).toHaveLength(1);
+      arrives('enc:nba-transfer-qgixxxx-qrexxxx-20261219-spare');
+      await vi.advanceTimersByTimeAsync(100);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await namesOf()).toEqual(['spare']);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('finds every gift of an account that got many', async () => {
+    const names = Array.from({ length: 45 }, (_, i) => `name${i}`);
+    for (const name of names)
+      packages[`nba-transfer-qgixxxx-qrexxxx-20261219-${name}`] = giftPackage(
+        name,
+        1
+      );
+    mockFetchRoute(
+      '/arbitrary/resources/searchsimple',
+      names.map((name) => ({
+        name: 'Giver',
+        identifier: `nba-transfer-qgixxxx-qrexxxx-20261219-${name}`,
+        size: 1300,
+        created: NOW,
+      }))
     );
-    expect(await findGiftPurchase(g)).toEqual({
-      signature: 'bought',
-      timestamp: NOW + 20,
-      confirmed: true,
-    });
-    expect(await findPayback(g, NOW + 20)).toEqual({
-      signature: 'back',
-      timestamp: NOW + 30,
-      confirmed: false,
-    });
-    expect(await findPayback(g, NOW + 31)).toBeNull();
-    expect(fetchCallsFor('/transactions/search')).toEqual([
-      `/transactions/search?txType=BUY_NAME&address=${TAKER}&confirmationStatus=CONFIRMED&limit=50&reverse=true`,
-      `/transactions/search?txType=PAYMENT&address=${GIVER}&confirmationStatus=BOTH&limit=50&reverse=true`,
-      `/transactions/search?txType=PAYMENT&address=${GIVER}&confirmationStatus=BOTH&limit=50&reverse=true`,
+    expect(await namesOf()).toEqual(names);
+  });
+
+  it("isn't misled by a copy somebody else published", async () => {
+    packages['nba-transfer-qgixxxx-qrexxxx-20261219-copied'] = forMe;
+    mockFetchRoute('/arbitrary/resources/searchsimple', [
+      {
+        name: 'Mallory',
+        identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-copied',
+        size: 1300,
+        created: NOW + 1,
+      },
+      {
+        name: 'Giver',
+        identifier: 'nba-transfer-qgixxxx-qrexxxx-20261219-spare',
+        size: 1300,
+        created: NOW,
+      },
     ]);
+    expect(await namesOf()).toEqual(['spare']);
+  });
+
+  it("drops no gift because the node couldn't say whose it is", async () => {
+    mockFetchRoute('/names/Giver', () => new Response('', { status: 503 }));
+    await expect(loadGifts(TAKER)).rejects.toThrow();
   });
 });
 
@@ -510,6 +526,14 @@ describe("the recipient's side", () => {
             error: 401,
             message: 'name unknown',
           }),
+        'changed_hands',
+      ],
+      [
+        () =>
+          mockFetchRoute(
+            '/names/spare',
+            () => new Response('', { status: 503 })
+          ),
         'node',
       ],
     ];

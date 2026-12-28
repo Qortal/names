@@ -27,6 +27,7 @@
     "buy": "comprar",
     "choose_image": "elegir imagen",
     "retry": "reintentar",
+    "check_again": "comprobar de nuevo",
     "confirm_buy": "comprar por {{price}} QORT"
   },
   "new_name": {
@@ -199,6 +200,7 @@
       "how": "cómo venderlo",
       "at_price": "a un precio",
       "auction": "subasta",
+      "offered": "{{name}} está ofrecido a {{recipient}} hasta {{until}}. Podría aceptarlo mientras otros pujan, así que se puede subastar después",
       "starting_bid": "puja inicial",
       "starting_bid_hint": "la primera puja más baja. Cada puja siguiente debe superar a la anterior por un pequeño margen",
       "ends": "termina",
@@ -434,13 +436,16 @@
     "pay_back": "devolver {{price}} QORT",
     "paying": "devolviendo el precio…",
     "paid": "pago enviado",
+    "paid_already": "ya se había devuelto, así que ahora no se envió nada",
     "pay_failed": "no se pudo enviar el pago",
+    "pay_unchecked": "tu nodo no pudo decir si ya se había devuelto, así que no se envió nada. Inténtalo de nuevo",
     "in": {
       "open": "{{price}} QORT · hasta {{until}}",
       "listed": "a la venta para ti por {{price}} QORT: cómpralo ya",
       "given": "ya es tuyo",
       "expired": "la oferta caducó",
       "taken": "ahora lo tiene otra persona",
+      "gone": "se renombró: ya nadie tiene este nombre",
       "elsewhere": "a la venta por otro precio, así que la oferta no puede completarse",
       "unknown": "no se pudo comprobar"
     },
@@ -448,10 +453,12 @@
       "open": "esperando que lo acepte · {{price}} QORT · hasta {{until}}",
       "listed": "a la venta por {{price}} QORT para que lo compre",
       "given": "ya es suyo",
-      "given_unpaid": "ya es suyo: te pagó {{price}} QORT",
-      "given_paid": "ya es suyo: le devolviste los {{price}} QORT",
+      "given_unpaid": "aceptado: te pagó {{price}} QORT",
+      "given_paid": "aceptado: le devolviste los {{price}} QORT",
+      "unchecked": "no se pudieron comprobar los pagos",
       "expired": "no se aceptó a tiempo",
       "taken": "ahora lo tiene otra persona",
+      "gone": "se renombró: ya nadie tiene este nombre",
       "elsewhere": "a la venta por otro precio, así que la oferta no puede completarse",
       "unknown": "no se pudo comprobar"
     },
@@ -511,6 +518,7 @@
         "given": "el nombre ya es tuyo",
         "expired": "la oferta caducó el {{until}}: {{giver}} tiene que hacerla de nuevo",
         "taken": "ahora {{name}} es de otra persona",
+        "gone": "{{name}} se renombró, así que esta oferta no puede completarse",
         "elsewhere": "el dueño tiene {{name}} a la venta por otro precio, así que esta oferta no puede completarse",
         "unknown": "tu nodo no pudo leer {{name}}. Inténtalo más tarde"
       }

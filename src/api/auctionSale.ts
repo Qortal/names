@@ -277,7 +277,7 @@ export async function signSaleFor(args: {
   let buyer: { address: string; publicKey: string };
   try {
     const state = await fetchNameState(winner.bidder);
-    const account = state ? await accountOf(state.owner) : null;
+    const account = state?.owner ? await accountOf(state.owner) : null;
     if (!state || !account?.publicKey)
       return { kind: 'failed', reason: 'winner' };
     buyer = { address: state.owner, publicKey: account.publicKey };

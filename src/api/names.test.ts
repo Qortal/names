@@ -14,6 +14,7 @@ import {
   FOR_SALE_PAGE,
   AVATAR_BATCH,
   checkAvatars,
+  fetchNameState,
   forgetAvatar,
   getUnitFee,
   knownAvatar,
@@ -114,6 +115,30 @@ describe('account names', () => {
   it('throws rather than report no names when the answer is not a list', async () => {
     mockQortalRequest('GET_ACCOUNT_NAMES', { error: 'node offline' });
     await expect(fetchAccountNames('Q1')).rejects.toThrow(/unexpected/);
+  });
+});
+
+describe("a name's state", () => {
+  it('tells a name nobody has from one the node could not check', async () => {
+    mockFetchRoute(
+      '/names/',
+      () =>
+        new Response(JSON.stringify({ error: 401, message: 'name unknown' }), {
+          status: 404,
+        })
+    );
+    expect(await fetchNameState('renamed')).toEqual({
+      name: 'renamed',
+      owner: '',
+      forSale: false,
+      price: null,
+    });
+    mockFetchRoute('/names/', () => new Response('busy', { status: 503 }));
+    expect(await fetchNameState('renamed')).toBeNull();
+    mockFetchRoute('/names/', () => {
+      throw new Error('Failed to fetch');
+    });
+    expect(await fetchNameState('renamed')).toBeNull();
   });
 });
 

@@ -27,6 +27,7 @@
     "buy": "kaufen",
     "choose_image": "Bild auswählen",
     "retry": "erneut versuchen",
+    "check_again": "erneut prüfen",
     "confirm_buy": "für {{price}} QORT kaufen"
   },
   "new_name": {
@@ -199,6 +200,7 @@
       "how": "wie du ihn verkaufst",
       "at_price": "zu einem Preis",
       "auction": "Auktion",
+      "offered": "{{name}} ist bis {{until}} {{recipient}} angeboten. Der Name könnte während der Auktion angenommen werden, daher kannst du ihn erst danach versteigern",
       "starting_bid": "Startgebot",
       "starting_bid_hint": "das niedrigste erste Gebot. Jedes weitere Gebot muss das letzte um einen kleinen Schritt übertreffen",
       "ends": "endet",
@@ -434,13 +436,16 @@
     "pay_back": "{{price}} QORT zurücksenden",
     "paying": "Preis wird zurückgesendet…",
     "paid": "Zahlung gesendet",
+    "paid_already": "das wurde schon zurückgesendet, daher wurde jetzt nichts gesendet",
     "pay_failed": "die Zahlung konnte nicht gesendet werden",
+    "pay_unchecked": "dein Knoten konnte nicht sagen, ob es schon zurückgesendet wurde, daher wurde nichts gesendet. Versuche es noch einmal",
     "in": {
       "open": "{{price}} QORT · bis {{until}}",
       "listed": "für dich zum Verkauf für {{price}} QORT: jetzt kaufen",
       "given": "gehört jetzt dir",
       "expired": "das Angebot ist abgelaufen",
       "taken": "jetzt gehört er jemand anderem",
+      "gone": "er wurde umbenannt: diesen Namen hat jetzt niemand mehr",
       "elsewhere": "zu einem anderen Preis im Verkauf, daher geht das Angebot nicht durch",
       "unknown": "konnte nicht geprüft werden"
     },
@@ -448,10 +453,12 @@
       "open": "wartet auf Annahme · {{price}} QORT · bis {{until}}",
       "listed": "steht für {{price}} QORT zum Kauf bereit",
       "given": "gehört jetzt dem Empfänger",
-      "given_unpaid": "gehört jetzt dem Empfänger, der dir {{price}} QORT gezahlt hat",
-      "given_paid": "gehört jetzt dem Empfänger: du hast die {{price}} QORT zurückgesendet",
+      "given_unpaid": "angenommen: du hast {{price}} QORT dafür bekommen",
+      "given_paid": "angenommen: du hast die {{price}} QORT zurückgesendet",
+      "unchecked": "die Zahlungen dafür konnten nicht geprüft werden",
       "expired": "nicht rechtzeitig angenommen",
       "taken": "jetzt gehört er jemand anderem",
+      "gone": "er wurde umbenannt: diesen Namen hat jetzt niemand mehr",
       "elsewhere": "zu einem anderen Preis im Verkauf, daher geht das Angebot nicht durch",
       "unknown": "konnte nicht geprüft werden"
     },
@@ -511,6 +518,7 @@
         "given": "der Name gehört jetzt dir",
         "expired": "das Angebot ist am {{until}} abgelaufen: {{giver}} muss es neu machen",
         "taken": "jetzt gehört {{name}} jemand anderem",
+        "gone": "{{name}} wurde umbenannt, daher geht dieses Angebot nicht durch",
         "elsewhere": "der Besitzer hat {{name}} zu einem anderen Preis zum Verkauf gestellt, daher geht dieses Angebot nicht durch",
         "unknown": "dein Knoten konnte {{name}} nicht lesen. Versuche es später noch einmal"
       }

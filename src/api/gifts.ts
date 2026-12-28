@@ -31,7 +31,12 @@ import {
   TX_EXPIRY_MS,
   type SellNameTx,
 } from '../utils/sellNameTx';
-import { fetchNameState, primaryNameOf, type NameState } from './names';
+import {
+  fetchNameState,
+  limiter,
+  primaryNameOf,
+  type NameState,
+} from './names';
 import {
   accountOf,
   coreText,
@@ -62,8 +67,10 @@ const TOMBSTONE_SIZE = 1;
 export const GIFT_MARGIN_MS = 10 * 60_000;
 const SEARCH_PAGE = 100;
 const SEARCH_MAX_PAGES = 5;
-/** The most packages opened per load, newest first. */
-const MAX_OPENED = 20;
+/** The most packages opened for an account, newest first. */
+const MAX_OPENED = 100;
+/** How long a package the node is still getting may hold up the others. */
+const OPEN_WAIT_MS = 10_000;
 const ADDRESS = /^Q[1-9A-HJ-NP-Za-km-z]{33}$/;
 
 export interface GiftParty {
@@ -115,6 +122,7 @@ export interface Gift {
  * - expired: the giver still holds it and the 24 hours ran out;
  * - given: the recipient holds it;
  * - taken: someone else holds it;
+ * - gone: nobody holds it: it was renamed;
  * - elsewhere: the giver has it on sale at another price;
  * - unknown: Core couldn't say.
  */
@@ -124,6 +132,7 @@ export type GiftStatus =
   | 'expired'
   | 'given'
   | 'taken'
+  | 'gone'
   | 'elsewhere'
   | 'unknown';
 
@@ -201,6 +210,7 @@ export function giftStatus(
   now: number
 ): GiftStatus {
   if (!state) return 'unknown';
+  if (!state.owner) return 'gone';
   if (state.owner === gift.pkg.transferee.address) return 'given';
   if (state.owner !== gift.pkg.transferor.address) return 'taken';
   if (state.forSale) {
@@ -235,7 +245,8 @@ export async function lookupRecipient(input: string): Promise<RecipientLookup> {
       address = text;
     } else {
       const state = await fetchNameState(text);
-      if (!state) return { kind: 'unknown' };
+      if (!state) return { kind: 'error' };
+      if (!state.owner) return { kind: 'unknown' };
       address = state.owner;
       typedName = state.name;
     }
@@ -348,20 +359,6 @@ export async function giveName(args: {
 /** Gifts made in this session, shown until the search has them. */
 const sentGifts: Gift[] = [];
 
-/**
- * Gifts whose price this session sent back. The payment can take a moment to
- * show in a search, and until then the gift must not offer to pay again.
- */
-const paidBack = new Set<string>();
-
-export function notePaidBack(gift: Gift): void {
-  paidBack.add(gift.pkg.packageIdentifier);
-}
-
-export function isPaidBack(gift: Gift): boolean {
-  return paidBack.has(gift.pkg.packageIdentifier);
-}
-
 // ------------------------------------------------------------ reading
 
 const rowKey = (row: GiftRow) =>
@@ -401,32 +398,37 @@ export async function searchGiftRows(): Promise<GiftRow[]> {
   return rows;
 }
 
-/** Fetches and decrypts a package (only its two parties can). */
+/**
+ * Fetches and decrypts a package (only its two parties can). Null when it
+ * holds no gift; throws when it can't be opened now, such as while the node
+ * is still getting the file.
+ */
 async function openGift(row: GiftRow): Promise<Gift | null> {
+  const answer: unknown = await qortalRequest({
+    action: 'FETCH_QDN_RESOURCE',
+    name: row.name,
+    service: GIFT_SERVICE,
+    identifier: row.identifier,
+    encoding: 'base64',
+  });
+  const record = answer as { data64?: unknown; base64?: unknown } | null;
+  const encrypted =
+    typeof answer === 'string'
+      ? answer
+      : typeof record?.data64 === 'string'
+        ? record.data64
+        : typeof record?.base64 === 'string'
+          ? record.base64
+          : '';
+  if (!encrypted) throw new Error('The package came empty');
+  if (encrypted.trim() === TOMBSTONE_BASE64) return null;
+  const decrypted: unknown = await qortalRequest({
+    action: 'DECRYPT_DATA',
+    encryptedData: encrypted,
+  });
+  if (typeof decrypted !== 'string' || !decrypted) return null;
+  if (decrypted.trim() === TOMBSTONE_BASE64) return null;
   try {
-    const answer: unknown = await qortalRequest({
-      action: 'FETCH_QDN_RESOURCE',
-      name: row.name,
-      service: GIFT_SERVICE,
-      identifier: row.identifier,
-      encoding: 'base64',
-    });
-    const record = answer as { data64?: unknown; base64?: unknown } | null;
-    const encrypted =
-      typeof answer === 'string'
-        ? answer
-        : typeof record?.data64 === 'string'
-          ? record.data64
-          : typeof record?.base64 === 'string'
-            ? record.base64
-            : '';
-    if (!encrypted || encrypted.trim() === TOMBSTONE_BASE64) return null;
-    const decrypted: unknown = await qortalRequest({
-      action: 'DECRYPT_DATA',
-      encryptedData: encrypted,
-    });
-    if (typeof decrypted !== 'string' || !decrypted) return null;
-    if (decrypted.trim() === TOMBSTONE_BASE64) return null;
     return giftFromPackage(row, base64ToJson(decrypted));
   } catch {
     return null;
@@ -435,21 +437,34 @@ async function openGift(row: GiftRow): Promise<Gift | null> {
 
 /** Opened packages by row, for the session: a package doesn't change without a new row. */
 const openedGifts = new Map<string, Promise<Gift | null>>();
+const openQueue = limiter(6);
 
+/** The gift in a package, or null: when it holds none, or can't be opened now. */
 export function readGift(row: GiftRow): Promise<Gift | null> {
   const key = rowKey(row);
   let pending = openedGifts.get(key);
   if (!pending) {
-    pending = openGift(row);
+    pending = openQueue(() => openGift(row)).catch(() => {
+      // The next read tries again.
+      openedGifts.delete(key);
+      return null;
+    });
     openedGifts.set(key, pending);
   }
   return pending;
 }
 
+/** What it resolves to, or null when that takes longer than `ms`. */
+function within<T>(pending: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    pending.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 export function resetGiftCaches(): void {
   openedGifts.clear();
   sentGifts.length = 0;
-  paidBack.clear();
 }
 
 /**
@@ -465,31 +480,32 @@ export async function loadGifts(
   const rows = (await searchGiftRows())
     .filter((row) => row.identifier.toLowerCase().includes(key))
     .slice(0, MAX_OPENED);
-  const opened = await Promise.all(rows.map((row) => readGift(row)));
-  const gifts: Gift[] = [];
-  const seen = new Set<string>();
-  for (const gift of opened) {
-    if (!gift || seen.has(gift.pkg.packageIdentifier)) continue;
-    seen.add(gift.pkg.packageIdentifier);
-    gifts.push(gift);
-  }
-  const publishers = new Map<string, Promise<string | null>>();
+  const opened = await Promise.all(
+    rows.map((row) => within(readGift(row), OPEN_WAIT_MS))
+  );
+  const publishers = new Map<string, Promise<string>>();
   const publisherOf = (name: string) => {
     let pending = publishers.get(name);
     if (!pending) {
-      pending = fetchNameState(name).then((state) => state?.owner ?? null);
+      pending = fetchNameState(name).then((state) => {
+        if (!state) throw new Error(`Couldn't check who has ${name}`);
+        return state.owner;
+      });
       publishers.set(name, pending);
     }
     return pending;
   };
-  const checked = await Promise.all(
-    gifts.map(async (gift) =>
-      (await publisherOf(gift.row.name)) === gift.pkg.transferor.address
-        ? gift
-        : null
-    )
+  const owners = await Promise.all(
+    opened.map((gift) => (gift ? publisherOf(gift.row.name) : null))
   );
-  const valid = checked.filter((gift): gift is Gift => gift !== null);
+  const valid: Gift[] = [];
+  const seen = new Set<string>();
+  opened.forEach((gift, i) => {
+    if (!gift || owners[i] !== gift.pkg.transferor.address) return;
+    if (seen.has(gift.pkg.packageIdentifier)) return;
+    seen.add(gift.pkg.packageIdentifier);
+    valid.push(gift);
+  });
   for (const gift of sentGifts) {
     if (gift.pkg.transferor.address !== address) continue;
     if (seen.has(gift.pkg.packageIdentifier)) continue;
@@ -501,81 +517,15 @@ export async function loadGifts(
   };
 }
 
-export interface ChainTx {
-  signature: string;
-  timestamp: number;
-  confirmed: boolean;
-}
-
-interface SearchedTx {
-  signature?: unknown;
-  timestamp?: unknown;
-  blockHeight?: unknown;
-  creatorAddress?: unknown;
-  recipient?: unknown;
-  seller?: unknown;
-  name?: unknown;
-  amount?: unknown;
-}
-
-async function searchTransactions(
-  txType: string,
-  address: string,
-  confirmationStatus: 'CONFIRMED' | 'BOTH'
-): Promise<SearchedTx[]> {
-  const data: unknown = JSON.parse(
-    await coreText(
-      `/transactions/search?txType=${txType}&address=${encodeURIComponent(address)}&confirmationStatus=${confirmationStatus}&limit=50&reverse=true`
-    )
-  );
-  return Array.isArray(data) ? (data as SearchedTx[]) : [];
-}
-
-const sameAmount = (amount: unknown, atomic: bigint) => {
-  const value = Number(amount);
-  return Number.isFinite(value) && value >= 0 && toAtomic(value) === atomic;
-};
-
-const chainTx = (tx: SearchedTx): ChainTx => ({
-  signature: String(tx.signature ?? ''),
-  timestamp: Number(tx.timestamp) || 0,
-  confirmed: Number(tx.blockHeight) > 0,
-});
-
-/** The recipient's purchase of the name from the giver at the gift's price, once it is in a block. */
-export async function findGiftPurchase(gift: Gift): Promise<ChainTx | null> {
-  const { transferor, transferee, transferName } = gift.pkg;
-  const rows = await searchTransactions(
-    'BUY_NAME',
-    transferee.address,
-    'CONFIRMED'
-  );
-  const match = rows.find(
-    (tx) =>
-      tx.name === transferName &&
-      tx.creatorAddress === transferee.address &&
-      tx.seller === transferor.address &&
-      sameAmount(tx.amount, gift.tx.amount) &&
-      Number(tx.timestamp) >= gift.tx.timestamp
-  );
-  return match ? chainTx(match) : null;
-}
-
-/** A payment of the gift's price from the giver to the recipient since `since`, sent or in a block. */
-export async function findPayback(
-  gift: Gift,
-  since: number
-): Promise<ChainTx | null> {
-  const { transferor, transferee } = gift.pkg;
-  const rows = await searchTransactions('PAYMENT', transferor.address, 'BOTH');
-  const match = rows.find(
-    (tx) =>
-      tx.creatorAddress === transferor.address &&
-      tx.recipient === transferee.address &&
-      sameAmount(tx.amount, gift.tx.amount) &&
-      Number(tx.timestamp) >= since
-  );
-  return match ? chainTx(match) : null;
+/** The giver's offer of the name that can still be accepted, if there is one. */
+export async function fetchOpenOffer(
+  name: string,
+  giver: string
+): Promise<Gift | null> {
+  const { outgoing } = await loadGifts(giver);
+  const open = (gift: Gift) =>
+    gift.pkg.transferName === name && Date.now() < gift.until;
+  return outgoing.find(open) ?? null;
 }
 
 // ------------------------------------------------------------ the recipient

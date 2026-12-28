@@ -4,7 +4,7 @@ import { useAtomValue } from 'jotai';
 import { dismissToast, showError, showLoading, showSuccess } from 'qapp-core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { notePaidBack } from '../../api/gifts';
+import { payGiftBack } from '../../api/paybacks';
 import type { GiftView } from '../../hooks/useGifts';
 import { useSellerName } from '../../hooks/useSellerName';
 import { isNamePendingTx, pendingTxsAtom } from '../../state/global/names';
@@ -12,7 +12,7 @@ import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { fromAtomic } from '../../utils/sellNameTx';
 import { NameAvatar } from '../names/NameAvatar';
 import { AcceptGiftDialog } from './AcceptGiftDialog';
-import { giftPaidBack, giftStateKey } from './giftState';
+import { giftStateKey } from './giftState';
 import { NameText } from '../names/NameText';
 import { useSpokenName } from '../../hooks/useSpokenName';
 
@@ -52,14 +52,18 @@ function GiftLine({
   incoming,
   onOpen,
   onPayBack,
-  paying,
+  onCheck,
+  busy,
   pending,
 }: {
   view: GiftView;
   incoming: boolean;
   onOpen: () => void;
   onPayBack: () => void;
-  paying: boolean;
+  /** Reads where the gifts stand again. */
+  onCheck: () => void;
+  /** Its price is being sent back, or it is being checked. */
+  busy: boolean;
   /** A transaction from this session for the name waits for a block. */
   pending: boolean;
 }) {
@@ -71,15 +75,12 @@ function GiftLine({
   const price = formatQort(fromAtomic(gift.tx.amount));
   const party = incoming ? gift.pkg.transferor : gift.pkg.transferee;
   const partyName = incoming ? null : party.name;
-  const paid = giftPaidBack(view);
-  const meta = t(
-    `core:gift.${incoming ? 'in' : 'out'}.${giftStateKey(view, incoming)}`,
-    {
-      price,
-      until: formatDateTime(gift.until),
-      ...cap,
-    }
-  );
+  const state = giftStateKey(view);
+  const meta = t(`core:gift.${incoming ? 'in' : 'out'}.${state}`, {
+    price,
+    until: formatDateTime(gift.until),
+    ...cap,
+  });
 
   let action = null;
   if (incoming && (status === 'open' || status === 'listed')) {
@@ -98,15 +99,21 @@ function GiftLine({
         )}
       </Button>
     );
-  } else if (!incoming && status === 'given' && view.purchase && !paid) {
+  } else if (view.payback === 'due') {
     action = (
       <Button
         size="small"
         variant="contained"
-        disabled={paying}
+        disabled={busy}
         onClick={onPayBack}
       >
         {t('core:gift.pay_back', { price, ...cap })}
+      </Button>
+    );
+  } else if (state === 'unchecked' || state === 'unknown') {
+    action = (
+      <Button size="small" variant="outlined" disabled={busy} onClick={onCheck}>
+        {t('core:actions.check_again', cap)}
       </Button>
     );
   }
@@ -149,53 +156,72 @@ export interface GiftsCardProps {
    * offer accepted here keeps its dialog open as it settles.
    */
   pastIncoming?: GiftView[];
+  /** Settled ones it made: a payment for one of them settles no other. */
+  pastOutgoing?: GiftView[];
   /** The account's primary name is for sale: Core refuses its purchases. */
   primaryForSale: boolean;
-  onChanged: () => void;
+  /** Reads the gifts again; resolves once they are read. */
+  onChanged: () => Promise<void> | void;
 }
+
+/** Long enough to read why nothing is certain yet. */
+const LONG_TOAST_MS = 15_000;
 
 /** Names offered to the account, and names it offered, while something is left to do. */
 export function GiftsCard({
   incoming,
   outgoing,
   pastIncoming = [],
+  pastOutgoing = [],
   primaryForSale,
   onChanged,
 }: GiftsCardProps) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const [open, setOpen] = useState<string | null>(null);
-  const [paying, setPaying] = useState<string | null>(null);
+  /** The gift being paid back or checked. */
+  const [busy, setBusy] = useState<string | null>(null);
   const pendingTxs = useAtomValue(pendingTxsAtom);
   const openView =
     [...incoming, ...pastIncoming].find(
       (view) => view.gift.pkg.packageIdentifier === open
     ) ?? null;
 
-  const payBack = async (view: GiftView) => {
-    const { gift } = view;
-    const amount = fromAtomic(gift.tx.amount);
-    setPaying(gift.pkg.packageIdentifier);
-    const loadId = showLoading(t('core:gift.paying', cap));
+  /** Runs one thing at a time for the gift, then reads the gifts again. */
+  const run = async (view: GiftView, task: () => Promise<void>) => {
+    setBusy(view.gift.pkg.packageIdentifier);
     try {
-      await qortalRequest({
-        action: 'SEND_COIN',
-        coin: 'QORT',
-        recipient: gift.pkg.transferee.address,
-        amount,
-      });
-      notePaidBack(gift);
-      showSuccess(t('core:gift.paid', cap));
-    } catch (error) {
-      showError(
-        error instanceof Error && error.message
-          ? error.message
-          : t('core:gift.pay_failed', cap)
-      );
+      await task();
+      await onChanged();
     } finally {
-      dismissToast(loadId);
-      setPaying(null);
-      onChanged();
+      setBusy(null);
+    }
+  };
+
+  const payBack = async ({ gift }: GiftView) => {
+    const loadId = showLoading(t('core:gift.paying', cap));
+    const made = [...outgoing, ...pastOutgoing].map((view) => view.gift);
+    const outcome = await payGiftBack(gift, made);
+    dismissToast(loadId);
+    switch (outcome.kind) {
+      case 'sent':
+        showSuccess(t('core:gift.paid', cap));
+        break;
+      case 'already':
+        showSuccess(t('core:gift.paid_already', cap));
+        break;
+      case 'unchecked':
+        showError(t('core:gift.pay_unchecked', cap));
+        break;
+      case 'unanswered':
+        showError(t('core:pending.no_answer', cap), LONG_TOAST_MS);
+        break;
+      case 'failed':
+        showError(
+          [t('core:gift.pay_failed', cap), outcome.message]
+            .filter(Boolean)
+            .join(': ')
+        );
     }
   };
 
@@ -216,8 +242,9 @@ export function GiftsCard({
               view={view}
               incoming={incomingList}
               onOpen={() => setOpen(view.gift.pkg.packageIdentifier)}
-              onPayBack={() => void payBack(view)}
-              paying={paying === view.gift.pkg.packageIdentifier}
+              onPayBack={() => void run(view, () => payBack(view))}
+              onCheck={() => void run(view, async () => {})}
+              busy={busy === view.gift.pkg.packageIdentifier}
               pending={isNamePendingTx(view.gift.pkg.transferName, pendingTxs)}
             />
           ))}

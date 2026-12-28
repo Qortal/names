@@ -1,10 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useGlobal } from 'qapp-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
+import { resetGiftCaches } from '../../api/gifts';
 import { resetNamesApiCaches } from '../../api/names';
 import type { ModalFunctionsSellName } from '../../hooks/useModal';
-import { mockFetchRoute } from '../../test/setup';
+import { GIVER, giftPackage, toBase64 } from '../../test/giftFixtures';
+import { makeGlobalMock } from '../../test/qappCoreMock';
+import { mockFetchRoute, mockQortalRequest } from '../../test/setup';
 import { SellNameModal } from './SellDialogs';
 
 vi.mock('qapp-core', () =>
@@ -12,6 +16,7 @@ vi.mock('qapp-core', () =>
 );
 
 beforeEach(() => {
+  resetGiftCaches();
   resetNamesApiCaches();
   mockFetchRoute('/transactions/unitfee', '1000000');
 });
@@ -31,6 +36,43 @@ function openSell() {
 
 const priceField = () => screen.getByPlaceholderText('Choose selling price');
 const go = () => screen.getByRole('button', { name: 'Continue' });
+
+describe('an auction of a name offered as a gift', () => {
+  it('waits until the offer is over: they could take the name meanwhile', async () => {
+    const created = Date.now() - 60_000;
+    const pkg = giftPackage('spare', 1, { createdAt: created });
+    mockFetchRoute('/arbitrary/resources/searchsimple', [
+      {
+        name: 'Giver',
+        identifier: pkg.packageIdentifier,
+        size: 1300,
+        created,
+      },
+    ]);
+    mockFetchRoute('/names/', { name: 'Giver', owner: GIVER });
+    mockQortalRequest('FETCH_QDN_RESOURCE', 'ZW5jcnlwdGVk');
+    mockQortalRequest('DECRYPT_DATA', toBase64(pkg));
+    vi.mocked(useGlobal).mockReturnValue(
+      makeGlobalMock({ address: GIVER }) as unknown as ReturnType<
+        typeof useGlobal
+      >
+    );
+    const { user } = openSell();
+    await user.click(screen.getByRole('button', { name: 'Auction' }));
+    expect(
+      await screen.findByText(
+        /^spare is offered to Taker until .+\. They could take it while people bid, so it can be auctioned after that$/
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Start the auction' })
+    ).toBeDisabled();
+    // A sale at a price ends the offer at once: that stays the giver's choice.
+    await user.click(screen.getByRole('button', { name: 'At a price' }));
+    await user.type(priceField(), '5');
+    expect(go()).toBeEnabled();
+  });
+});
 
 describe('the price of a name', () => {
   it('asks what "1,000" means instead of selling for 1 QORT', async () => {

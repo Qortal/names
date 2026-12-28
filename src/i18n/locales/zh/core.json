@@ -27,6 +27,7 @@
     "buy": "购买",
     "choose_image": "选择图片",
     "retry": "重试",
+    "check_again": "重新检查",
     "confirm_buy": "以 {{price}} QORT 购买"
   },
   "new_name": {
@@ -199,6 +200,7 @@
       "how": "出售方式",
       "at_price": "按价格",
       "auction": "拍卖",
+      "offered": "{{name}} 已赠予 {{recipient}}，等待接受，截止 {{until}}。对方可能在竞拍期间接受，因此之后才能拍卖",
       "starting_bid": "起拍价",
       "starting_bid_hint": "最低的首次出价。之后每次出价都必须比上一次高出一小步",
       "ends": "结束时间",
@@ -434,13 +436,16 @@
     "pay_back": "退还 {{price}} QORT",
     "paying": "正在退还价格…",
     "paid": "付款已发送",
+    "paid_already": "之前已经退还，因此这次没有发送付款",
     "pay_failed": "无法发送付款",
+    "pay_unchecked": "你的节点无法确认是否已经退还，因此没有发送付款。请重试",
     "in": {
       "open": "{{price}} QORT · 截止 {{until}}",
       "listed": "已以 {{price}} QORT 为你挂出：请立即购买",
       "given": "现在归你了",
       "expired": "赠送已过期",
       "taken": "现在归别人所有",
+      "gone": "已改名：现在没有人拥有这个名称",
       "elsewhere": "正以其他价格出售，因此无法完成赠送",
       "unknown": "无法检查"
     },
@@ -448,10 +453,12 @@
       "open": "等待对方接受 · {{price}} QORT · 截止 {{until}}",
       "listed": "已以 {{price}} QORT 挂出，等待对方购买",
       "given": "现在归对方所有",
-      "given_unpaid": "现在归对方所有：对方已付你 {{price}} QORT",
-      "given_paid": "现在归对方所有：你已退还 {{price}} QORT",
+      "given_unpaid": "已接受：对方已付你 {{price}} QORT",
+      "given_paid": "已接受：你已退还 {{price}} QORT",
+      "unchecked": "无法检查相关付款",
       "expired": "未在期限内接受",
       "taken": "现在归别人所有",
+      "gone": "已改名：现在没有人拥有这个名称",
       "elsewhere": "正以其他价格出售，因此无法完成赠送",
       "unknown": "无法检查"
     },
@@ -511,6 +518,7 @@
         "given": "该名称现在归你了",
         "expired": "赠送已于 {{until}} 过期：{{giver}} 需要重新发起",
         "taken": "现在 {{name}} 归别人所有",
+        "gone": "{{name}} 已改名，因此此赠送无法完成",
         "elsewhere": "所有者已将 {{name}} 以其他价格出售，因此此赠送无法完成",
         "unknown": "你的节点无法读取 {{name}}。请稍后重试"
       }

@@ -273,21 +273,26 @@ export async function fetchPublished(
 /** A name as Core holds it now: its owner, and its price when for sale. */
 export interface NameState {
   name: string;
+  /** '' when nobody has the name, such as one renamed since. */
   owner: string;
   forSale: boolean;
   price: number | null;
 }
 
-/** The name as Core has it now; null when Core doesn't know it or can't say. */
+/** Core's error code for a name nobody has. */
+const NAME_UNKNOWN = 401;
+
+/** The name as Core has it now; null when the node can't say. */
 export async function fetchNameState(name: string): Promise<NameState | null> {
   try {
     const res = await fetch(`/names/${encodeURIComponent(name)}`);
-    if (!res.ok) return null;
     const data = (await res.json()) as Partial<NameInfo> & {
       salePrice?: unknown;
       error?: unknown;
     };
-    if (!data || data.error !== undefined || typeof data.owner !== 'string')
+    if (data?.error === NAME_UNKNOWN)
+      return { name, owner: '', forSale: false, price: null };
+    if (!res.ok || data?.error !== undefined || typeof data?.owner !== 'string')
       return null;
     const price = Number(data.salePrice);
     return {
@@ -333,7 +338,7 @@ export async function fetchPrimaryName(address: string): Promise<string> {
 
 const primaryNames = new Map<string, Promise<string | null>>();
 /** Runs at most `max` tasks at once, the rest in turn. */
-function limiter(max: number) {
+export function limiter(max: number) {
   let active = 0;
   const waiting: Array<() => void> = [];
   return async function run<T>(task: () => Promise<T>): Promise<T> {
