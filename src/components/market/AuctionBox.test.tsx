@@ -101,6 +101,8 @@ function renderBox({
   account = GIVER,
   names = ['Giver', 'spare'],
   primary = 'Giver',
+  /** The name picked in Hub's account menu. */
+  chosen = undefined as string | undefined,
   mine = true,
   live = false,
   onSaleAt = null as number | null,
@@ -108,7 +110,7 @@ function renderBox({
   vi.mocked(useGlobal).mockReturnValue(
     makeGlobalMock({
       address: account,
-      name: primary,
+      name: chosen ?? primary,
       publicKey: account === GIVER ? GIVER_KEY : TAKER_KEY,
     }) as unknown as ReturnType<typeof useGlobal>
   );
@@ -202,6 +204,30 @@ describe('a bid', () => {
     expect(place).toHaveAccessibleDescription('Your bid: 1,000 QORT');
     await user.click(place);
     await waitFor(() => expect(bids()).toEqual(['bid:1000;to:spare']));
+  });
+
+  it('goes out under the name chosen in Hub, as every Q-App does', async () => {
+    node();
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    const { box } = renderBox({
+      account: TAKER,
+      names: ['Taker', 'NightOwl'],
+      primary: 'Taker',
+      chosen: 'NightOwl',
+      mine: false,
+      live: true,
+    });
+    expect(
+      await within(box).findByText(/Your bid is published under NightOwl/)
+    ).toBeInTheDocument();
+    const place = within(box).getByRole('button', { name: 'Place bid' });
+    await waitFor(() => expect(place).toBeEnabled());
+    await userEvent.click(place);
+    await waitFor(() =>
+      expect(
+        qortalCallsFor('PUBLISH_QDN_RESOURCE').map((call) => call.name)
+      ).toEqual(['NightOwl'])
+    );
   });
 });
 

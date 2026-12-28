@@ -8,17 +8,12 @@ import {
   Tooltip,
 } from '@mui/material';
 import { useGlobal, useQortBalance } from 'qapp-core';
-import { useMemo, useState, type ReactElement } from 'react';
-import { useAtom } from 'jotai';
-import {
-  forSaleAtom,
-  pendingTxsAtom,
-  primaryNameAtom,
-} from '../state/global/names';
+import { useState, type ReactElement } from 'react';
 import { Availability } from '../interfaces';
 import { useNameAction } from '../hooks/useNameAction';
 import { useNameAvailability } from '../hooks/useNameAvailability';
 import { useUnitFee } from '../hooks/useNamesApi';
+import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
 import { NameField } from './names/NameField';
 import { CostSummary } from './names/CostSummary';
 import { useTranslation } from 'react-i18next';
@@ -45,9 +40,6 @@ const RegisterName = ({
 
   const [isOpen, setIsOpen] = useState(false);
   const { value: balance } = useQortBalance();
-  const [namesForSale] = useAtom(forSaleAtom);
-  const [primaryName] = useAtom(primaryNameAtom);
-  const [pendingTxs] = useAtom(pendingTxsAtom);
   const address = useGlobal().auth.address;
   const [nameValue, setNameValue] = useState('');
   const nameCheck = useNameAvailability(nameValue);
@@ -55,25 +47,7 @@ const RegisterName = ({
 
   const [isLoadingRegisterName, setIsLoadingRegisterName] = useState(false);
   const nameFee = useUnitFee('REGISTER_NAME');
-  const isPrimaryNameForSale = useMemo(() => {
-    if (!primaryName) return false;
-    const findPendingNameSellTx = pendingTxs?.['SELL_NAME'];
-    let isOnSale = false;
-    if (findPendingNameSellTx) {
-      Object.values(findPendingNameSellTx).forEach((value) => {
-        if (value?.name === primaryName) {
-          isOnSale = true;
-          return;
-        }
-      });
-    }
-    if (isOnSale) return true;
-    const findNameIndex = namesForSale?.findIndex(
-      (item) => item?.name === primaryName
-    );
-    if (findNameIndex === -1) return false;
-    return true;
-  }, [namesForSale, primaryName, pendingTxs]);
+  const isPrimaryNameForSale = usePrimaryForSale();
   const registerNameFunc = async () => {
     if (!address) return;
     // Enter submits without leaving the field, so trim here as blur does.

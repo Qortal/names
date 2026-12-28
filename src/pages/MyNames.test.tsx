@@ -17,7 +17,6 @@ import { resetGiftCaches } from '../api/gifts';
 import { resetNamesApiCaches } from '../api/names';
 import { HubThemeProvider } from '../hub-theme';
 import { themeConfig, THEME_STORAGE_KEY } from '../theme/hubThemeConfig';
-import { FetchNamesProvider } from '../state/contexts/FetchNamesProvider';
 import { PendingTxsProvider } from '../state/contexts/PendingTxsProvider';
 import {
   ListStatus,
@@ -112,24 +111,22 @@ function renderPage(
   render(
     <Provider store={store}>
       <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
-        <FetchNamesProvider>
-          <PendingTxsProvider>
-            <MemoryRouter>
-              <Routes>
-                <Route element={<Outlet context={actions} />}>
-                  <Route
-                    path="/"
-                    element={
-                      <main style={{ overflowY: 'auto' }}>
-                        <MyNames />
-                      </main>
-                    }
-                  />
-                </Route>
-              </Routes>
-            </MemoryRouter>
-          </PendingTxsProvider>
-        </FetchNamesProvider>
+        <PendingTxsProvider>
+          <MemoryRouter>
+            <Routes>
+              <Route element={<Outlet context={actions} />}>
+                <Route
+                  path="/"
+                  element={
+                    <main style={{ overflowY: 'auto' }}>
+                      <MyNames />
+                    </main>
+                  }
+                />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </PendingTxsProvider>
       </HubThemeProvider>
     </Provider>
   );

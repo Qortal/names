@@ -242,7 +242,7 @@
     "place_bid": "pujar",
     "placing": "pujando…",
     "bid_note": "tu puja se publica con {{name}}, así que todos pueden verla. Si ganas, quien vende firma la venta para ti y lo compras aquí",
-    "need_name": "las pujas se publican con tu nombre principal: registra un nombre para pujar",
+    "need_name": "las pujas se publican con tu nombre: registra un nombre para pujar",
     "sign_in": "inicia sesión en Qortal para pujar",
     "bid_low": "puja al menos {{price}} QORT",
     "bid_high": "una puja puede ser como máximo {{max}} QORT",

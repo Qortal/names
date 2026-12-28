@@ -20,6 +20,7 @@ import {
   useAuctionResult,
   useAuctionTimeText,
 } from '../../hooks/useAuctionStanding';
+import { usePublishName } from '../../hooks/usePublishName';
 import { useSellerName } from '../../hooks/useSellerName';
 import {
   auctionsVersionAtom,
@@ -91,6 +92,7 @@ export function AuctionBox({
   const address = auth?.address ?? '';
   const names = useAtomValue(namesAtom);
   const primaryName = useAtomValue(primaryNameAtom);
+  const bidder = usePublishName();
   const bump = useSetAtom(auctionsVersionAtom);
   const { value: balance } = useQortBalance();
   const problemOf = useAmountProblem();
@@ -145,7 +147,7 @@ export function AuctionBox({
         severity: 'info',
         text: t('core:auction.sign_in', cap),
       });
-    if (!primaryName)
+    if (!bidder)
       return setNotice({
         severity: 'info',
         text: t('core:auction.need_name', cap),
@@ -163,7 +165,7 @@ export function AuctionBox({
     setBusy(true);
     const outcome = await placeBid({
       auction,
-      bidder: primaryName,
+      bidder,
       amount,
     });
     setBusy(false);
@@ -470,10 +472,10 @@ export function AuctionBox({
       ) : null}
       {phase === 'live' && !mine ? (
         <Typography variant="body2" color="text.secondary">
-          {primaryName
+          {bidder
             ? strikeNames(
-                t('core:auction.bid_note', { name: primaryName, ...cap }),
-                [primaryName]
+                t('core:auction.bid_note', { name: bidder, ...cap }),
+                [bidder]
               )
             : address
               ? t('core:auction.need_name', cap)

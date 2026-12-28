@@ -1,7 +1,6 @@
 import { GlobalProvider } from 'qapp-core';
 import { publicSalt } from './qapp-config.ts';
 import { PendingTxsProvider } from './state/contexts/PendingTxsProvider.tsx';
-import { FetchNamesProvider } from './state/contexts/FetchNamesProvider.tsx';
 import Layout from './styles/Layout.tsx';
 
 export const AppWrapper = () => {
@@ -20,11 +19,9 @@ export const AppWrapper = () => {
         enableGlobalVideoFeature: false,
       }}
     >
-      <FetchNamesProvider>
-        <PendingTxsProvider>
-          <Layout />
-        </PendingTxsProvider>
-      </FetchNamesProvider>
+      <PendingTxsProvider>
+        <Layout />
+      </PendingTxsProvider>
     </GlobalProvider>
   );
 };

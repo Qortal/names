@@ -242,7 +242,7 @@
     "place_bid": "Gebot abgeben",
     "placing": "wird abgegeben…",
     "bid_note": "dein Gebot wird unter {{name}} veröffentlicht, also kann es jeder sehen. Wenn du gewinnst, unterschreibt der Verkäufer den Verkauf für dich, und du kaufst den Namen hier",
-    "need_name": "Gebote werden unter deinem primären Namen veröffentlicht: registriere einen Namen, um zu bieten",
+    "need_name": "Gebote werden unter deinem Namen veröffentlicht: registriere einen Namen, um zu bieten",
     "sign_in": "melde dich bei Qortal an, um zu bieten",
     "bid_low": "biete mindestens {{price}} QORT",
     "bid_high": "ein Gebot kann höchstens {{max}} QORT betragen",
