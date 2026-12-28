@@ -180,6 +180,7 @@
     "total": "total",
     "balance": "votre solde",
     "insufficient": "pas assez de QORT pour cet achat",
+    "hub_cuts": "dans le Hub actuel, personne ne peut acheter un nom à exactement {{price}} QORT : l'achat serait refusé et ne coûterait rien",
     "buy_note": "Qortal vous demandera de confirmer le paiement. Un achat ne peut pas être annulé.",
     "primary_for_sale": "vous ne pouvez pas acheter de nom tant que votre nom principal est en vente",
     "buy_pending": "votre achat attend le prochain bloc",

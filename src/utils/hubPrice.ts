@@ -11,6 +11,8 @@ import { readTypedAmount, type TypedAmount } from './typedAmount';
 
 const UNITS = 1e8;
 const MAX_DECIMALS = 8;
+/** Far more steps than any price needs. */
+const MAX_STEPS = 1_000;
 
 /** Whether Hub passes a price on as it is. */
 export function hubKeepsPrice(price: number): boolean {
@@ -23,10 +25,15 @@ export function nextKeptPrice(price: number): number {
   let decimals = 2;
   while (decimals < MAX_DECIMALS && Number(price.toFixed(decimals)) !== price)
     decimals++;
-  const step = 10 ** -decimals;
-  let next = price;
-  while (!hubKeepsPrice(next)) next = Number((next + step).toFixed(decimals));
-  return next;
+  // Counted in Core's units: added to a price in the millions, a step this
+  // small can get lost, and the next price would be the same one again.
+  const units = Math.round(price * UNITS);
+  const step = 10 ** (MAX_DECIMALS - decimals);
+  for (let steps = 1; steps <= MAX_STEPS; steps++) {
+    const next = (units + steps * step) / UNITS;
+    if (next > price && hubKeepsPrice(next)) return next;
+  }
+  return Math.ceil(price);
 }
 
 /** What Hub puts a name on sale at when it is told `price`. */

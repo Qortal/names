@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+
 /** What the text in an amount field says. */
 export type TypedAmount =
   | { kind: 'empty' }
@@ -12,8 +14,13 @@ const ONE_SIGN_AT_MOST = /^(\d*)([.,]?)(\d*)$/;
 const MAYBE_THOUSANDS = /^0*[1-9]\d{0,2}[.,]\d{3}$/;
 const DIGITS_AND_SIGNS = /^[\d.,\s'’]*\d[\d.,\s'’]*$/;
 const MAX_DECIMALS = 8;
+/** Core takes only less than this, in QORT; Hub can turn more into less. */
+const TOO_MUCH = 10_000_000_000;
 
-/** The sign this device writes between thousands ("" when it has none). */
+/**
+ * The sign between thousands ("" when there is none) in a language, or as
+ * this device writes them.
+ */
 export function groupSign(locale?: string): string {
   try {
     return (
@@ -29,12 +36,13 @@ export function groupSign(locale?: string): string {
 /**
  * Reads an amount without guessing. A comma or a point is the decimal sign,
  * unless it could stand for thousands: a comma before exactly three digits
- * can for everyone ("1,000"), a point can where the device writes thousands
- * with it, as Names itself then does ("1.000").
+ * can for everyone ("1,000"), a point can where the device, and so Names
+ * itself, writes thousands with it, or where the language Names is in does
+ * ("1.000").
  */
 export function readTypedAmount(
   text: string,
-  group: string = groupSign()
+  groups: string[] = [groupSign(), groupSign(i18n.language)]
 ): TypedAmount {
   const typed = text.trim();
   if (!typed) return { kind: 'empty' };
@@ -43,7 +51,7 @@ export function readTypedAmount(
     return { kind: DIGITS_AND_SIGNS.test(typed) ? 'unreadable' : 'invalid' };
   const [, whole, sign, fraction] = match;
   const decimals = fraction.replace(/0+$/, '');
-  if (MAYBE_THOUSANDS.test(typed) && (sign === ',' || sign === group)) {
+  if (MAYBE_THOUSANDS.test(typed) && (sign === ',' || groups.includes(sign))) {
     const ones = whole.replace(/^0+/, '');
     return {
       kind: 'two_ways',
@@ -55,7 +63,7 @@ export function readTypedAmount(
     };
   }
   const value = Number(`${whole || '0'}.${decimals || '0'}`);
-  return decimals.length <= MAX_DECIMALS && value > 0
+  return decimals.length <= MAX_DECIMALS && value > 0 && value < TOO_MUCH
     ? { kind: 'amount', value }
     : { kind: 'invalid' };
 }

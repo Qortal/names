@@ -436,6 +436,25 @@ describe('Buying', () => {
     expect(screen.queryByText('Not enough QORT for this purchase')).toBeNull();
   });
 
+  // 8.2 as another app may list it, and what Hub makes of 2.01.
+  it.each(['8.2', '2.00999999'])(
+    "says that today's Hub can't buy at %s",
+    async (salePrice) => {
+      mockFetchRoute('/names/cheap', { ...nameState('cheap'), salePrice });
+      renderMarket({ url: '/market?name=cheap' });
+      // A Hub that rounds can, so trying stays possible.
+      const buy = await screen.findByRole('button', {
+        name: `Buy for ${salePrice} QORT`,
+      });
+      await waitFor(() => expect(buy).toBeEnabled());
+      expect(
+        screen.getByText(
+          `In Hub today, nobody can buy a name at exactly ${salePrice} QORT: it would be refused, and cost nothing`
+        )
+      ).toBeInTheDocument();
+    }
+  );
+
   it("won't buy while the primary name is for sale", async () => {
     renderMarket({
       listings: [...LISTINGS, { name: 'alice', owner: ME, salePrice: 1 }],

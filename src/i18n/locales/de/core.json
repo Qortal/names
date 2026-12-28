@@ -180,6 +180,7 @@
     "total": "gesamt",
     "balance": "dein Guthaben",
     "insufficient": "nicht genug QORT für diesen Kauf",
+    "hub_cuts": "im heutigen Hub kann niemand einen Namen für genau {{price}} QORT kaufen: Der Kauf würde abgelehnt und nichts kosten",
     "buy_note": "Qortal bittet dich, die Zahlung zu bestätigen. Ein Kauf kann nicht rückgängig gemacht werden.",
     "primary_for_sale": "du kannst keinen Namen kaufen, solange dein primärer Name zum Verkauf steht",
     "buy_pending": "dein Kauf wartet auf den nächsten Block",

@@ -24,6 +24,7 @@ import {
 } from '../../state/global/names';
 import { roundQort } from '../../utils/auctionRules';
 import { formatDate, formatQort } from '../../utils/format';
+import { hubKeepsPrice } from '../../utils/hubPrice';
 import type { MarketItem } from '../../utils/market';
 import { NameAvatar } from '../names/NameAvatar';
 import { DialogSection as Section, Facts } from '../names/DialogParts';
@@ -331,6 +332,11 @@ function BuyBox({
         <Alert severity="info">{t('core:market.primary_for_sale', cap)}</Alert>
       ) : short ? (
         <Alert severity="warning">{t('core:market.insufficient', cap)}</Alert>
+      ) : !hubKeepsPrice(price) ? (
+        // Buying stays possible: with a Hub that rounds, it works.
+        <Alert severity="warning">
+          {t('core:market.hub_cuts', { price: formatQort(price), ...cap })}
+        </Alert>
       ) : (
         <Typography variant="body2" color="text.secondary">
           {t('core:market.buy_note', cap)}

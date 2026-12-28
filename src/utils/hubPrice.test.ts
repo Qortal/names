@@ -34,6 +34,21 @@ describe('prices Hub passes on exactly', () => {
     expect(hubKeepsPrice(next)).toBe(true);
   });
 
+  // At these a number has no room left for the last unit: adding one more
+  // gave the same number, for ever. Anybody can start an auction at them.
+  it.each([40_000_000.00000001, 33_554_432.12345679, 45_035_996.98765433])(
+    'finds one after %s',
+    (price) => {
+      const next = nextKeptPrice(price);
+      expect(hubKeepsPrice(next)).toBe(true);
+      expect(next).toBeGreaterThanOrEqual(price);
+      expect(next).toBeLessThan(price + 0.000001);
+    }
+  );
+
+  it('gives up on what is no number', () =>
+    expect(nextKeptPrice(NaN)).toBeNaN());
+
   it('knows a listing Hub made at a price it cut off', () => {
     expect(isPriceAsHubLists(8.2, 8.2)).toBe(true);
     expect(isPriceAsHubLists(8.19999999, 8.2)).toBe(true);

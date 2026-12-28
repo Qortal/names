@@ -180,6 +180,7 @@
     "total": "合计",
     "balance": "你的余额",
     "insufficient": "QORT 不足，无法完成此次购买",
+    "hub_cuts": "在目前的 Hub 中，无法以正好 {{price}} QORT 购买名称：购买会被拒绝，不会产生费用",
     "buy_note": "Qortal 会请你确认付款。购买后无法撤销。",
     "primary_for_sale": "你的主名称正在出售时，无法购买名称",
     "buy_pending": "你的购买正在等待下一个区块",
