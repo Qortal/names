@@ -224,12 +224,7 @@ export function AcceptGiftDialog({
     state = (
       <Alert severity={view.status === 'given' ? 'success' : 'info'}>
         {strikeNames(
-          t(`core:gift.accept.status.${view.status}`, {
-            name,
-            giver,
-            until: formatDateTime(gift.until),
-            ...cap,
-          }),
+          t(`core:gift.accept.status.${view.status}`, { name, giver, ...cap }),
           [name, giver]
         )}
       </Alert>

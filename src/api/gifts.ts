@@ -42,6 +42,7 @@ import { findTx, resetPublishCaches } from './publishes';
 import {
   accountOf,
   coreText,
+  isSaleUsed,
   listSignedSale,
   messageOf,
   signSellName,
@@ -134,7 +135,8 @@ export const giftId = ({ row }: Pick<Gift, 'row'>): string =>
  * Where a gift stands, from the name as Core has it now:
  * - open: the giver still holds it, off sale, in time for the recipient;
  * - listed: on sale at the gift's price, for the recipient to buy;
- * - expired: the giver still holds it and the 24 hours ran out;
+ * - expired: the giver still holds it, and its sale can't be sent any more:
+ *   the 24 hours ran out, or it was on sale by it and taken off again;
  * - given: the recipient holds it;
  * - taken: someone else holds it;
  * - gone: nobody holds it: it was renamed;
@@ -229,7 +231,9 @@ export function giftFromPackage(row: GiftRow, value: unknown): Gift | null {
 export function giftStatus(
   gift: Gift,
   state: NameState | null,
-  now: number
+  now: number,
+  /** A block had its sale before the name was read. */
+  used = false
 ): GiftStatus {
   if (!state) return 'unknown';
   if (!state.owner) return 'gone';
@@ -240,7 +244,20 @@ export function giftStatus(
       ? 'listed'
       : 'elsewhere';
   }
-  return now < gift.until ? 'open' : 'expired';
+  return now < gift.until && !used ? 'open' : 'expired';
+}
+
+/** Where the gift stands by what the node says now. */
+export async function fetchGiftStatus(
+  gift: Gift,
+  now: number
+): Promise<GiftStatus> {
+  const read = () => fetchNameState(gift.pkg.transferName);
+  const status = giftStatus(gift, await read(), now);
+  if (status !== 'open' || !(await isSaleUsed(gift.tx).catch(() => false)))
+    return status;
+  // On sale by it since the name was read, or taken off again.
+  return giftStatus(gift, await read(), now, true);
 }
 
 export interface Recipient {
@@ -581,11 +598,16 @@ export async function fetchOpenOffer(
 ): Promise<Gift | null> {
   const { outgoing, unopened } = await loadGifts(giver);
   const now = Date.now();
-  const offer = outgoing.find(
-    (gift) => gift.pkg.transferName === name && now < gift.until
-  );
-  if (offer) return offer;
-  if (unopened.some((row) => now < row.created + TX_EXPIRY_MS))
+  // Q-Assets may send its sale until the day is over.
+  const inTime = (signed: number) => now < signed + TX_EXPIRY_MS;
+  for (const gift of outgoing)
+    if (
+      gift.pkg.transferName === name &&
+      inTime(gift.tx.timestamp) &&
+      !(await isSaleUsed(gift.tx))
+    )
+      return gift;
+  if (unopened.some((row) => inTime(row.created)))
     throw new Error("a gift that may still be open can't be read");
   return null;
 }

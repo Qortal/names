@@ -3,6 +3,7 @@ import {
   fromBase64,
   GIVER,
   GIVER_KEY,
+  mockSales,
   NOW,
   REFERENCE,
   sign,
@@ -80,6 +81,7 @@ beforeEach(() => {
   resetAuctionSaleCaches();
   resetNamesApiCaches();
   mockFetchRoute('/arbitrary/resources/search', []);
+  mockSales(false);
 });
 
 describe("the sale's search row", () => {

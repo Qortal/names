@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  giftStatus,
+  fetchGiftStatus,
   loadGifts,
   type Gift,
   type GiftStatus,
 } from '../api/gifts';
-import { fetchNameState } from '../api/names';
 import { fetchPaybacks, type Payback } from '../api/paybacks';
 import { useVisiblePolling } from './useVisiblePolling';
 
@@ -57,13 +56,13 @@ async function viewsOf(
   now: number,
   readPaybacks?: () => Promise<Map<Gift, Payback>>
 ): Promise<GiftView[]> {
-  const states = await Promise.all(
-    gifts.map((gift) => fetchNameState(gift.pkg.transferName))
+  const statuses = await Promise.all(
+    gifts.map((gift) => fetchGiftStatus(gift, now))
   );
   const paybacks = await readPaybacks?.();
   return gifts.map((gift, i) => ({
     gift,
-    status: giftStatus(gift, states[i], now),
+    status: statuses[i],
     payback: paybacks?.get(gift) ?? null,
   }));
 }

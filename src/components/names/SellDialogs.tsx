@@ -32,6 +32,7 @@ import {
 import { MAX_AUCTION_DAYS, MAX_BID } from '../../utils/auctionRules';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { priceOf, readTypedPrice } from '../../utils/hubPrice';
+import { TX_EXPIRY_MS } from '../../utils/sellNameTx';
 import { amountOf } from '../../utils/typedAmount';
 import { AuctionFields } from './AuctionFields';
 import { SendsLine } from './DialogParts';
@@ -265,7 +266,7 @@ export const SellNameModal = ({
               t('core:auction.form.offered', {
                 name,
                 recipient: offeredTo,
-                until: formatDateTime(gift.until),
+                until: formatDateTime(gift.tx.timestamp + TX_EXPIRY_MS),
               }),
               [name, offeredTo]
             )}

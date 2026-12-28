@@ -13,6 +13,7 @@ import {
   GIVER,
   GIVER_KEY,
   giftPackage,
+  mockSales,
   NOW,
   OTHER,
   TAKER,
@@ -92,6 +93,7 @@ function mockNode({
   );
   mockQortalRequest('FETCH_QDN_RESOURCE', 'ZW5jcnlwdGVk');
   mockQortalRequest('DECRYPT_DATA', toBase64(pkg));
+  mockSales(true);
   mockFetchRoute('/names', (url) => {
     const name = decodeURIComponent(url.pathname.slice('/names/'.length));
     if (name === 'Giver') return { name, owner: GIVER, isForSale: false };

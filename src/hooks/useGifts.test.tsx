@@ -13,6 +13,7 @@ import {
   GIVER,
   GIVER_KEY,
   OTHER,
+  signatureOf,
   TAKER,
   toBase64,
 } from '../test/giftFixtures';
@@ -51,6 +52,8 @@ const node = {
   packages: [] as Array<{ name: string; created: number; pkg: GiftPackage }>,
   owners: {} as Record<string, string>,
   txs: [] as Tx[],
+  /** The names whose offer nobody accepted: no block has its sale. */
+  unused: [] as string[],
   /** Paths it doesn't answer for now. */
   away: [] as string[],
 };
@@ -107,6 +110,7 @@ beforeEach(() => {
     packages: [offer('spare', 1, T0)],
     owners: { Giver: GIVER, spare: TAKER },
     txs: [bought('spare', '1.00000000', 1)],
+    unused: [],
     away: [],
   });
   const served = (path: string, answer: (url: URL) => unknown) =>
@@ -129,6 +133,16 @@ beforeEach(() => {
       size: 1300,
     }))
   );
+  served('/transactions/signature/', ({ pathname }) => {
+    const pkg = node.packages.find(
+      ({ pkg }) =>
+        pathname.endsWith(signatureOf(pkg.sellerSignedTransaction)) &&
+        !node.unused.includes(pkg.transferName)
+    );
+    return pkg
+      ? { creatorAddress: GIVER, blockHeight: 100 }
+      : new Response('{"error":311}', { status: 404 });
+  });
   // By address, Core finds only what is in a block.
   served('/transactions/search', ({ searchParams: query }) => {
     const offset = Number(query.get('offset') ?? 0);
@@ -235,6 +249,12 @@ describe('the price of a gift', () => {
     expect(await giverSees()).toEqual({ now: [], past: ['spare sent'] });
   });
 
+  it("isn't due when they bought the name another way", async () => {
+    // The offer ran out, and they bought it at the same price in a public sale.
+    node.unused = ['spare'];
+    expect(await giverSees()).toEqual({ now: [], past: ['spare none'] });
+  });
+
   it("isn't due twice when the offer was made twice", async () => {
     node.packages = [
       offer('spare', 1, T0, 'second'),
@@ -299,6 +319,8 @@ describe('the price of a gift', () => {
   it('stays unknown while the node cannot say', async () => {
     node.txs.push(paid('1.00000000', 5));
     for (const path of [
+      // First, as a sale found in a block isn't asked for again.
+      '/transactions/signature/',
       'search?txType=PAYMENT',
       'unconfirmed',
       'search?txType=BUY_NAME',

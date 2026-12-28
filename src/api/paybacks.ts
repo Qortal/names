@@ -2,7 +2,9 @@
  * Sending the price of a gift back. The recipient buys the name at that price
  * (api/gifts.ts), and the giver returns it with a plain payment, which doesn't
  * say what it is for. So all of a giver's gifts are looked at together: one
- * purchase belongs to one gift, and one payment settles one purchase.
+ * purchase belongs to one gift, and one payment settles one purchase. They may
+ * also have bought the name in a public sale at the same price, which isn't
+ * sent back: it was the gift only when a block has the gift's own sale.
  */
 import { base58Encode } from '../utils/base58';
 import { hubMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
@@ -15,7 +17,7 @@ import {
   type Gift,
   type GiftRow,
 } from './gifts';
-import { coreText } from './signedSale';
+import { coreText, isSaleUsed } from './signedSale';
 
 /**
  * What became of a gift's price:
@@ -77,6 +79,14 @@ function inOrder(txs: ChainTx[]): ChainTx[] {
 const isAmount = (tx: ChainTx, gift: Gift) =>
   toAtomic(Number(tx.amount)) === gift.tx.amount;
 
+/** Whether they may have bought the name with this gift. */
+const isPurchaseOf = (tx: ChainTx, gift: Gift) =>
+  tx.name === gift.pkg.transferName &&
+  tx.creatorAddress === gift.pkg.transferee.address &&
+  tx.seller === gift.pkg.transferor.address &&
+  isAmount(tx, gift) &&
+  tx.timestamp >= gift.tx.timestamp - CLOCK_MARGIN_MS;
+
 /** The purchase made with each gift: the newest offer of the name before it. */
 function matchPurchases(
   gifts: readonly Gift[],
@@ -88,13 +98,7 @@ function matchPurchases(
   );
   for (const tx of inOrder(purchases)) {
     const gift = newestFirst.find(
-      (one) =>
-        !found.has(one) &&
-        tx.name === one.pkg.transferName &&
-        tx.creatorAddress === one.pkg.transferee.address &&
-        tx.seller === one.pkg.transferor.address &&
-        isAmount(tx, one) &&
-        tx.timestamp >= one.tx.timestamp - CLOCK_MARGIN_MS
+      (one) => !found.has(one) && isPurchaseOf(tx, one)
     );
     if (gift) found.set(gift, tx);
   }
@@ -162,13 +166,21 @@ export async function fetchPaybacks(
   const giver = gifts[0].pkg.transferor.address;
   const oldest = (times: number[]) => Math.min(...times) - CLOCK_MARGIN_MS;
   try {
-    const purchases = matchPurchases(
-      gifts,
-      await searchBack(
-        'BUY_NAME',
-        giver,
-        oldest(gifts.map((gift) => gift.tx.timestamp))
+    const bought = await searchBack(
+      'BUY_NAME',
+      giver,
+      oldest(gifts.map((gift) => gift.tx.timestamp))
+    );
+    const used = await Promise.all(
+      gifts.map(
+        async (gift) =>
+          bought.some((tx) => isPurchaseOf(tx, gift)) &&
+          (await isSaleUsed(gift.tx))
       )
+    );
+    const purchases = matchPurchases(
+      gifts.filter((_, i) => used[i]),
+      bought
     );
     for (const gift of gifts)
       if (!purchases.has(gift)) paybacks.set(gift, 'none');

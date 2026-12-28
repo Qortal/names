@@ -528,7 +528,7 @@
       },
       "status": {
         "given": "il nome ora è tuo",
-        "expired": "l'offerta è scaduta in data {{until}}: {{giver}} deve rifarla",
+        "expired": "l'offerta è scaduta: {{giver}} deve rifarla",
         "taken": "ora {{name}} è di qualcun altro",
         "gone": "{{name}} è stato rinominato, quindi questa offerta non può andare a buon fine",
         "elsewhere": "il proprietario ha messo {{name}} in vendita a un altro prezzo, quindi questa offerta non può andare a buon fine",

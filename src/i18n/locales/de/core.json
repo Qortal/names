@@ -528,7 +528,7 @@
       },
       "status": {
         "given": "der Name gehört jetzt dir",
-        "expired": "das Angebot ist am {{until}} abgelaufen: {{giver}} muss es neu machen",
+        "expired": "das Angebot ist abgelaufen: {{giver}} muss es neu machen",
         "taken": "jetzt gehört {{name}} jemand anderem",
         "gone": "{{name}} wurde umbenannt, daher geht dieses Angebot nicht durch",
         "elsewhere": "der Besitzer hat {{name}} zu einem anderen Preis zum Verkauf gestellt, daher geht dieses Angebot nicht durch",

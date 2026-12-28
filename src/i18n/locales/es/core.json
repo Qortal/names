@@ -528,7 +528,7 @@
       },
       "status": {
         "given": "el nombre ya es tuyo",
-        "expired": "la oferta caducó el {{until}}: {{giver}} tiene que hacerla de nuevo",
+        "expired": "la oferta caducó: {{giver}} tiene que hacerla de nuevo",
         "taken": "ahora {{name}} es de otra persona",
         "gone": "{{name}} se renombró, así que esta oferta no puede completarse",
         "elsewhere": "el dueño tiene {{name}} a la venta por otro precio, así que esta oferta no puede completarse",

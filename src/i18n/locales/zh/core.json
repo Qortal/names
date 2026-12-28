@@ -528,7 +528,7 @@
       },
       "status": {
         "given": "该名称现在归你了",
-        "expired": "赠送已于 {{until}} 过期：{{giver}} 需要重新发起",
+        "expired": "赠送已过期：{{giver}} 需要重新发起",
         "taken": "现在 {{name}} 归别人所有",
         "gone": "{{name}} 已改名，因此此赠送无法完成",
         "elsewhere": "所有者已将 {{name}} 以其他价格出售，因此此赠送无法完成",
