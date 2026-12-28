@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { useGlobal } from 'qapp-core';
@@ -9,8 +9,13 @@ import { resetGiftCaches, type Gift, type GiftStatus } from '../../api/gifts';
 import { resetNamesApiCaches } from '../../api/names';
 import type { GiftView } from '../../hooks/useGifts';
 import {
+  applyTxAtom,
   balanceAtom,
   pendingTxsAtom,
+  trackTxAtom,
+  untrackTxAtom,
+  type NameTransactions,
+  type NameTx,
   type PendingTxsState,
 } from '../../state/global/names';
 import {
@@ -565,6 +570,61 @@ describe('Accepting a gift', () => {
     expect(qortalCallsFor('BUY_NAME')).toHaveLength(1);
   });
 
+  describe('after the purchase', () => {
+    const purchase = {
+      type: 'BUY_NAME',
+      signature: 'buy-sig',
+      name: 'spare',
+      creatorAddress: TAKER,
+    } as NameTx;
+
+    /** Presses Buy, with this answer from Qortal. */
+    async function buy(answer: () => unknown) {
+      mockNode(() => onSale);
+      mockFetchRoute('/transactions/search', []);
+      mockQortalRequest('BUY_NAME', answer);
+      const { store } = renderCard(fresh(), 'listed');
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Buy: spare' }));
+      await clickWhenEnabled(
+        user,
+        screen.getByRole('button', { name: 'Buy for 2.5 QORT' })
+      );
+      return store;
+    }
+    const buyButton = () =>
+      screen.queryByRole('button', { name: 'Buy for 2.5 QORT' });
+
+    it("doesn't say it was sent when no answer came", async () => {
+      const store = await buy(() => Promise.reject('The request timed out'));
+      expect(
+        await screen.findByText(/^Qortal didn't answer in time/)
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/^Purchase sent/)).toBeNull();
+      expect(buyButton()).toBeNull();
+
+      // The node has it after all, and then a block does.
+      act(() => store.set(trackTxAtom, purchase));
+      expect(screen.getByText(/^Purchase sent/)).toBeInTheDocument();
+      expect(screen.queryByText(/^Qortal didn't answer in time/)).toBeNull();
+      act(() => {
+        store.set(untrackTxAtom, purchase);
+        store.set(applyTxAtom, purchase);
+      });
+      expect(screen.getByText('The name is yours now')).toBeInTheDocument();
+      expect(screen.queryByText(/^Purchase sent/)).toBeNull();
+      expect(buyButton()).toBeNull();
+    });
+
+    it('can be bought again when that came to nothing', async () => {
+      const store = await buy(() => purchase);
+      expect(await screen.findByText(/^Purchase sent/)).toBeInTheDocument();
+      act(() => store.set(untrackTxAtom, purchase));
+      expect(screen.queryByText(/^Purchase sent/)).toBeNull();
+      expect(buyButton()).toBeEnabled();
+    });
+  });
+
   it('buys one on sale for the account only at its price', async () => {
     // On sale at the gift's price when the gifts were read, then for more.
     mockNode(() => ({ ...onSale, salePrice: '500' }));
@@ -643,7 +703,7 @@ describe('Accepting a gift', () => {
           <AcceptGiftDialog
             view={view(gift, status)}
             primaryForSale={false}
-            pending={false}
+            purchase={null}
             onClose={() => {}}
             onChanged={() => {}}
           />
@@ -664,17 +724,22 @@ describe('Accepting a gift', () => {
         <AcceptGiftDialog
           view={view(fresh(), 'listed')}
           primaryForSale={false}
-          pending
+          purchase={
+            {
+              type: 'BUY_NAME',
+              signature: 'buy-sig',
+              name: 'spare',
+              status: 'PENDING',
+            } as NameTransactions
+          }
           onClose={() => {}}
           onChanged={() => {}}
         />
       </Provider>
     );
+    expect(screen.getByText(/^Purchase sent/)).toBeInTheDocument();
     expect(
-      screen.getByText('Your purchase is waiting for the next block')
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Buy for 2.5 QORT' })
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'Buy for 2.5 QORT' })
+    ).toBeNull();
   });
 });

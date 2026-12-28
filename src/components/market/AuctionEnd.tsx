@@ -1,5 +1,5 @@
 import { Alert, Box, Button } from '@mui/material';
-import { useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 import { useGlobal } from 'qapp-core';
 import {
   useCallback,
@@ -21,7 +21,11 @@ import { freshStanding, type NameAuction } from '../../api/auctions';
 import type { NameState } from '../../api/names';
 import { useNow } from '../../hooks/useNow';
 import { usePublishName } from '../../hooks/usePublishName';
-import { auctionsVersionAtom } from '../../state/global/names';
+import {
+  auctionsVersionAtom,
+  pendingTxsAtom,
+  waitingTx,
+} from '../../state/global/names';
 import type { Bid } from '../../utils/auctionRules';
 import { formatDateTime, formatQort } from '../../utils/format';
 import { isPriceAsHubLists } from '../../utils/hubPrice';
@@ -138,6 +142,12 @@ export function AuctionEnd({
     toAtomic(note.amount) === toAtomic(winner.amount);
   const live = isLiveSale(note, winner, now);
   const waiting = mine ? pending : buying;
+  /** The seller's own listing, until a block has it. */
+  const listing = waitingTx(
+    'SELL_NAME',
+    auction.name,
+    useAtomValue(pendingTxsAtom)
+  );
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -208,16 +218,7 @@ export function AuctionEnd({
     const sent = await onList(auction.name, winner.amount);
     if (!mounted.current) return;
     setRunning(null);
-    if (sent) {
-      setNotice({
-        severity: 'success',
-        text: strikeNames(
-          t('core:auction.end.list_sent', { winner: winner.bidder, ...cap }),
-          [winner.bidder]
-        ),
-      });
-      bump((n) => n + 1);
-    }
+    if (sent) bump((n) => n + 1);
   };
 
   const buySigned = async () => {
@@ -430,6 +431,22 @@ export function AuctionEnd({
   return (
     <>
       {next}
+      {listing ? (
+        <Alert
+          severity={listing.status === 'UNANSWERED' ? 'info' : 'success'}
+          role="status"
+        >
+          {listing.status === 'UNANSWERED'
+            ? t('core:pending.no_answer', cap)
+            : strikeNames(
+                t('core:auction.end.list_sent', {
+                  winner: winner.bidder,
+                  ...cap,
+                }),
+                [winner.bidder]
+              )}
+        </Alert>
+      ) : null}
       {notice ? (
         <Alert severity={notice.severity} role="status">
           {notice.text}

@@ -7,7 +7,11 @@ import { useTranslation } from 'react-i18next';
 import { payGiftBack } from '../../api/paybacks';
 import type { GiftView } from '../../hooks/useGifts';
 import { useSellerName } from '../../hooks/useSellerName';
-import { isNamePendingTx, pendingTxsAtom } from '../../state/global/names';
+import {
+  isNamePendingTx,
+  pendingTxsAtom,
+  waitingTx,
+} from '../../state/global/names';
 import { formatDateTime, formatQort, shortAddress } from '../../utils/format';
 import { fromAtomic } from '../../utils/sellNameTx';
 import { NameAvatar } from '../names/NameAvatar';
@@ -256,9 +260,9 @@ export function GiftsCard({
     <AcceptGiftDialog
       view={openView}
       primaryForSale={primaryForSale}
-      pending={
-        openView !== null &&
-        isNamePendingTx(openView.gift.pkg.transferName, pendingTxs)
+      purchase={
+        openView &&
+        waitingTx('BUY_NAME', openView.gift.pkg.transferName, pendingTxs)
       }
       onClose={() => setOpen(null)}
       onChanged={onChanged}
