@@ -13,7 +13,12 @@ import {
   untrackTxAtom,
 } from '../global/names';
 import { PendingTxsContext } from '../../hooks/useHandlePendingTxs';
-import { fetchWaitingTxs, findSentTx, nameLostBy } from '../../api/nameActions';
+import {
+  fetchWaitingTxs,
+  findSentTx,
+  lastBlockTime,
+  nameLostBy,
+} from '../../api/nameActions';
 import { knownAvatar, rememberAvatar } from '../../api/names';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import { describeTx } from '../../utils/describeTx';
@@ -29,8 +34,6 @@ const WAITING_INTERVAL = 120_000;
  * approval closes after a minute, so by then it was sent or it wasn't.
  */
 const LOOK_FOR_MS = 15 * 60_000;
-/** Core takes a transaction into a block within a day of its time, or never. */
-const GIVE_UP_MS = TX_EXPIRY_MS + 10 * 60_000;
 /** Long enough to read what became of it. */
 const GONE_TOAST_MS = 15_000;
 
@@ -87,13 +90,18 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
         else if (age > LOOK_FOR_MS) giveUp(tx);
         return;
       }
+      // Core takes it into a block within a day of its time, or never. The
+      // node may be behind, and get that block while it is asked: so its
+      // last block first, then the transaction.
+      const expires = tx.timestamp + TX_EXPIRY_MS;
+      const expired = Date.now() > expires && (await lastBlockTime()) > expires;
       const response = await fetch(`/transactions/signature/${tx.signature}`);
       const data = await response.json();
       if (response.ok && data?.blockHeight) return confirm(tx, tx);
       // Another node may not have it yet: only its day running out is final.
       if (!response.ok && data?.error !== TRANSACTION_UNKNOWN)
         throw new Error(`Fetch failed for ${tx.signature}`);
-      if (age > GIVE_UP_MS) return giveUp(tx);
+      if (expired) return giveUp(tx);
       const lost = await nameLostBy(tx);
       if (lost !== null) giveUp(tx, lost);
     };

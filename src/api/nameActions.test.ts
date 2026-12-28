@@ -5,6 +5,7 @@ import {
   mockQortalRequest,
   qortalCalls,
 } from '../test/setup';
+import type { NameTx } from '../state/global/names';
 import { findSentTx, sendNameAction, type NameAction } from './nameActions';
 
 const ME = 'QTestAddress';
@@ -108,6 +109,39 @@ describe('without an answer', () => {
       () => new Response('', { status: 500 })
     );
     expect(await outcomeOf(action)).toEqual(unknown);
+  });
+
+  it('looks past what others have sent since', async () => {
+    const sent = tx(action, { signature: 'mine', timestamp: NOW + MINUTE });
+    const newest = Array.from({ length: 45 }, (_, i) =>
+      tx(action, {
+        signature: `theirs-${i}`,
+        creatorAddress: 'QOther',
+        timestamp: NOW + 10 * MINUTE - i * 1000,
+      })
+    );
+    let rows: object[] = [
+      ...newest,
+      sent,
+      tx(action, { signature: 'before', timestamp: NOW - MINUTE * 5 }),
+    ];
+    mockFetchRoute('/transactions/search', (url) => {
+      const from = Number(url.searchParams.get('offset') ?? 0);
+      return rows.slice(from, from + 20);
+    });
+    await expect(findSentTx(unknown.tx as NameTx)).resolves.toMatchObject({
+      signature: 'mine',
+    });
+    // It stops at the first one from before it was asked for.
+    rows = [
+      ...newest.slice(0, 30),
+      ...Array.from({ length: 200 }, (_, i) =>
+        tx(action, { signature: `old-${i}`, timestamp: NOW - 5 * MINUTE - i })
+      ),
+    ];
+    const asked = fetchCallsFor('/transactions/search').length;
+    await expect(findSentTx(unknown.tx as NameTx)).resolves.toBeNull();
+    expect(fetchCallsFor('/transactions/search')).toHaveLength(asked + 2);
   });
 
   it('takes a rename to another name for another one', async () => {

@@ -110,9 +110,14 @@ describe('PendingTxsProvider', () => {
 describe('what waits for a block', () => {
   const ME = 'QTestAddress';
   const HOUR = 60 * 60_000;
-  /** The node: what no block has yet, by signature, and who owns what. */
-  let waiting: Record<string, object>;
+  /**
+   * The node: what was sent, by signature (`blockHeight` once a block has
+   * it), who owns what, what is on sale, and when its last block was made.
+   */
+  let waiting: Record<string, { signature: string; blockHeight?: number }>;
   let owners: Record<string, string>;
+  let prices: Record<string, string>;
+  let lastBlock: () => number;
   const tx = (type: string, name: string, extra: object = {}) => ({
     type,
     name,
@@ -141,7 +146,12 @@ describe('what waits for a block', () => {
     setVisibility('visible');
     waiting = {};
     owners = {};
-    mockFetchRoute('/transactions/unconfirmed', () => Object.values(waiting));
+    prices = {};
+    lastBlock = Date.now;
+    mockFetchRoute('/transactions/unconfirmed', () =>
+      Object.values(waiting).filter((item) => !item.blockHeight)
+    );
+    mockFetchRoute('/blocks/last', () => ({ timestamp: lastBlock() }));
     mockFetchRoute('/transactions/signature/', (url) => {
       const found = waiting[url.pathname.split('/').pop() ?? ''];
       return (
@@ -155,7 +165,12 @@ describe('what waits for a block', () => {
     mockFetchRoute('/names/', (url) => {
       const name = decodeURIComponent(url.pathname.slice('/names/'.length));
       return owners[name]
-        ? { name, owner: owners[name] }
+        ? {
+            name,
+            owner: owners[name],
+            isForSale: name in prices,
+            salePrice: prices[name] ?? null,
+          }
         : { error: 401, message: 'name unknown' };
     });
   });
@@ -205,6 +220,47 @@ describe('what waits for a block', () => {
     expect(said()).toEqual([
       "It didn't go through, and cost nothing: renaming bob to robert. You can try again",
     ]);
+  });
+
+  describe('while the node is behind, as after two days switched off', () => {
+    /** Bought right before that. */
+    const purchase = () =>
+      tx('BUY_NAME', 'bob', {
+        seller: 'QSeller',
+        amount: '5.00000000',
+        timestamp: Date.now() - 48 * HOUR,
+      });
+    beforeEach(() => {
+      waiting = { 'sig-bob': purchase() };
+      owners = { bob: 'QSeller' };
+      prices = { bob: '5.00000000' };
+    });
+
+    it("isn't given up before the node has the blocks of its day", async () => {
+      const off = Date.now() - 48 * HOUR;
+      lastBlock = () => off;
+      const store = open();
+      await wait(HOUR);
+      expect(names(store)).toEqual(['BUY_NAME bob']);
+      expect(said()).toEqual([]);
+
+      lastBlock = Date.now;
+      waiting['sig-bob'] = { ...waiting['sig-bob'], blockHeight: 42 };
+      await wait(TX_CHECK_INTERVAL);
+      expect(names(store)).toEqual([]);
+      expect(said()).toEqual([]);
+    });
+
+    it('is found in a block that comes in while the node is asked', async () => {
+      lastBlock = () => {
+        waiting['sig-bob'] = { ...waiting['sig-bob'], blockHeight: 42 };
+        return Date.now();
+      };
+      const store = open();
+      await wait(2 * TX_CHECK_INTERVAL);
+      expect(names(store)).toEqual([]);
+      expect(said()).toEqual([]);
+    });
   });
 
   it.each([

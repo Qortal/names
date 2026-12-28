@@ -50,31 +50,42 @@ function expectedTx(action: NameAction, creatorAddress: string): NameTx {
   } as NameTx;
 }
 
+/** Twenty of a kind usually go back days. */
+const SEARCH_PAGE = 20;
+const SEARCH_MAX_PAGES = 50;
+
 /**
  * The transaction that was sent for `wanted`, or null when the node has none.
- * Its search by address leaves out what no block has yet, so this reads the
- * newest of the kind: 20 of them go back days. Throws when the node can't say.
+ * Its search by address leaves out what no block has yet, so this reads
+ * everybody's of the kind, newest first, back to when it was asked for.
+ * Throws when the node can't say.
  */
 export async function findSentTx(wanted: NameTx): Promise<NameTx | null> {
-  const res = await fetch(
-    `/transactions/search?txType=${wanted.type}&confirmationStatus=BOTH&limit=20&reverse=true`
-  );
-  if (!res.ok) throw new Error(`transactions/search failed: ${res.status}`);
-  const rows = (await res.json()) as NameTx[];
-  if (!Array.isArray(rows))
-    throw new Error('transactions/search: unexpected response');
+  const since = wanted.timestamp - CLOCK_MARGIN_MS;
   const newName = (tx: NameTx) =>
     tx.type === 'UPDATE_NAME' ? tx.newName : undefined;
-  return (
-    rows.find(
+  for (let page = 0; page < SEARCH_MAX_PAGES; page++) {
+    const offset = page ? `&offset=${page * SEARCH_PAGE}` : '';
+    const res = await fetch(
+      `/transactions/search?txType=${wanted.type}&confirmationStatus=BOTH&limit=${SEARCH_PAGE}&reverse=true${offset}`
+    );
+    if (!res.ok) throw new Error(`transactions/search failed: ${res.status}`);
+    const rows = (await res.json()) as NameTx[];
+    if (!Array.isArray(rows))
+      throw new Error('transactions/search: unexpected response');
+    const found = rows.find(
       (tx) =>
         tx.type === wanted.type &&
         tx.creatorAddress === wanted.creatorAddress &&
         tx.name === wanted.name &&
         newName(tx) === newName(wanted) &&
-        tx.timestamp >= wanted.timestamp - CLOCK_MARGIN_MS
-    ) ?? null
-  );
+        tx.timestamp >= since
+    );
+    if (found) return found;
+    if (rows.length < SEARCH_PAGE || rows[rows.length - 1].timestamp < since)
+      return null;
+  }
+  throw new Error('transactions/search: too many since then');
 }
 
 const TX_TYPES: NameTx['type'][] = [
@@ -95,6 +106,18 @@ export async function fetchWaitingTxs(address: string): Promise<NameTx[]> {
   if (!Array.isArray(rows))
     throw new Error('transactions/unconfirmed: unexpected response');
   return rows.filter((tx) => tx.creatorAddress === address);
+}
+
+/**
+ * When the node's last block was made. One that is behind doesn't have the
+ * later ones yet. Throws when it can't say.
+ */
+export async function lastBlockTime(): Promise<number> {
+  const res = await fetch('/blocks/last');
+  const block = (await res.json()) as { timestamp?: unknown } | null;
+  if (!res.ok || typeof block?.timestamp !== 'number')
+    throw new Error(`blocks/last failed: ${res.status}`);
+  return block.timestamp;
 }
 
 /**
