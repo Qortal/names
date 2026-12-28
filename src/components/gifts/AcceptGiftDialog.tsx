@@ -186,6 +186,7 @@ export function AcceptGiftDialog({
           t(`core:gift.accept.errors.${phase.reason}`, {
             name,
             giver,
+            price: formatQort(price),
             ...cap,
           }),
           [name, giver]

@@ -369,6 +369,27 @@ describe('the seller', () => {
     expect(within(box).queryByText(/^Qortal didn't answer in time/)).toBeNull();
   });
 
+  it.each([
+    // Hub lists 5.1 a unit lower, and that it can buy at; not so 5.02.
+    [5.1, /exactly that price\. Listed publicly, it goes on sale/, true],
+    [5.02, /exactly that price\. That's a bug in Hub/, false],
+  ])(
+    "signs no sale at %s QORT, which Hub can't buy at",
+    async (amount, says, listed) => {
+      node({ bids: [bidRow('Taker', amount, 'AAA111')] });
+      const { box } = renderBox();
+      expect(await within(box).findByText(says)).toHaveTextContent(
+        `Taker won at ${amount} QORT`
+      );
+      expect(
+        within(box).queryByRole('button', { name: 'Sign the sale' })
+      ).toBeNull();
+      expect(
+        within(box).queryAllByRole('button', { name: /^List publicly/ })
+      ).toHaveLength(listed ? 1 : 0);
+    }
+  );
+
   it("can't hand over the primary name while owning others", async () => {
     node({ bids: [bidRow('Taker', 12.5, 'AAA111')] });
     const { box } = renderBox({ names: ['spare', 'other'], primary: 'spare' });
@@ -498,34 +519,57 @@ describe('the winner', () => {
     ).toBeInTheDocument();
   });
 
-  it("puts the seller's signed sale on sale, then buys it", async () => {
+  /** The seller has signed the sale at the winning bid. */
+  function signedAtBid(amount: number) {
     const signedAt = Date.now() - 60_000;
     const until = signedAt + TX_EXPIRY_MS - 10 * 60_000;
     const doc = {
       v: 1,
       name: 'spare',
       auction: 'AUCxxxx1',
-      amount: 12.5,
+      amount,
       buyer: 'Taker',
       buyerAddress: TAKER,
       seller: GIVER,
-      sale: signedSale('spare', 12.5, signedAt),
+      sale: signedSale('spare', amount, signedAt),
       until,
       created: signedAt,
     };
     node({
-      bids: [bidRow('Taker', 12.5, 'AAA111')],
+      bids: [bidRow('Taker', amount, 'AAA111')],
       saleRows: [
         {
           name: 'spare',
           identifier: 'q-store-namesale-AUCxxxx1',
           metadata: {
             title: 'Name sale',
-            description: `namesale:AUCxxxx1;to:Taker;b:12.5;u:${until}`,
+            description: `namesale:AUCxxxx1;to:Taker;b:${amount};u:${until}`,
           },
         },
       ],
     });
+    mockQortalRequest('FETCH_QDN_RESOURCE', 'encrypted');
+    mockQortalRequest('DECRYPT_DATA', toBase64(doc));
+    return doc;
+  }
+
+  it("puts nothing on sale at a price that Hub can't buy at", async () => {
+    signedAtBid(5.1);
+    const { box, onBuy } = renderBox(winner);
+    await userEvent.click(
+      await within(box).findByRole('button', { name: 'Buy for 5.1 QORT' })
+    );
+    expect(
+      await within(box).findByText(
+        'In Hub today, nobody can buy a name at exactly 5.1 QORT, so nothing was bought'
+      )
+    ).toBeInTheDocument();
+    expect(fetchCallsFor('/transactions/process')).toEqual([]);
+    expect(onBuy).not.toHaveBeenCalled();
+  });
+
+  it("puts the seller's signed sale on sale, then buys it", async () => {
+    const doc = signedAtBid(12.5);
     let sent = '';
     mockFetchRoute('/names/spare', () =>
       sent
@@ -536,8 +580,6 @@ describe('the winner', () => {
       sent = String(init?.body);
       return 'true';
     });
-    mockQortalRequest('FETCH_QDN_RESOURCE', 'encrypted');
-    mockQortalRequest('DECRYPT_DATA', toBase64(doc));
     const { box, onBuy } = renderBox(winner);
     expect(
       await within(box).findByText(

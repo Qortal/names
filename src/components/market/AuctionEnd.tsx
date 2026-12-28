@@ -28,7 +28,11 @@ import {
 } from '../../state/global/names';
 import type { Bid } from '../../utils/auctionRules';
 import { formatDateTime, formatQort } from '../../utils/format';
-import { isPriceAsHubLists } from '../../utils/hubPrice';
+import {
+  hubKeepsPrice,
+  isPriceAsHubLists,
+  priceHubLists,
+} from '../../utils/hubPrice';
 import { toAtomic } from '../../utils/sellNameTx';
 import { strikeNames } from '../../utils/strikeNames';
 
@@ -252,6 +256,7 @@ export function AuctionEnd({
           t(`core:auction.end.errors.${result.reason}`, {
             name: auction.name,
             seller,
+            price,
             ...cap,
           }),
           [auction.name, seller]
@@ -268,6 +273,15 @@ export function AuctionEnd({
     ? t('core:market.waiting', cap)
     : t('core:actions.confirm_buy', { price, ...cap });
 
+  const listButton = (
+    <Button
+      color="inherit"
+      disabled={busy || waiting}
+      onClick={() => void listPublicly()}
+    >
+      {t('core:auction.end.list_publicly', { price, ...cap })}
+    </Button>
+  );
   // The seller's two ways, under the text (beside it there's no room on a phone).
   const signButtons = (again: boolean) => (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
@@ -285,13 +299,7 @@ export function AuctionEnd({
               ? t('core:auction.end.sign_again', cap)
               : t('core:auction.end.sign', cap)}
       </Button>
-      <Button
-        color="inherit"
-        disabled={busy || waiting}
-        onClick={() => void listPublicly()}
-      >
-        {t('core:auction.end.list_publicly', { price, ...cap })}
-      </Button>
+      {listButton}
     </Box>
   );
 
@@ -323,7 +331,23 @@ export function AuctionEnd({
           )}
         </Alert>
       );
-    else if (sale.loading)
+    else if (!hubKeepsPrice(winner.amount)) {
+      // Hub can't buy at a bid like 5.1, only at what it lists for it, if that.
+      const listable = hubKeepsPrice(priceHubLists(winner.amount));
+      next = (
+        <Alert severity="warning">
+          {strikeNames(
+            t(`core:auction.end.${listable ? 'hub_cuts' : 'hub_waits'}`, {
+              winner: winner.bidder,
+              price,
+              ...cap,
+            }),
+            [winner.bidder]
+          )}
+          {listable ? <Box sx={{ mt: 1 }}>{listButton}</Box> : null}
+        </Alert>
+      );
+    } else if (sale.loading)
       next = (
         <Alert severity="info">{t('core:auction.end.checking', cap)}</Alert>
       );
