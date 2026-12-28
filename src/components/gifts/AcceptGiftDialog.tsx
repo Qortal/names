@@ -69,7 +69,8 @@ export function AcceptGiftDialog({
   const fee = useUnitFee('BUY_NAME');
   const sale = useNameSale();
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
-  const alive = useRef(false);
+  /** The accept under way. Closing the dialog or leaving it ends that for good. */
+  const run = useRef<{ ended: boolean } | null>(null);
   const gift = view?.gift ?? null;
   const owned = useAtomValue(namesAtom).some(
     (item) => item.name === gift?.pkg.transferName
@@ -78,9 +79,8 @@ export function AcceptGiftDialog({
 
   useEffect(() => {
     setPhase({ kind: 'idle' });
-    alive.current = true;
     return () => {
-      alive.current = false;
+      if (run.current) run.current.ended = true;
     };
   }, [gift?.pkg.packageIdentifier]);
 
@@ -100,7 +100,7 @@ export function AcceptGiftDialog({
 
   const close = () => {
     if (locked) return;
-    alive.current = false;
+    if (run.current) run.current.ended = true;
     onClose();
   };
 
@@ -114,16 +114,19 @@ export function AcceptGiftDialog({
 
   const accept = async () => {
     if (!auth?.address) return;
-    alive.current = true;
+    const mine = { ended: false };
+    run.current = mine;
     // One already on sale is checked too: its price may have changed.
     setPhase({ kind: 'running', step: 'checking' });
     const result = await listGift({
       gift,
       buyerAddress: auth.address,
-      onStep: (step) => setPhase({ kind: 'running', step }),
-      isAlive: () => alive.current,
+      onStep: (step) => {
+        if (!mine.ended) setPhase({ kind: 'running', step });
+      },
+      isAlive: () => !mine.ended,
     });
-    if (result.kind === 'stopped') {
+    if (mine.ended || result.kind === 'stopped') {
       onChanged();
       return;
     }
@@ -136,7 +139,6 @@ export function AcceptGiftDialog({
       onChanged();
       return;
     }
-    if (!alive.current) return;
     await buy();
   };
 
