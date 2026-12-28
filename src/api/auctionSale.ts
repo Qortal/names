@@ -35,6 +35,7 @@ import {
   type SellNameTx,
 } from '../utils/sellNameTx';
 import {
+  auctionKey,
   isDeletedRow,
   randomUid,
   type NameAuction,
@@ -121,7 +122,7 @@ export function nameSaleFromRow(
   return { to, amount: Number(match[3]), until: Number(match[4]) };
 }
 
-/** Sales this session signed, by auction uid, until the search lists them. */
+/** Sales this session signed, by auction, until the search lists them. */
 const signedHere = new Map<string, NameSaleNote>();
 
 export function resetAuctionSaleCaches(): void {
@@ -150,9 +151,10 @@ export async function fetchNameSale(
     found = nameSaleFromRow(row, auction);
     if (found) break;
   }
-  const here = signedHere.get(auction.uid);
+  const key = auctionKey(auction);
+  const here = signedHere.get(key);
   if (here && (!found || found.until < here.until)) return here;
-  if (here) signedHere.delete(auction.uid);
+  if (here) signedHere.delete(key);
   return found;
 }
 
@@ -327,7 +329,7 @@ export async function signSaleFor(args: {
     if (isHubDecline(error)) return { kind: 'declined' };
     return { kind: 'failed', reason: 'publish', message: hubMessage(error) };
   }
-  signedHere.set(auction.uid, {
+  signedHere.set(auctionKey(auction), {
     to: doc.buyer,
     amount: doc.amount,
     until,

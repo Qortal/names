@@ -32,7 +32,8 @@ import {
 } from '../utils/auctionRules';
 import { hubMessage, isHubDecline } from '../utils/hubErrors';
 import { jsonToBase64 } from '../utils/json64';
-import { bidsOnChain, isLateBid, isSameBid } from './auctionConfirm';
+import { countBids, isSameBid, type CountedBids } from './auctionConfirm';
+import { lastBlockTime } from './nameActions';
 import {
   fetchMetadata,
   fetchPublishTx,
@@ -79,6 +80,11 @@ export interface NameBid extends Bid {
 
 /** A bid whose amount the node hasn't got yet. */
 export type UnreadBid = Pick<NameBid, 'bidder' | 'created' | 'signature'>;
+
+/** Two names can be listed with the same uid: anyone can copy one. */
+export const auctionKey = (
+  auction: Pick<NameAuction, 'name' | 'uid'>
+): string => `${auction.name}\0${auction.uid}`;
 
 const UID = /^[A-Za-z0-9]{6,16}$/;
 const ADDRESS = /^Q[1-9A-HJ-NP-Za-km-z]{20,40}$/;
@@ -163,7 +169,17 @@ function decoded(text: string): string | null {
   }
 }
 
-/** The bids among search rows: this exact prefix, naming `to`, with an amount. */
+/** Whether a row is published where bids are: this exact prefix, then a uid. */
+const isBidRow = (
+  row: QdnRow,
+  prefix: string
+): row is QdnRow & { identifier: string } =>
+  Boolean(row?.name) &&
+  typeof row.identifier === 'string' &&
+  row.identifier.startsWith(prefix) &&
+  /^[A-Za-z0-9]{1,16}$/.test(row.identifier.slice(prefix.length));
+
+/** The bids among search rows, naming `to`, with an amount. */
 export function bidsFromRows(
   rows: readonly QdnRow[],
   prefix: string,
@@ -171,14 +187,7 @@ export function bidsFromRows(
 ): NameBid[] {
   const bids: NameBid[] = [];
   for (const row of rows) {
-    if (
-      !row?.name ||
-      typeof row.identifier !== 'string' ||
-      !row.identifier.startsWith(prefix)
-    )
-      continue;
-    const uid = row.identifier.slice(prefix.length);
-    if (!/^[A-Za-z0-9]{1,16}$/.test(uid)) continue;
+    if (!isBidRow(row, prefix)) continue;
     const match = AMOUNT.exec(row.metadata?.description?.trim() ?? '');
     const created = Number(row.created);
     if (
@@ -276,11 +285,7 @@ export async function fetchNameAuctions(since = 0): Promise<NameAuction[]> {
   return [...found.values()];
 }
 
-export interface BidsRead {
-  /** Without those the chain is known to have had too late. */
-  bids: NameBid[];
-  /** Bids whose amounts the node hasn't got yet. */
-  unread: UnreadBid[];
+export interface BidsRead extends CountedBids {
   /** False: there are more than can be read (over 1,000). */
   complete: boolean;
   /** When the node was asked. */
@@ -288,6 +293,24 @@ export interface BidsRead {
 }
 
 const bidCache = new Map<string, { at: number; read: Promise<BidsRead> }>();
+
+/**
+ * The rows dated while the auction can have run. A late bid moves the end, so
+ * every one is taken for a bid here; whatever comes after that can't count.
+ */
+function datedWithin(rows: readonly QdnRow[], terms: AuctionTerms): QdnRow[] {
+  const extendMs = terms.extendMinutes * 60_000;
+  let end = terms.end;
+  return rows
+    .filter(({ created }) => Number.isFinite(Number(created)))
+    .sort((a, b) => Number(a.created) - Number(b.created))
+    .filter(({ created }) => {
+      const at = Number(created);
+      if (!(at >= terms.start && at <= end)) return false;
+      if (at >= end - extendMs) end = at + extendMs;
+      return true;
+    });
+}
 
 /**
  * Rows the search has no metadata for, with it where the node finds it. A
@@ -319,33 +342,43 @@ async function withMetadata(rows: readonly QdnRow[], seller: string) {
   return { rows: full, missing };
 }
 
-/** Every bid on the auction (at most 1,000 rows), kept for a minute. */
+/**
+ * Every bid on the auction (at most 1,000 rows) and what the chain says of
+ * them, kept for a minute.
+ */
 export function fetchNameBids(
-  auction: Pick<NameAuction, 'uid' | 'name'>,
+  auction: Pick<NameAuction, 'uid' | 'name' | 'terms'>,
   options: { fresh?: boolean } = {}
 ): Promise<BidsRead> {
-  const hit = bidCache.get(auction.uid);
+  const key = auctionKey(auction);
+  const hit = bidCache.get(key);
   const at = Date.now();
   if (!options.fresh && hit && at - hit.at < BIDS_TTL_MS) return hit.read;
   const prefix = nameBidPrefix(auction.uid);
   const read = (async (): Promise<BidsRead> => {
+    // Before the bids: a node that is behind can catch up between the two.
+    const upTo = await lastBlockTime().catch(() => null);
     const search = await searchDocuments(prefix, false, 10);
-    const { rows, missing } = await withMetadata(search.rows, auction.name);
-    const bids = bidsFromRows(rows, prefix, auction.name);
-    // Bids placed here count until the search has them.
-    const waiting = (placedHere.get(auction.uid) ?? []).filter(
-      (bid) => !bids.some((one) => isSameBid(one, bid))
+    const listed = search.rows.filter((row) => isBidRow(row, prefix));
+    const { rows, missing } = await withMetadata(
+      datedWithin(listed, auction.terms),
+      auction.name
     );
-    if (waiting.length) placedHere.set(auction.uid, waiting);
-    else placedHere.delete(auction.uid);
+    const bids = bidsFromRows(rows, prefix, auction.name);
+    const isRowOf = (bid: Bid) => (row: QdnRow) =>
+      isSameBid({ id: row.identifier ?? '', bidder: row.name }, bid);
+    // Bids placed here count until the search has them, with what they say.
+    const waiting = (placedHere.get(key) ?? []).filter(
+      (bid) => !listed.some(isRowOf(bid)) || missing.some(isRowOf(bid))
+    );
+    if (waiting.length) placedHere.set(key, waiting);
+    else placedHere.delete(key);
     const unread: UnreadBid[] = [];
     for (const row of missing) {
       const id = row.identifier ?? '';
       const created = Number(row.created);
       const signature = row.latestSignature;
-      const mine = waiting.find((bid) =>
-        isSameBid(bid, { id, bidder: row.name })
-      );
+      const mine = waiting.find((bid) => isRowOf(bid)(row));
       // What it says is known here.
       if (mine)
         bids.push({
@@ -360,37 +393,40 @@ export function fetchNameBids(
     for (const bid of waiting)
       if (!bids.some((one) => isSameBid(one, bid)))
         bids.push({ ...bid, unlisted: true });
-    return {
-      bids: bids.filter((bid) => !isLateBid(bid)),
-      unread,
-      complete: search.complete,
-      at,
-    };
+    const counted = await countBids(auction, { bids, unread }, upTo);
+    return { ...counted, complete: search.complete, at };
   })();
-  bidCache.set(auction.uid, { at, read });
+  bidCache.set(key, { at, read });
   read.catch(() => {
-    if (bidCache.get(auction.uid)?.read === read) bidCache.delete(auction.uid);
+    if (bidCache.get(key)?.read === read) bidCache.delete(key);
   });
   return read;
 }
 
+/** How it stands by these bids. A final result has ended, whatever the time is here. */
+export function standingBy(
+  { name, terms }: Pick<NameAuction, 'name' | 'terms'>,
+  read: Pick<BidsRead, 'bids' | 'final'>,
+  now: number
+): AuctionState {
+  // The name itself is the seller: a bid published under it never counts.
+  return auctionState(terms, read.bids, read.final ? Infinity : now, name);
+}
+
 /**
- * How the auction stands by the bids the node has right now; once it ended,
- * by those that count on the chain. Null when that can't be told: the node
- * didn't say, or there are more than can be read.
+ * How the auction stands by the bids the node has right now. Null when that
+ * can't be told: the node didn't say, there are more than can be read, one
+ * can't be read yet, or it ended and its result isn't final.
  */
 export async function freshStanding(
   auction: NameAuction,
   now = Date.now()
 ): Promise<AuctionState | null> {
-  const { name, terms } = auction;
   try {
     const read = await fetchNameBids(auction, { fresh: true });
-    if (!read.complete) return null;
-    const state = auctionState(terms, read.bids, now, name);
-    if (state.phase !== 'ended') return state;
-    const bids = await bidsOnChain(terms, read, name, now);
-    return bids && auctionState(terms, bids, now, name);
+    const state = standingBy(auction, read, now);
+    const told = state.phase === 'ended' ? read.final : !read.unread.length;
+    return read.complete && told ? state : null;
   } catch (error) {
     console.error(error);
     return null;
@@ -410,7 +446,7 @@ export function resetAuctionCaches(): void {
 const startedHere = new Map<string, NameAuction>();
 /** The auctions this session ended: each name with the auction's uid. */
 const endedHere = new Map<string, string>();
-/** Bids placed in this session, by auction uid, until a search lists them. */
+/** Bids placed in this session, by auction, until a search lists them. */
 const placedHere = new Map<string, Bid[]>();
 
 const ALPHANUMERIC =
@@ -617,19 +653,14 @@ export async function placeBid(args: {
   const clock = args.now ?? Date.now;
   if (!(args.amount > 0) || args.amount > MAX_BID)
     return { kind: 'failed', reason: 'amount' };
-  let read: { bids: Bid[]; complete: boolean };
+  let read: BidsRead;
   try {
     read = await fetchNameBids(args.auction, { fresh: true });
   } catch {
     return { kind: 'failed', reason: 'node' };
   }
   if (!read.complete) return { kind: 'too_many' };
-  const state = auctionState(
-    args.auction.terms,
-    read.bids,
-    clock(),
-    args.auction.name
-  );
+  const state = standingBy(args.auction, read, clock());
   if (state.phase !== 'live') return { kind: 'closed', state };
   if (args.amount + EPSILON < state.minNext) return { kind: 'outbid', state };
   const now = clock();
@@ -650,10 +681,8 @@ export async function placeBid(args: {
     amount: roundQort(args.amount),
     created: now,
   };
-  placedHere.set(args.auction.uid, [
-    ...(placedHere.get(args.auction.uid) ?? []),
-    bid,
-  ]);
-  bidCache.delete(args.auction.uid);
+  const key = auctionKey(args.auction);
+  placedHere.set(key, [...(placedHere.get(key) ?? []), bid]);
+  bidCache.delete(key);
   return { kind: 'placed', bid };
 }

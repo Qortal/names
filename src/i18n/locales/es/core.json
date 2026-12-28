@@ -270,7 +270,8 @@
     "ended_sent": "la subasta de {{name}} está cerrada",
     "end_failed": "no se pudo terminar la subasta{{reason}}",
     "has_bids": "alguien pujó mientras tanto, así que la subasta no se terminó",
-    "settling": "comprobando las últimas pujas antes de que el resultado sea definitivo…",
+    "settling": "aún se comprueban las últimas pujas: el resultado es definitivo unos diez minutos después del final",
+    "untold": "tu nodo todavía no puede dar el resultado: va con retraso o aún no le ha llegado una de las pujas. Names lo sigue intentando",
     "incomplete": "esta subasta tiene más pujas de las que Names puede leer, así que su resultado no se puede saber aquí. Ábrela en Q-Shop",
     "steps": {
       "reading": "abriendo la venta firmada…",

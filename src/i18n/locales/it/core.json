@@ -270,7 +270,8 @@
     "ended_sent": "l'asta di {{name}} è chiusa",
     "end_failed": "impossibile terminare l'asta{{reason}}",
     "has_bids": "qualcuno ha offerto nel frattempo, quindi l'asta non è stata terminata",
-    "settling": "controllo delle ultime offerte prima del risultato definitivo…",
+    "settling": "le ultime offerte sono ancora in verifica: il risultato è definitivo circa dieci minuti dopo la fine",
+    "untold": "il tuo nodo non può ancora dare il risultato: è indietro, oppure una delle offerte non gli è ancora arrivata. Names continua a provare",
     "incomplete": "quest'asta ha più offerte di quante Names ne possa leggere, quindi il suo risultato non si può stabilire qui. Aprila in Q-Shop",
     "steps": {
       "reading": "apertura della vendita firmata…",

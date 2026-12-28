@@ -1,6 +1,6 @@
 import { useAtomValue } from 'jotai';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { NameAuction } from '../api/auctions';
+import { auctionKey, type NameAuction } from '../api/auctions';
 import {
   fetchListingTimes,
   fetchNameState,
@@ -20,7 +20,9 @@ async function withStates(
   auctions: readonly NameAuction[],
   last: readonly AuctionEntry[]
 ): Promise<AuctionEntry[]> {
-  const known = new Map(last.map((entry) => [entry.auction.uid, entry.state]));
+  const known = new Map(
+    last.map((entry) => [auctionKey(entry.auction), entry.state])
+  );
   const entries: AuctionEntry[] = [];
   for (let i = 0; i < auctions.length; i += 4) {
     const batch = auctions.slice(i, i + 4);
@@ -30,7 +32,7 @@ async function withStates(
     batch.forEach((auction, j) =>
       entries.push({
         auction,
-        state: states[j] ?? known.get(auction.uid) ?? null,
+        state: states[j] ?? known.get(auctionKey(auction)) ?? null,
       })
     );
   }
