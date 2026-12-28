@@ -644,6 +644,59 @@ describe('what the chain says of the bids', () => {
     expect(await endAuction(auction, at(30))).toEqual({ kind: 'sent' });
   });
 
+  it('asks for few missing bids at once, and only for those that can count', async () => {
+    let open = 0;
+    let most = 0;
+    const asked: string[] = [];
+    mockFetchRoute('/arbitrary/metadata/', async ({ pathname }) => {
+      asked.push(pathname.split('-').pop() ?? '');
+      most = Math.max(most, ++open);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open--;
+      return { title: 'Bid', description: 'bid:12;to:spare' };
+    });
+    const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const bare = (row: QdnRow) => ({ ...row, metadata: undefined });
+    search(
+      ...names.map((name, i) => bare(bid(name, 1, 20 + i))),
+      bare(bid('Before', 1, -1)),
+      bare(bid('After', 1, 61)),
+      { ...bare(bid('Odd', 1, 30)), identifier: 'q-store-namebid-AUCxxxx1-?' }
+    );
+    const read = await fetchNameBids(auction, { fresh: true });
+    expect(read.bids.map((one) => one.bidder)).toEqual(names);
+    expect(asked).toEqual(names);
+    expect(most).toBe(2);
+  });
+
+  it("reads one auction's bids while the node looks for another's", async () => {
+    let answer = () => {};
+    const never = new Promise<void>((resolve) => (answer = resolve));
+    mockFetchRoute('/arbitrary/metadata/', async ({ pathname }) => {
+      if (pathname.includes('AUCother')) await never;
+      return { title: 'Bid', description: 'bid:12;to:spare' };
+    });
+    mockFetchRoute('/arbitrary/resources/search', (url) => {
+      const prefix = url.searchParams.get('identifier')!;
+      const names = prefix.includes('AUCother')
+        ? ['A', 'B', 'C', 'D']
+        : ['Ann'];
+      return names.map((name) => ({
+        ...bid(name, 1, 20),
+        identifier: `${prefix}${name}`,
+        metadata: undefined,
+      }));
+    });
+    const other = fetchNameBids({ ...auction, uid: 'AUCother' });
+    const first = await Promise.race([
+      other.then(() => 'the other'),
+      fetchNameBids(auction).then(({ bids }) => bids[0]?.bidder),
+    ]);
+    expect(first).toBe('Ann');
+    answer();
+    await other;
+  });
+
   it('counts a bid placed here by its own time once it is listed', async () => {
     mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
     search();
