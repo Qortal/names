@@ -184,6 +184,45 @@ describe('Account overview', () => {
     expect(within(pill).getByText(ADDRESS)).toBeInTheDocument();
   });
 
+  describe('the address in a narrow pill', () => {
+    /** The text in the pill, and the styles written for it. */
+    const line = (name: string) => {
+      const element = screen
+        .getByRole('button', { name })
+        .querySelector('span[aria-hidden]') as HTMLElement;
+      const styles = [...document.querySelectorAll('style')]
+        .map((style) => style.textContent ?? '')
+        .filter((css) => css.includes(element.classList[1]))
+        .join('');
+      return { element, styles };
+    };
+
+    it('takes two smaller lines where one is too long for the pill', () => {
+      setMedia({ reduce: true });
+      renderOverview();
+      const name = `alice, ${ADDRESS}`;
+      // The name itself stays on its one line.
+      expect(line(name).styles).not.toContain('@container');
+      act(() => screen.getByRole('button', { name }).focus());
+      const { element, styles } = line(name);
+      expect(element).toHaveTextContent(ADDRESS);
+      expect(styles).toMatch(/@container \(max-width: ?319\.98px\)/);
+    });
+
+    it('does so for an account with no name too', () => {
+      renderOverview('');
+      expect(line(ADDRESS).styles).toContain('@container');
+    });
+
+    it('shows its start where the slim card has no room for two lines', () => {
+      setMedia({ reduce: true, phone: true });
+      renderOverview('alice', 'fay', true);
+      const name = `alice, ${ADDRESS}`;
+      act(() => screen.getByRole('button', { name }).focus());
+      expect(line(name).styles).toMatch(/@container \(min-width: ?144px\) and/);
+    });
+  });
+
   it('shows the address when the account has no name', async () => {
     renderOverview('');
     const pill = screen.getByRole('button', { name: ADDRESS });

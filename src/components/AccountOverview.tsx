@@ -70,6 +70,28 @@ const insetBorder = (theme: Theme) =>
     ? alpha(theme.palette.common.white, 0.05)
     : alpha(theme.palette.text.primary, 0.07);
 
+/** The widest address fits one line of 0.8rem in this many pixels. */
+const ADDRESS_LINE = 320;
+/** And two lines of 0.68rem in this many. */
+const ADDRESS_TWO_LINES = 144;
+
+/**
+ * The address in the pill, whole at every width: on one line where the pill
+ * has room for any address, otherwise on two smaller ones, which fit the
+ * pill's height. The slim card can't grow, so where even two lines would be
+ * too narrow (a phone) it shows the address's start; the pill copies it all.
+ */
+const addressLines = (compact: boolean) => ({
+  fontSize: '0.8rem',
+  [`@container ${compact ? `(min-width: ${ADDRESS_TWO_LINES}px) and ` : ''}(max-width: ${ADDRESS_LINE - 0.02}px)`]:
+    {
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+      fontSize: '0.68rem',
+      lineHeight: 1.3,
+    },
+});
+
 const srOnly = {
   border: 0,
   clip: 'rect(0 0 0 0)',
@@ -456,6 +478,7 @@ export function AccountOverview({
   const more = (count: number) => t('core:overview.more', { count });
   // The address shows in place of the name while the pill is pointed at or focused.
   const revealed = Boolean(primaryName) && (hovered || focused);
+  const showsAddress = revealed || !primaryName;
   const copy = async () => {
     if (await copyText(address)) showSuccess(t('core:settings.copied', cap));
   };
@@ -677,6 +700,8 @@ export function AccountOverview({
                   title={t('core:settings.copy_address', cap)}
                   sx={(theme) => ({
                     flex: '1 1 auto',
+                    // What addressLines measures.
+                    containerType: 'inline-size',
                     minWidth: 0,
                     minHeight: 32,
                     justifyContent: 'flex-start',
@@ -700,6 +725,7 @@ export function AccountOverview({
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
+                      ...(showsAddress && addressLines(compact)),
                     }}
                   >
                     {revealed ? (
