@@ -329,6 +329,8 @@
     "BUY_NAME": "achat de {{name}}",
     "unanswered": "pas encore de réponse, recherche en cours",
     "no_answer": "Qortal n'a pas répondu à temps, mais l'opération est peut-être passée quand même. Names continue de la chercher : attendez le résultat avant de réessayer",
+    "dropped": "cela n'a pas abouti et n'a rien coûté : {{what}}. Vous pouvez réessayer",
+    "lost": "cela n'a pas abouti et n'a rien coûté : {{what}}. {{name}} appartient maintenant à quelqu'un d'autre",
     "hint": "confirmé au prochain bloc, généralement en une à deux minutes"
   },
   "settings": {

@@ -2,8 +2,9 @@
  * The five actions on a name. Hub shows each one to the person, signs it and
  * sends it to the node.
  */
-import type { NameTx } from '../state/global/names';
+import { unansweredSignature, type NameTx } from '../state/global/names';
 import { hubMessage, isHubDecline } from '../utils/hubErrors';
+import { fetchNameState } from './names';
 
 export type NameAction =
   | { action: 'REGISTER_NAME'; name: string }
@@ -44,8 +45,7 @@ function expectedTx(action: NameAction, creatorAddress: string): NameTx {
         : action.nameForSale;
   return {
     type: action.action,
-    // Made up until the node has the real one.
-    signature: `unanswered:${action.action}:${name}`,
+    signature: unansweredSignature(action.action, name),
     timestamp: Date.now(),
     creatorAddress,
     name,
@@ -78,6 +78,41 @@ export async function findSentTx(wanted: NameTx): Promise<NameTx | null> {
         tx.timestamp >= wanted.timestamp - CLOCK_MARGIN_MS
     ) ?? null
   );
+}
+
+const TX_TYPES: NameTx['type'][] = [
+  'REGISTER_NAME',
+  'UPDATE_NAME',
+  'SELL_NAME',
+  'CANCEL_SELL_NAME',
+  'BUY_NAME',
+];
+
+/** The account's transactions on names that no block has yet. */
+export async function fetchWaitingTxs(address: string): Promise<NameTx[]> {
+  const types = TX_TYPES.map((type) => `txType=${type}`).join('&');
+  const res = await fetch(`/transactions/unconfirmed?${types}`);
+  if (!res.ok)
+    throw new Error(`transactions/unconfirmed failed: ${res.status}`);
+  const rows = (await res.json()) as NameTx[];
+  if (!Array.isArray(rows))
+    throw new Error('transactions/unconfirmed: unexpected response');
+  return rows.filter((tx) => tx.creatorAddress === address);
+}
+
+/**
+ * The name somebody else has now that a waiting transaction needed: Core
+ * takes it into no block any more. Null when there is none, or Core can't say.
+ */
+export async function nameLostBy(tx: NameTx): Promise<string | null> {
+  const holder = tx.type === 'BUY_NAME' ? tx.seller : tx.creatorAddress;
+  if (!holder) return null;
+  const state = await fetchNameState(tx.name);
+  if (state && ![holder, tx.creatorAddress].includes(state.owner))
+    return tx.name;
+  if (tx.type !== 'UPDATE_NAME') return null;
+  const wanted = await fetchNameState(tx.newName);
+  return wanted && wanted.owner !== tx.creatorAddress ? tx.newName : null;
 }
 
 /**

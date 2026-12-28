@@ -329,6 +329,8 @@
     "BUY_NAME": "buying {{name}}",
     "unanswered": "no answer yet, looking for it",
     "no_answer": "Qortal didn't answer in time, but it may still have gone through. Names keeps looking for it: wait for that before you try again",
+    "dropped": "it didn't go through, and cost nothing: {{what}}. You can try again",
+    "lost": "it didn't go through, and cost nothing: {{what}}. Someone else has {{name}} now",
     "hint": "confirmed with the next block, usually within a minute or two"
   },
   "settings": {

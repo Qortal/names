@@ -329,6 +329,8 @@
     "BUY_NAME": "{{name}} wird gekauft",
     "unanswered": "noch keine Antwort, wird gesucht",
     "no_answer": "Qortal hat nicht rechtzeitig geantwortet, aber es kann trotzdem durchgegangen sein. Names sucht weiter danach: Warte das ab, bevor du es noch einmal versuchst",
+    "dropped": "das ging nicht durch und hat nichts gekostet: {{what}}. Du kannst es noch einmal versuchen",
+    "lost": "das ging nicht durch und hat nichts gekostet: {{what}}. {{name}} gehört jetzt jemand anderem",
     "hint": "bestätigt mit dem nächsten Block, meist innerhalb von ein bis zwei Minuten"
   },
   "settings": {

@@ -1,6 +1,8 @@
 // PendingTxsProvider.tsx
-import { ReactNode, useCallback, useMemo } from 'react';
-import { useAtom, useSetAtom } from 'jotai';
+import { ReactNode, useCallback, useMemo, useRef } from 'react';
+import { useAtom, useSetAtom, useStore } from 'jotai';
+import { showError, useGlobal } from 'qapp-core';
+import { useTranslation } from 'react-i18next';
 import {
   applyTxAtom,
   type NameTransactions,
@@ -11,48 +13,92 @@ import {
   untrackTxAtom,
 } from '../global/names';
 import { PendingTxsContext } from '../../hooks/useHandlePendingTxs';
-import { findSentTx } from '../../api/nameActions';
+import { fetchWaitingTxs, findSentTx, nameLostBy } from '../../api/nameActions';
 import { knownAvatar, rememberAvatar } from '../../api/names';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { describeTx } from '../../utils/describeTx';
+import { TX_EXPIRY_MS } from '../../utils/sellNameTx';
 
+/** Core's error code for a signature it doesn't have. */
+const TRANSACTION_UNKNOWN = 311;
 export const TX_CHECK_INTERVAL = 80_000;
+/** How often the node is asked for what waits for a block. */
+const WAITING_INTERVAL = 120_000;
 /**
- * How long the node is asked for a transaction nobody confirmed was sent.
- * Hub's approval closes after a minute, so by then it was sent or it wasn't.
+ * How long the node is asked for a transaction nobody said was sent. Hub's
+ * approval closes after a minute, so by then it was sent or it wasn't.
  */
 const LOOK_FOR_MS = 15 * 60_000;
+/** Core takes a transaction into a block within a day of its time, or never. */
+const GIVE_UP_MS = TX_EXPIRY_MS + 10 * 60_000;
+/** Long enough to read what became of it. */
+const GONE_TOAST_MS = 15_000;
 
 export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation(['core']);
+  const address = useGlobal().auth?.address ?? '';
+  const store = useStore();
   const [pendingTxs, setPendingTxs] = useAtom(pendingTxsAtom);
   const track = useSetAtom(trackTxAtom);
   const untrack = useSetAtom(untrackTxAtom);
   const applyTx = useSetAtom(applyTxAtom);
+  /** Signatures that came to nothing: the node keeps some of them for a day. */
+  const gone = useRef(new Set<string>());
   const hasPending = Object.values(pendingTxs).some(
     (txs) => txs && Object.keys(txs).length > 0
   );
+
+  // The node knows what waits for a block: a reload forgets it here, and some
+  // of it is sent elsewhere, such as a gift's sale by its recipient.
+  const readWaiting = useCallback(async () => {
+    for (const tx of await fetchWaitingTxs(address)) {
+      if (gone.current.has(tx.signature)) continue;
+      // Old ones may have come to nothing before the app was opened.
+      if (Date.now() - tx.timestamp > LOOK_FOR_MS && (await nameLostBy(tx)))
+        gone.current.add(tx.signature);
+      else track(tx);
+    }
+  }, [address, track]);
+  useVisiblePolling(readWaiting, WAITING_INTERVAL, Boolean(address));
 
   const checkPendingTxs = useCallback(async () => {
     const confirm = (waiting: NameTransactions, tx: NameTx) => {
       untrack(waiting);
       applyTx(tx);
     };
+    const giveUp = (tx: NameTransactions, lost: string | null = null) => {
+      gone.current.add(tx.signature);
+      untrack(tx);
+      const what = describeTx(tx, t);
+      const cap = { postProcess: 'capitalizeFirstChar' };
+      showError(
+        lost === null
+          ? t('core:pending.dropped', { what, ...cap })
+          : t('core:pending.lost', { what, name: lost, ...cap }),
+        GONE_TOAST_MS
+      );
+    };
     const check = async (tx: NameTransactions) => {
+      const age = Date.now() - tx.timestamp;
       if (tx.status === 'UNANSWERED') {
         const sent = await findSentTx(tx);
         if (sent?.blockHeight) confirm(tx, sent);
-        else if (sent) {
-          untrack(tx);
-          track(sent);
-        } else if (Date.now() - tx.timestamp > LOOK_FOR_MS) untrack(tx);
+        else if (sent) track(sent);
+        else if (age > LOOK_FOR_MS) giveUp(tx);
         return;
       }
       const response = await fetch(`/transactions/signature/${tx.signature}`);
-      if (!response.ok) throw new Error(`Fetch failed for ${tx.signature}`);
       const data = await response.json();
-      if (data?.blockHeight) confirm(tx, tx);
+      if (response.ok && data?.blockHeight) return confirm(tx, tx);
+      // Another node may not have it yet: only its day running out is final.
+      if (!response.ok && data?.error !== TRANSACTION_UNKNOWN)
+        throw new Error(`Fetch failed for ${tx.signature}`);
+      if (age > GIVE_UP_MS) return giveUp(tx);
+      const lost = await nameLostBy(tx);
+      if (lost !== null) giveUp(tx, lost);
     };
     await Promise.all(
-      Object.values(pendingTxs)
+      Object.values(store.get(pendingTxsAtom))
         .flatMap((txs) => Object.values(txs))
         .map((tx) =>
           check(tx).catch((err) =>
@@ -60,7 +106,7 @@ export const PendingTxsProvider = ({ children }: { children: ReactNode }) => {
           )
         )
     );
-  }, [pendingTxs, track, untrack, applyTx]);
+  }, [store, track, untrack, applyTx, t]);
 
   // Only while something is pending and the tab is visible; the first check
   // comes 80 s after the first transaction, and a new transaction does not
