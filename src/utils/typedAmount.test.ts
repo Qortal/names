@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import i18n from '../i18n/i18n';
 import { groupSign, readTypedAmount } from './typedAmount';
 
 /** `group`: the sign this device puts between thousands. */
-const read = (text: string, group = ',') => readTypedAmount(text, group);
+const read = (text: string, group = ',') => readTypedAmount(text, [group]);
 
 describe('an amount as people type it', () => {
   it.each([
@@ -63,10 +64,31 @@ describe('an amount as people type it', () => {
     (text) => expect(read(text)).toEqual({ kind: 'unreadable' })
   );
 
-  it.each(['abc', '-5', '0', '0,00', '1e5', '1.123456789', '.'])(
+  it.each(['abc', '-5', '0', '0,00', '1e5', '1.123456789', '.', '10000000000'])(
     'refuses %s',
     (text) => expect(read(text)).toEqual({ kind: 'invalid' })
   );
+
+  describe('with Names in another language than the device', () => {
+    afterEach(() => i18n.changeLanguage('en'));
+
+    it.each(['de', 'es', 'it'])(
+      'asks about a point before three digits in %s too',
+      async (language) => {
+        expect(groupSign()).toBe(',');
+        await i18n.changeLanguage(language);
+        expect(readTypedAmount('1.000')).toEqual({
+          kind: 'two_ways',
+          whole: '1000',
+          decimal: '1',
+        });
+        expect(readTypedAmount('1,000').kind).toBe('two_ways');
+      }
+    );
+
+    it('still takes it as the decimal sign where neither writes it so', () =>
+      expect(readTypedAmount('1.000')).toEqual({ kind: 'amount', value: 1 }));
+  });
 
   it('is empty until something is typed', () => {
     expect(read('')).toEqual({ kind: 'empty' });
