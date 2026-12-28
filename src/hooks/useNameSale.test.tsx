@@ -193,18 +193,6 @@ describe('buying a name', () => {
       { name: 'bob', owner: 'QTestAddress' },
     ]);
   });
-
-  it('says so when Hub refuses', async () => {
-    mockQortalRequest('BUY_NAME', () => {
-      throw new Error('User declined request');
-    });
-    const onResult = vi.fn();
-    const store = setup({ onResult });
-    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
-    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
-    expect(showError).toHaveBeenCalledWith('User declined request');
-    expect(store.get(pendingTxsAtom)).toEqual({});
-  });
 });
 
 describe('an approval after 40 seconds', () => {
@@ -244,5 +232,36 @@ describe('an approval after 40 seconds', () => {
     expect(Object.keys(store.get(pendingTxsAtom)[action] ?? {})).toEqual([
       'slow',
     ]);
+  });
+});
+
+describe('an action Hub refuses', () => {
+  const refuse = (error: unknown) => () => {
+    throw error;
+  };
+
+  it("shows Hub's reason", async () => {
+    // Hub answers an app with an object, never with an Error.
+    mockQortalRequest(
+      'BUY_NAME',
+      refuse({ error: 'Name is not for sale', message: 'Name is not for sale' })
+    );
+    const onResult = vi.fn();
+    const store = setup({ onResult });
+    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+    expect(showError).toHaveBeenCalledWith(
+      'Unable to purchase name: Name is not for sale'
+    );
+    expect(store.get(pendingTxsAtom)).toEqual({});
+  });
+
+  it('says nothing when the person refused it', async () => {
+    mockQortalRequest('BUY_NAME', refuse({ error: 'User declined request' }));
+    const onResult = vi.fn();
+    setup({ onResult });
+    await userEvent.click(screen.getByRole('button', { name: 'buy bob' }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+    expect(showError).not.toHaveBeenCalled();
   });
 });

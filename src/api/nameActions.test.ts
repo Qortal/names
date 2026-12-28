@@ -125,3 +125,30 @@ describe('without an answer', () => {
     ).resolves.toMatchObject({ signature: 'sig-UPDATE_NAME' });
   });
 });
+
+describe('refused', () => {
+  const action = ACTIONS[0];
+
+  it.each([
+    [new Error('User declined request')],
+    ['User declined request'],
+    [{ error: 'User declined request', message: 'User declined request' }],
+    [{ error: 'Benutzer hat die Anfrage abgelehnt' }],
+  ])('by the person: declined (%s)', async (error) => {
+    mockQortalRequest('REGISTER_NAME', () => {
+      throw error;
+    });
+    expect(await outcomeOf(action)).toEqual({ kind: 'declined' });
+  });
+
+  it.each([
+    [new Error('name already registered'), 'name already registered'],
+    [{ error: 'NO_BALANCE', message: 'NO_BALANCE' }, 'NO_BALANCE'],
+    [{ error: {} }, ''],
+  ])('by Hub or the node: failed, with the reason', async (error, message) => {
+    mockQortalRequest('REGISTER_NAME', () => {
+      throw error;
+    });
+    expect(await outcomeOf(action)).toEqual({ kind: 'failed', message });
+  });
+});

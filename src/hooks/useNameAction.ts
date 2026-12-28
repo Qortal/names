@@ -73,10 +73,10 @@ export function useNameAction() {
             return true;
           case 'failed':
             showError(
-              outcome.error instanceof Error
-                ? outcome.error.message
-                : t(texts.error, cap)
+              [t(texts.error, cap), outcome.message].filter(Boolean).join(': ')
             );
+            return false;
+          case 'declined':
             return false;
         }
       } finally {

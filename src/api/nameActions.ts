@@ -3,7 +3,7 @@
  * sends it to the node.
  */
 import type { NameTx } from '../state/global/names';
-import { hubMessage } from '../utils/hubErrors';
+import { hubMessage, isHubDecline } from '../utils/hubErrors';
 
 export type NameAction =
   | { action: 'REGISTER_NAME'; name: string }
@@ -14,8 +14,10 @@ export type NameAction =
 
 export type NameActionOutcome =
   | { kind: 'sent'; tx: NameTx }
-  /** Refused by Hub or the node, or by the person. */
-  | { kind: 'failed'; error: unknown }
+  /** The person said no in Hub. */
+  | { kind: 'declined' }
+  /** Hub or the node refused it; `message` is their reason, or empty. */
+  | { kind: 'failed'; message: string }
   /** No answer, and the node has nothing of it (yet). */
   | { kind: 'unknown'; tx: NameTx };
 
@@ -30,8 +32,7 @@ const ANSWER_MS = 5 * 60_000;
 const CLOCK_MARGIN_MS = 60_000;
 
 /** The node's q-apps.js rejects with this string once the time is up. */
-const isTimeout = (error: unknown) =>
-  /timed out/i.test(typeof error === 'string' ? error : hubMessage(error));
+const isTimeout = (error: unknown) => /timed out/i.test(hubMessage(error));
 
 /** What an action's transaction will carry, for looking it up. */
 function expectedTx(action: NameAction, creatorAddress: string): NameTx {
@@ -93,7 +94,9 @@ export async function sendNameAction(
     if (tx?.signature)
       return { kind: 'sent', tx: { ...tx, type: action.action } };
   } catch (error) {
-    if (!isTimeout(error)) return { kind: 'failed', error };
+    if (isHubDecline(error)) return { kind: 'declined' };
+    if (!isTimeout(error))
+      return { kind: 'failed', message: hubMessage(error) };
   }
   const found = await findSentTx(wanted).catch(() => null);
   return found ? { kind: 'sent', tx: found } : { kind: 'unknown', tx: wanted };
