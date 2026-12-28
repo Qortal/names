@@ -86,21 +86,23 @@ export const Settings = () => {
                 </Avatar>
               )}
               <Copy>
-                <Typography sx={{ fontWeight: 700 }} noWrap>
+                <Typography sx={{ fontWeight: 700 }} noWrap={!!primaryName}>
                   {primaryName ? (
                     <NameText name={primaryName} />
-                  ) : (
+                  ) : address ? (
                     t('core:settings.no_primary_name', cap)
+                  ) : (
+                    t('core:settings.not_signed_in', cap)
                   )}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>
-                  {address
-                    ? t('core:settings.names_owned', {
-                        ...cap,
-                        count: names.length,
-                      })
-                    : t('core:settings.not_signed_in', cap)}
-                </Typography>
+                {address ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {t('core:settings.names_owned', {
+                      ...cap,
+                      count: names.length,
+                    })}
+                  </Typography>
+                ) : null}
               </Copy>
               {address ? null : <SignInButton />}
             </Row>

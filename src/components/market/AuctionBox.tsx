@@ -74,8 +74,8 @@ export interface AuctionBoxProps {
 
 /**
  * A name's auction, as it stands and what each side can do: anyone else
- * bids (published under their primary name, in Q-Shop's format, so bids from
- * either app count in both); the seller ends one with no bids, closes one
+ * bids (under the name from usePublishName, in Q-Shop's format, so bids
+ * from either app count in both); the seller ends one with no bids, closes one
  * that ended without a winner, and hands the name over to its winner
  * (AuctionEnd).
  */

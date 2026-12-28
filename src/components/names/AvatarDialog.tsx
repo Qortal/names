@@ -27,10 +27,11 @@ import type { ModalFunctionsAvatar } from '../../hooks/useModal';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { avatarVersionsAtom, forceRefreshAtom } from '../../state/global/names';
 import {
-  MAX_AVATAR_BYTES,
+  filesProblem,
   pictureProblem,
   pictureSrc,
   type PickedPicture,
+  type PictureProblem,
 } from '../../utils/avatar';
 import { hubMessage, isHubDecline } from '../../utils/hubErrors';
 import { CostSummary } from './CostSummary';
@@ -83,7 +84,7 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
 
   const [pickedAvatar, setPickedAvatar] = useState<null | PickedPicture>(null);
   /** Why the last picture picked can't be used. */
-  const [problem, setProblem] = useState<'too_big' | 'unreadable' | null>(null);
+  const [problem, setProblem] = useState<PictureProblem | null>(null);
   const picks = useRef(0);
   const [isLoadingPublish, setIsLoadingPublish] = useState(false);
   const name = modalFunctionsAvatar?.data?.name ?? '';
@@ -100,12 +101,11 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
     setProblem(found);
     setPickedAvatar(found ? null : picture);
   };
-  // The picker leaves out a GIF over the limit without telling.
-  const checkFile = (files: FileList | null) => {
-    const file = files?.[0];
-    if (file?.type !== 'image/gif' || file.size <= MAX_AVATAR_BYTES) return;
+  const checkFiles = (files: FileList | null) => {
+    const found = filesProblem(files);
+    if (!found) return;
     picks.current += 1;
-    setProblem('too_big');
+    setProblem(found);
     setPickedAvatar(null);
   };
 
@@ -235,9 +235,9 @@ export const AvatarDialog = ({ modalFunctionsAvatar }: AvatarDialogProps) => {
         ) : null}
         <Box
           onChange={(event) =>
-            checkFile((event.target as HTMLInputElement).files)
+            checkFiles((event.target as HTMLInputElement).files)
           }
-          onDrop={(event) => checkFile(event.dataTransfer.files)}
+          onDrop={(event) => checkFiles(event.dataTransfer.files)}
         >
           <ImagePicker onPick={(file) => void pick(file)} mode="single">
             <Button

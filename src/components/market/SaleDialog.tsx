@@ -26,6 +26,7 @@ import { roundQort } from '../../utils/auctionRules';
 import { formatDate, formatQort } from '../../utils/format';
 import { hubKeepsPrice } from '../../utils/hubPrice';
 import type { MarketItem } from '../../utils/market';
+import { SignInButton } from '../SignInButton';
 import { NameAvatar } from '../names/NameAvatar';
 import { DialogSection as Section, Facts } from '../names/DialogParts';
 import { PublishedSummary } from '../names/PublishedSummary';
@@ -277,7 +278,7 @@ interface BuyBoxProps {
   onBuy: () => void;
 }
 
-/** Price, fee, total and balance, with Buy once they add up. */
+/** Price, fee, total and balance, with Buy once they add up; first of all, sign in. */
 function BuyBox({
   price,
   checking,
@@ -291,6 +292,7 @@ function BuyBox({
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
   const fee = useUnitFee('BUY_NAME');
+  const signedIn = Boolean(useGlobal().auth?.address);
   const balance = useBalance();
   const total = fee === null ? null : roundQort(price + fee);
   const short =
@@ -313,8 +315,12 @@ function BuyBox({
           <dd>{qort(fee)}</dd>
           <dt>{t('core:market.total', cap)}</dt>
           <dd>{qort(total)}</dd>
-          <dt>{t('core:market.balance', cap)}</dt>
-          <dd>{qort(typeof balance === 'number' ? balance : null)}</dd>
+          {signedIn ? (
+            <>
+              <dt>{t('core:market.balance', cap)}</dt>
+              <dd>{qort(typeof balance === 'number' ? balance : null)}</dd>
+            </>
+          ) : null}
         </Facts>
       </Box>
       {stopped ? (
@@ -342,19 +348,26 @@ function BuyBox({
           {t('core:market.buy_note', cap)}
         </Typography>
       )}
-      <Button
-        variant="contained"
-        size="large"
-        disabled={
-          disabled || checking || purchase !== null || primaryForSale || short
-        }
-        onClick={onBuy}
-        sx={{ alignSelf: 'flex-start' }}
-      >
-        {purchase
-          ? t('core:market.waiting', cap)
-          : t('core:actions.confirm_buy', { price: formatQort(price), ...cap })}
-      </Button>
+      {signedIn ? (
+        <Button
+          variant="contained"
+          size="large"
+          disabled={
+            disabled || checking || purchase !== null || primaryForSale || short
+          }
+          onClick={onBuy}
+          sx={{ alignSelf: 'flex-start' }}
+        >
+          {purchase
+            ? t('core:market.waiting', cap)
+            : t('core:actions.confirm_buy', {
+                price: formatQort(price),
+                ...cap,
+              })}
+        </Button>
+      ) : (
+        <SignInButton size="large" sx={{ alignSelf: 'flex-start' }} />
+      )}
     </Section>
   );
 }

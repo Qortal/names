@@ -36,21 +36,35 @@ export function pictureSrc({ base64, name }: PickedPicture): string {
   return `data:image/${type};base64,${base64}`;
 }
 
+export type PictureProblem = 'too_big' | 'unreadable';
+
 /**
  * Why a picked picture can't be the avatar, or null when it can. One the
  * browser can't read (HEIC, TIFF) comes from the picker as it was, and would
- * be a broken picture everywhere.
+ * be a broken picture everywhere, however small.
  */
 export async function pictureProblem(
   picture: PickedPicture
-): Promise<'too_big' | 'unreadable' | null> {
-  if (atob(picture.base64).length > MAX_AVATAR_BYTES) return 'too_big';
+): Promise<PictureProblem | null> {
   const image = new Image();
   image.src = pictureSrc(picture);
   try {
     await image.decode();
-    return null;
   } catch {
     return 'unreadable';
   }
+  return atob(picture.base64).length > MAX_AVATAR_BYTES ? 'too_big' : null;
+}
+
+/**
+ * Why the picker takes nothing of what was chosen or dropped, which it tells
+ * nobody: it wants a picture, and no GIF over the limit.
+ */
+export function filesProblem(files: FileList | null): PictureProblem | null {
+  if (!files?.length) return null;
+  const picture = [...files].find((file) => file.type.startsWith('image/'));
+  if (!picture) return 'unreadable';
+  return picture.type === 'image/gif' && picture.size > MAX_AVATAR_BYTES
+    ? 'too_big'
+    : null;
 }
