@@ -119,14 +119,14 @@ export function AcceptGiftDialog({
   };
 
   const accept = async () => {
-    if (!auth?.address) return;
+    if (!auth?.address || !auth.publicKey) return;
     const mine = { ended: false };
     run.current = mine;
     // One already on sale is checked too: its price may have changed.
     setPhase({ kind: 'running', step: 'checking' });
     const result = await listGift({
       gift,
-      buyerAddress: auth.address,
+      buyer: { address: auth.address, publicKey: auth.publicKey },
       onStep: (step) => {
         if (!mine.ended) setPhase({ kind: 'running', step });
       },
@@ -191,12 +191,17 @@ export function AcceptGiftDialog({
     state = (
       <Alert severity="error">
         {strikeNames(
-          t(`core:gift.accept.errors.${phase.reason}`, {
-            name,
-            giver,
-            price: formatQort(price),
-            ...cap,
-          }),
+          t(
+            phase.reason === 'primary_for_sale'
+              ? 'core:market.primary_for_sale'
+              : `core:gift.accept.errors.${phase.reason}`,
+            {
+              name,
+              giver,
+              price: formatQort(price),
+              ...cap,
+            }
+          ),
           [name, giver]
         )}
         {phase.detail ? ` (${phase.detail})` : ''}

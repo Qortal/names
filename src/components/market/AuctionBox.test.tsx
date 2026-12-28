@@ -98,9 +98,12 @@ function node({
     if (name === 'spare') return { name, owner: GIVER, isForSale: false };
     return { error: 401, message: 'name unknown' };
   });
-  mockFetchRoute('/names/primary/', { name: 'Giver' });
+  mockFetchRoute('/names/primary/', ({ pathname }) =>
+    pathname.endsWith(TAKER) ? { name: 'Taker' } : { name: 'Giver' }
+  );
   // No bid found on chain: none is left out as late.
   mockFetchRoute('/transactions/search', []);
+  mockFetchRoute('/transactions/unconfirmed', []);
   mockFetchRoute('/transactions/unitfee', '1000000');
   mockFetchRoute(`/addresses/${TAKER}`, {
     address: TAKER,

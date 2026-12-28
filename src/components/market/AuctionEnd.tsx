@@ -227,13 +227,13 @@ export function AuctionEnd({
   };
 
   const buySigned = async () => {
-    if (busy || !auth?.address) return;
+    if (busy || !auth?.address || !auth.publicKey) return;
     setRunning('buy');
     setNotice(null);
     const result = await listAuctionSale({
       auction,
       winner,
-      buyerAddress: auth.address,
+      buyer: { address: auth.address, publicKey: auth.publicKey },
       onStep: (next) => mounted.current && setStep(next),
       isAlive: () => mounted.current,
     });
@@ -254,12 +254,17 @@ export function AuctionEnd({
       setNotice({
         severity: 'error',
         text: strikeNames(
-          t(`core:auction.end.errors.${result.reason}`, {
-            name: auction.name,
-            seller,
-            price,
-            ...cap,
-          }),
+          t(
+            result.reason === 'primary_for_sale'
+              ? 'core:market.primary_for_sale'
+              : `core:auction.end.errors.${result.reason}`,
+            {
+              name: auction.name,
+              seller,
+              price,
+              ...cap,
+            }
+          ),
           [auction.name, seller]
         ),
       });

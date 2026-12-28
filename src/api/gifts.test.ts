@@ -531,6 +531,8 @@ describe("the recipient's side", () => {
     mockFetchRoute('/transactions/unitfee', '1000000');
     mockFetchRoute(`/addresses/balance/${TAKER}`, '2.51');
     mockFetchRoute(`/addresses/balance/${GIVER}`, '0.01');
+    mockFetchRoute(`/names/primary/${TAKER}`, { owner: TAKER });
+    mockFetchRoute('/transactions/unconfirmed', []);
     mockFetchRoute('/transactions/process', (_url, init) => {
       processed.push(String(init?.body));
       listedAt = 2.5;
@@ -545,7 +547,7 @@ describe("the recipient's side", () => {
     const steps: ListStep[] = [];
     const result = await listGift({
       gift: g,
-      buyerAddress: TAKER,
+      buyer: { address: TAKER, publicKey: TAKER_KEY },
       onStep: (step) => steps.push(step),
       now: () => NOW,
       sleep: async () => {},
@@ -631,6 +633,77 @@ describe("the recipient's side", () => {
       reason: 'expired',
     });
     expect(processed).toEqual([]);
+  });
+
+  describe('while something of the buyer waits for a block', () => {
+    let waiting: object[];
+    beforeEach(() => {
+      waiting = [];
+      mockFetchRoute('/transactions/unconfirmed', ({ searchParams }) =>
+        searchParams.get('creator') === TAKER_KEY ? waiting : []
+      );
+      mockFetchRoute(`/names/primary/${TAKER}`, {
+        owner: TAKER,
+        name: 'Taker',
+      });
+      mockFetchRoute('/names/Taker', {
+        name: 'Taker',
+        owner: TAKER,
+        isForSale: false,
+      });
+    });
+
+    it.each(['BUY_NAME', 'PAYMENT'])(
+      'counts what a %s takes from their QORT',
+      async (type) => {
+        mockFetchRoute(`/addresses/balance/${TAKER}`, '6');
+        waiting = [{ type, amount: '3.48000000', fee: '0.01000000' }];
+        expect((await run()).result).toEqual({ kind: 'listed' });
+        listedAt = null;
+        processed = [];
+        waiting = [{ type, amount: '3.49000000', fee: '0.01000000' }];
+        expect((await run()).result).toEqual({
+          kind: 'failed',
+          reason: 'short',
+        });
+        expect(processed).toEqual([]);
+      }
+    );
+
+    it('takes a price they asked for nothing they spend', async () => {
+      waiting = [
+        { type: 'SELL_NAME', name: 'other', amount: '900', fee: '0.00000000' },
+      ];
+      expect((await run()).result).toEqual({ kind: 'listed' });
+    });
+
+    it('waits while their primary name is for sale: Core refuses the purchase', async () => {
+      const refused = { kind: 'failed', reason: 'primary_for_sale' };
+      waiting = [
+        { type: 'SELL_NAME', name: 'Taker', amount: '900', fee: '0.00000000' },
+      ];
+      expect((await run()).result).toEqual(refused);
+      waiting = [];
+      mockFetchRoute('/names/Taker', {
+        name: 'Taker',
+        owner: TAKER,
+        isForSale: true,
+        salePrice: '900',
+      });
+      expect((await run()).result).toEqual(refused);
+      expect(processed).toEqual([]);
+    });
+
+    it.each([
+      '/transactions/unconfirmed',
+      '/names/primary/',
+      '/names/Taker',
+      '/addresses/balance/',
+    ])("sends nothing when the node can't say: %s", async (path) => {
+      mockFetchRoute(path, () => new Response('', { status: 503 }));
+      expect((await run()).result).toEqual({ kind: 'failed', reason: 'node' });
+      expect(processed).toEqual([]);
+    });
   });
 
   it('says what Core refused, and goes on when it was sent before', async () => {

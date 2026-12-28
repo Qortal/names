@@ -45,6 +45,7 @@ import {
   accountOf,
   listSignedSale,
   signSellName,
+  type Buyer,
   type ListFailure,
   type ListStep,
 } from './signedSale';
@@ -415,7 +416,7 @@ export type WinnerResult =
 export async function listAuctionSale(args: {
   auction: NameAuction;
   winner: Bid;
-  buyerAddress: string;
+  buyer: Buyer;
   onStep?: (step: SaleStep) => void;
   isAlive?: () => boolean;
   now?: () => number;
@@ -438,7 +439,7 @@ export async function listAuctionSale(args: {
     tx: checked.tx,
     signed: checked.doc.sale,
     until: checked.doc.until,
-    buyerAddress: args.buyerAddress,
+    buyer: args.buyer,
     onStep: args.onStep,
     isAlive: args.isAlive,
     now: args.now,

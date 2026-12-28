@@ -92,6 +92,7 @@ function mockNode(spare: () => object = () => notForSale) {
     url.pathname.endsWith(GIVER) ? '1' : '10'
   );
   mockFetchRoute('/transactions/unitfee', '1000000');
+  mockFetchRoute('/transactions/unconfirmed', []);
   mockFetchRoute('/arbitrary/resources/search', []);
   mockFetchRoute('/arbitrary/resources/searchsimple', []);
 }
