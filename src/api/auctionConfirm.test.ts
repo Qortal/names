@@ -1,144 +1,189 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mockFetchRoute } from '../test/setup';
-import type { AuctionTerms, Bid } from '../utils/auctionRules';
+import { mockChain } from '../test/chain';
+import { auctionState, type AuctionTerms } from '../utils/auctionRules';
 import {
-  bidConfirmedAt,
+  bidsOnChain,
   CONFIRM_GRACE_MS,
-  lateWinningBids,
   resetConfirmCaches,
+  UNREAD_WAIT_MS,
 } from './auctionConfirm';
+import type { NameBid } from './auctions';
+import { resetPublishCaches } from './publishes';
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
+const GRACE = CONFIRM_GRACE_MS / MIN;
+/** The auction's end, in minutes; the checks run at the two hundredth. */
+const END = 60;
+const NOW = T0 + 200 * MIN;
 const terms: AuctionTerms = {
   v: 1,
   start: T0,
-  end: T0 + 60 * MIN,
+  end: T0 + END * MIN,
   startingBid: 10,
   extendMinutes: 0,
 };
-const bid = (bidder: string, id: string, amount: number, at: number): Bid => ({
-  id,
-  bidder,
-  amount,
-  created: T0 + at * MIN,
+
+let chain: ReturnType<typeof mockChain>;
+beforeEach(() => {
+  resetConfirmCaches();
+  resetPublishCaches();
+  chain = mockChain(NOW);
 });
 
-type Tx = {
-  identifier: string;
-  name: string;
-  timestamp: number;
-  blockHeight: number;
-};
-
-/** A node: names' addresses, their ARBITRARY transactions (newest first), and blocks' times. */
-function node(txs: Record<string, Tx[]>, blocks: Record<number, number>) {
-  mockFetchRoute('/names/', (url) => {
-    const name = decodeURIComponent(url.pathname.slice('/names/'.length));
-    return { name, owner: `Q${name}` };
+/** A bid of `amount`, dated `at` minutes in, that a block had at `block` (null: none has it). */
+function bid(
+  bidder: string,
+  amount: number,
+  at: number,
+  block: number | null = at + 1,
+  uid = bidder
+): NameBid {
+  const signature = `${bidder}-${uid}`;
+  chain.txs.set(signature, {
+    creatorAddress: `Q${bidder}`,
+    ...(block !== null && { blockHeight: T0 + block * MIN }),
   });
-  mockFetchRoute('/transactions/search', (url) => {
-    const offset = Number(url.searchParams.get('offset'));
-    return (txs[url.searchParams.get('address') ?? ''] ?? []).slice(
-      offset,
-      offset + 50
-    );
-  });
-  mockFetchRoute('/blocks/byheight/', (url) => {
-    const height = Number(url.pathname.split('/').pop());
-    return { height, timestamp: blocks[height] };
-  });
+  return {
+    id: `q-store-namebid-AUCxxxx1-${uid}`,
+    bidder,
+    amount,
+    created: T0 + at * MIN,
+    signature,
+  };
 }
 
-beforeEach(() => resetConfirmCaches());
+type Unread = Parameters<typeof bidsOnChain>[1]['unread'];
 
-describe('checking a winner against the chain', () => {
-  it("finds when Core confirmed a bid: its first transaction's block", async () => {
-    const ann = bid('Ann', 'q-store-namebid-AUCxxxx1-AAA111', 12, 10);
-    node(
-      {
-        QAnn: [
-          {
-            identifier: 'other',
-            name: 'Ann',
-            timestamp: T0 + 20 * MIN,
-            blockHeight: 9,
-          },
-          {
-            identifier: ann.id,
-            name: 'Ann',
-            timestamp: ann.created,
-            blockHeight: 7,
-          },
-        ],
-      },
-      { 7: ann.created + MIN }
-    );
-    expect(await bidConfirmedAt(ann, T0 - 86_400_000)).toBe(ann.created + MIN);
-    // Not found (not confirmed yet, say): it can't be told.
-    expect(
-      await bidConfirmedAt(
-        bid('Bo', 'q-store-namebid-AUCxxxx1-BBB222', 13, 11),
-        T0
-      )
-    ).toBeNull();
+/** Who counts, and who wins; null when it can't be told. */
+async function result(
+  bids: NameBid[],
+  {
+    rules = terms,
+    unread = [] as Unread,
+    now = NOW,
+  }: { rules?: AuctionTerms; unread?: Unread; now?: number } = {}
+) {
+  const counted = await bidsOnChain(rules, { bids, unread }, 'spare', now);
+  return (
+    counted && {
+      counted: counted.map((one) => one.bidder),
+      winner: auctionState(rules, counted, now, 'spare').winner?.bidder ?? null,
+    }
+  );
+}
+
+describe('the bids of an ended auction', () => {
+  it('count when a block had them within ten minutes', async () => {
+    const bids = [bid('Ann', 12, 10), bid('Bo', 20, 50, 50 + GRACE)];
+    expect(await result(bids)).toEqual({
+      counted: ['Ann', 'Bo'],
+      winner: 'Bo',
+    });
   });
 
-  it('leaves out a winning bid confirmed much later than it claims, and the next one then wins', async () => {
-    const honest = bid('Ann', 'q-store-namebid-AUCxxxx1-AAA111', 12, 10);
-    // Dated inside the auction, confirmed two hours after it ended.
-    const late = bid('Mal', 'q-store-namebid-AUCxxxx1-MMM999', 20, 50);
-    node(
-      {
-        QAnn: [
-          {
-            identifier: honest.id,
-            name: 'Ann',
-            timestamp: honest.created,
-            blockHeight: 7,
-          },
-        ],
-        QMal: [
-          {
-            identifier: late.id,
-            name: 'Mal',
-            timestamp: late.created,
-            blockHeight: 99,
-          },
-        ],
-      },
-      { 7: honest.created + MIN, 99: terms.end + 120 * MIN }
+  it("don't count when the chain had them later than they claim", async () => {
+    // Dated inside the auction, sent two hours after it ended.
+    const bids = [bid('Ann', 12, 10), bid('Mal', 20, 50, 180)];
+    expect(await result(bids)).toEqual({ counted: ['Ann'], winner: 'Ann' });
+  });
+
+  it('are told apart by who published them: anyone can take an identifier', async () => {
+    const bids = [
+      bid('Ann', 12, 10, 11, 'AAA111'),
+      bid('Mal', 20, 50, 180, 'AAA111'),
+    ];
+    expect(await result(bids)).toEqual({ counted: ['Ann'], winner: 'Ann' });
+  });
+
+  it('are left out however many are late', async () => {
+    const late = [1, 2, 3, 4, 5, 6].map((n) =>
+      bid(`Mal${n}`, 10 + n * 10, 40 + n, 180)
     );
-    expect(
-      await lateWinningBids(
-        terms,
-        [honest, late],
-        'spare',
-        terms.end + 200 * MIN
-      )
-    ).toEqual([late.id]);
-    // A bid confirmed within the grace counts.
-    resetConfirmCaches();
-    node(
-      {
-        QMal: [
-          {
-            identifier: late.id,
-            name: 'Mal',
-            timestamp: late.created,
-            blockHeight: 98,
-          },
-        ],
-      },
-      { 98: late.created + CONFIRM_GRACE_MS }
-    );
-    expect(
-      await lateWinningBids(
-        terms,
-        [honest, late],
-        'spare',
-        terms.end + 200 * MIN
-      )
-    ).toEqual([]);
+    expect(await result([bid('Ann', 12, 10), ...late])).toEqual({
+      counted: ['Ann'],
+      winner: 'Ann',
+    });
+  });
+
+  it("don't win after the end because a late one had moved it", async () => {
+    const rules = { ...terms, extendMinutes: 5 };
+    const bids = [
+      bid('Ann', 12, 10),
+      // Dated just before the end, so that the next one, three minutes after
+      // it, seemed to be in time.
+      bid('Mal', 13, END - 1, 180),
+      bid('Mal', 14, END + 3, END + 4, 'MMM222'),
+    ];
+    expect(await result(bids, { rules })).toMatchObject({ winner: 'Ann' });
+  });
+
+  it("aren't kept from the reserve by a late one", async () => {
+    const rules = { ...terms, reserve: 20 };
+    const bids = [bid('Mal', 19.9, 30, 180), bid('Ann', 20, 40)];
+    expect(await result(bids, { rules })).toMatchObject({ winner: 'Ann' });
+  });
+
+  it("can't be told while one waits for a block that could still be in time", async () => {
+    const bids = [bid('Ann', 12, 10), bid('Bo', 20, END - 1, null)];
+    chain.last = T0 + (END - 1 + GRACE) * MIN - 1;
+    expect(await result(bids)).toBeNull();
+    chain.last = T0 + (END - 1 + GRACE) * MIN;
+    expect(await result(bids)).toEqual({ counted: ['Ann'], winner: 'Ann' });
+  });
+
+  it('leave out one placed here that never got into a block', async () => {
+    const mine: NameBid = {
+      id: 'q-store-namebid-AUCxxxx1-MINE11',
+      bidder: 'Me',
+      amount: 20,
+      created: T0 + 50 * MIN,
+      unlisted: true,
+    };
+    const bids = [bid('Ann', 12, 10), mine];
+    // The node is behind: it may be in a block it doesn't have.
+    chain.last = T0 + 55 * MIN;
+    expect(await result(bids)).toBeNull();
+    chain.last = NOW;
+    expect(await result(bids)).toEqual({ counted: ['Ann'], winner: 'Ann' });
+  });
+
+  it("can't be told when the node can't say, and are asked for again", async () => {
+    const bids = [bid('Ann', 12, 10), bid('Mal', 20, 50, 180)];
+    chain.away.add('Mal-Mal');
+    expect(await result(bids)).toBeNull();
+    chain.away.clear();
+    expect(await result(bids)).toEqual({ counted: ['Ann'], winner: 'Ann' });
+    // A search row that names no transaction.
+    const [row] = [{ ...bid('Bo', 30, 20), signature: undefined }];
+    expect(await result([row])).toBeNull();
+  });
+
+  describe('one whose amount the node has not got', () => {
+    const missing = (at: number, block: number | null = at + 1): Unread => {
+      const { bidder, created, signature } = bid('Bo', 1, at, block);
+      return [{ bidder, created, signature }];
+    };
+
+    it('keeps the result open for a day', async () => {
+      const bids = [bid('Ann', 12, 10)];
+      const unread = missing(50);
+      expect(await result(bids, { unread })).toBeNull();
+      expect(
+        await result(bids, { unread, now: terms.end + UNREAD_WAIT_MS - 1 })
+      ).toBeNull();
+      // Nobody can keep an auction from ending for good.
+      expect(
+        await result(bids, { unread, now: terms.end + UNREAD_WAIT_MS })
+      ).toEqual({ counted: ['Ann'], winner: 'Ann' });
+    });
+
+    it("doesn't when it can't count whatever it is", async () => {
+      const bids = [bid('Ann', 12, 10)];
+      const ann = { counted: ['Ann'], winner: 'Ann' };
+      expect(await result(bids, { unread: missing(-1) })).toEqual(ann);
+      expect(await result(bids, { unread: missing(END + 1) })).toEqual(ann);
+      expect(await result(bids, { unread: missing(50, 180) })).toEqual(ann);
+    });
   });
 });

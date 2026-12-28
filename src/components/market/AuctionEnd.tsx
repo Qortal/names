@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isSameBid } from '../../api/auctionConfirm';
 import {
   fetchNameSale,
   isLiveSale,
@@ -164,7 +165,7 @@ export function AuctionEnd({
   /** Whether they still win by the latest bids; it is said when they don't. */
   const stillWon = async () => {
     const standing = await freshStanding(auction);
-    if (standing?.winner?.id === winner.id) return true;
+    if (standing?.winner && isSameBid(standing.winner, winner)) return true;
     if (!mounted.current) return false;
     setRunning(null);
     if (standing) onOtherWinner();

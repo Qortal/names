@@ -117,7 +117,7 @@ export function AuctionBox({
   const phase = state?.phase ?? scheduledPhase(auction.terms, now);
   const end = state?.end ?? auction.terms.end;
   const high = state?.high ?? null;
-  const settled = !result.settling && !result.confirming;
+  const settled = !result.settling && !result.confirming && !result.unread;
   const winner = settled && !result.incomplete ? (state?.winner ?? null) : null;
   const iWon = !!winner && accountNames.has(winner.bidder);
   const iLead = !!high && accountNames.has(high.bidder);

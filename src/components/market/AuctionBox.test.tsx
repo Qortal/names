@@ -15,6 +15,7 @@ import { resetConfirmCaches } from '../../api/auctionConfirm';
 import { resetAuctionSaleCaches } from '../../api/auctionSale';
 import { resetAuctionCaches, type NameAuction } from '../../api/auctions';
 import { resetNamesApiCaches } from '../../api/names';
+import { resetPublishCaches } from '../../api/publishes';
 import { HubThemeProvider } from '../../hub-theme';
 import {
   balanceAtom,
@@ -24,6 +25,7 @@ import {
   type NameTransactions,
   type NameTx,
 } from '../../state/global/names';
+import { mockChain } from '../../test/chain';
 import {
   GIVER,
   GIVER_KEY,
@@ -54,7 +56,7 @@ const HOUR = 3_600_000;
 const NOW = Date.now();
 const SEARCH = /^\/arbitrary\/resources\/search$/;
 
-function auction(endsIn: number): NameAuction {
+function auction(endsIn: number, buyNow?: number): NameAuction {
   return {
     name: 'spare',
     uid: 'AUCxxxx1',
@@ -66,17 +68,35 @@ function auction(endsIn: number): NameAuction {
       end: NOW + endsIn,
       startingBid: 5,
       extendMinutes: 5,
+      ...(buyNow !== undefined && { buyNow }),
     },
   };
 }
 
-const bidRow = (bidder: string, amount: number, uid: string) => ({
-  name: bidder,
-  service: 'DOCUMENT',
-  identifier: `q-store-namebid-AUCxxxx1-${uid}`,
-  created: NOW - 2 * DAY,
-  metadata: { title: 'Bid', description: `bid:${amount};to:spare` },
-});
+let chain: ReturnType<typeof mockChain>;
+
+/** A bid placed at `created`, that a block had at `block` (null: none has it). */
+const bidRow = (
+  bidder: string,
+  amount: number,
+  uid: string,
+  created = NOW - 2 * DAY,
+  block: number | null = created + 60_000
+) => {
+  const latestSignature = `${bidder}-${uid}`;
+  chain.txs.set(latestSignature, {
+    creatorAddress: `Q${bidder}`,
+    ...(block !== null && { blockHeight: block }),
+  });
+  return {
+    name: bidder,
+    service: 'DOCUMENT',
+    identifier: `q-store-namebid-AUCxxxx1-${uid}`,
+    created,
+    latestSignature,
+    metadata: { title: 'Bid', description: `bid:${amount};to:spare` },
+  };
+};
 
 /** Core and QDN as the auction's two sides see them. */
 function node({
@@ -101,8 +121,6 @@ function node({
   mockFetchRoute('/names/primary/', ({ pathname }) =>
     pathname.endsWith(TAKER) ? { name: 'Taker' } : { name: 'Giver' }
   );
-  // No bid found on chain: none is left out as late.
-  mockFetchRoute('/transactions/search', []);
   mockFetchRoute('/transactions/unconfirmed', []);
   mockFetchRoute('/transactions/unitfee', '1000000');
   mockFetchRoute(`/addresses/${TAKER}`, {
@@ -126,6 +144,7 @@ function renderBox({
   mine = true,
   live = false,
   endsIn = undefined as number | undefined,
+  buyNow = undefined as number | undefined,
   onSaleAt = null as number | null,
   purchase = null as NameTransactions | null,
 } = {}) {
@@ -152,7 +171,7 @@ function renderBox({
     <Provider store={store}>
       <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
         <AuctionBox
-          auction={auction(endsIn ?? (live ? DAY : -HOUR))}
+          auction={auction(endsIn ?? (live ? DAY : -HOUR), buyNow)}
           mine={mine}
           nameState={{
             name: 'spare',
@@ -180,6 +199,8 @@ beforeEach(() => {
   resetAuctionCaches();
   resetAuctionSaleCaches();
   resetConfirmCaches();
+  resetPublishCaches();
+  chain = mockChain(NOW);
 });
 
 describe('a bid', () => {
@@ -491,6 +512,60 @@ describe("bids the node couldn't give", () => {
     }
   );
 
+  it("name no winner while the node can't say whether one was in time", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+    const settling = 'Checking the last bids before the result is final…';
+    // The higher one was placed as it ended, and waits for a block.
+    rows = [
+      bidRow('Taker', 12.5, 'AAA111'),
+      bidRow('Other', 20, 'BBB222', NOW - 10 * 60_000, null),
+    ];
+    chain.last = NOW - 5 * 60_000;
+    const { box } = renderBox({ endsIn: -9 * 60_000 });
+    await waitFor(() =>
+      expect(fetchCallsFor('/blocks/last')).not.toHaveLength(0)
+    );
+    expect(await within(box).findByText(settling)).toBeInTheDocument();
+    expect(within(box).queryByText(/won at/)).toBeNull();
+    // It moved the end by five minutes. Ten after that it should be in one.
+    await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+    expect(within(box).getByText(UNREAD)).toBeInTheDocument();
+    expect(buttons(box)).toEqual(['Check again', 'Open in Q-Shop']);
+    chain.last = NOW + 6 * 60_000;
+    await user.click(within(box).getByRole('button', { name: 'Check again' }));
+    expect(
+      await within(box).findByText(/^Taker won at 12\.5 QORT/)
+    ).toBeInTheDocument();
+  });
+
+  it('take bids again when the one that had ended it was late', async () => {
+    // At the buy-now price, dated yesterday, in a block an hour ago.
+    rows = [
+      bidRow('Taker', 12.5, 'AAA111'),
+      bidRow('Mal', 60, 'MMM999', NOW - DAY, NOW - HOUR),
+    ];
+    const { box } = renderBox({ live: true, buyNow: 50 });
+    expect(
+      await within(box).findByText('It has bids, so it runs to its end')
+    ).toBeInTheDocument();
+    expect(within(box).getByText('Leading bid')).toBeInTheDocument();
+    expect(within(box).getByText('Taker')).toBeInTheDocument();
+  });
+
+  it("send nothing for a bid under the winner's identifier by someone else", async () => {
+    rows = [bidRow('Taker', 12.5, 'AAA111')];
+    const { box } = renderBox();
+    const go = await within(box).findByRole('button', {
+      name: 'Sign the sale',
+    });
+    rows.push(bidRow('Other', 20, 'AAA111'));
+    await user.click(go);
+    expect(
+      await within(box).findByText(/^Other won at 20 QORT/)
+    ).toBeInTheDocument();
+    expect(qortalCallsFor('SIGN_TRANSACTION')).toEqual([]);
+  });
+
   it('name no winner from what was read before the end', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
     rows = [bidRow('Taker', 12.5, 'AAA111')];
@@ -503,7 +578,7 @@ describe("bids the node couldn't give", () => {
     // The last bid, which nobody here has seen yet.
     rows = [
       bidRow('Taker', 12.5, 'AAA111'),
-      { ...bidRow('Other', 20, 'BBB222'), created: NOW + 30_000 },
+      bidRow('Other', 20, 'BBB222', NOW + 30_000),
     ];
     // It moved the end by five minutes, and is final three minutes later.
     await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
@@ -624,23 +699,12 @@ describe('the winner', () => {
 
   it('a winning bid the chain confirmed late is left out, and the next one wins', async () => {
     node({
-      bids: [bidRow('Taker', 12.5, 'AAA111'), bidRow('Mal', 20, 'MMM999')],
+      bids: [
+        bidRow('Taker', 12.5, 'AAA111'),
+        // Dated two days ago, in a block an hour ago.
+        bidRow('Mal', 20, 'MMM999', NOW - 2 * DAY, NOW - HOUR),
+      ],
     });
-    mockFetchRoute('/names/Mal', { name: 'Mal', owner: 'QMal' });
-    mockFetchRoute('/transactions/search', (url) =>
-      url.searchParams.get('address') === 'QMal'
-        ? [
-            {
-              name: 'Mal',
-              identifier: 'q-store-namebid-AUCxxxx1-MMM999',
-              timestamp: NOW - 2 * DAY,
-              blockHeight: 99,
-            },
-          ]
-        : []
-    );
-    // Dated two days ago, confirmed an hour ago.
-    mockFetchRoute('/blocks/byheight/', { timestamp: NOW - HOUR });
     const { box } = renderBox({
       account: 'QSomeoneE1se',
       names: ['Other'],
