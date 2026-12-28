@@ -267,6 +267,7 @@
     "declined": "你在 Qortal 中拒绝了。未发送任何内容",
     "ended_sent": "{{name}} 的拍卖已关闭",
     "end_failed": "无法结束拍卖{{reason}}",
+    "has_bids": "期间有人出价，因此拍卖未结束",
     "settling": "正在检查最后的出价，结果即将确定…",
     "incomplete": "此拍卖的出价多于 Names 能读取的数量，因此无法在这里确定结果。请在 Q-Shop 中打开",
     "steps": {
@@ -289,6 +290,7 @@
       "primary_locked": "{{winner}} 以 {{price}} QORT 获胜，但在你拥有其他名称时，Qortal 无法出售你的主名称。请先出售或赠送你的其他名称",
       "signed_sent": "已签署并发送给 {{winner}}，附一封 Q-Mail",
       "list_sent": "已发送。下一个区块确认后，{{winner}} 即可购买",
+      "winner_changed": "期间中标出价已改变，因此未发送任何内容",
       "sign_errors": {
         "winner": "找不到 {{winner}} 的账户。请稍后重试",
         "own": "获胜出价来自你自己的账户",

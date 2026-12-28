@@ -214,7 +214,21 @@ export function AuctionBox({
               }),
       });
     }
-    result.refresh();
+    void result.refresh();
+  };
+
+  const again = async () => {
+    setBusy(true);
+    await result.refresh();
+    setBusy(false);
+  };
+
+  const otherWinner = () => {
+    setNotice({
+      severity: 'warning',
+      text: t('core:auction.end.winner_changed', cap),
+    });
+    void result.refresh();
   };
 
   const finish = async () => {
@@ -223,7 +237,15 @@ export function AuctionBox({
     setNotice(null);
     const outcome = await endAuction(auction);
     setBusy(false);
-    if (outcome.kind === 'sent') {
+    if (outcome.kind === 'has_bids') {
+      setNotice({
+        severity: 'warning',
+        text: t('core:auction.has_bids', cap),
+      });
+      void result.refresh();
+    } else if (outcome.kind === 'unread') {
+      setNotice({ severity: 'error', text: t('core:auction.node', cap) });
+    } else if (outcome.kind === 'sent') {
       bump((n) => n + 1);
       showSuccess(t('core:auction.ended_sent', { name: auction.name, ...cap }));
       onEnded();
@@ -241,7 +263,25 @@ export function AuctionBox({
   };
 
   let outcome: ReactNode = null;
-  if (result.incomplete) {
+  if (result.unread) {
+    outcome = (
+      <Alert
+        severity="warning"
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            disabled={busy}
+            onClick={() => void again()}
+          >
+            {t('core:actions.check_again', cap)}
+          </Button>
+        }
+      >
+        {t('core:auction.node', cap)}
+      </Alert>
+    );
+  } else if (result.incomplete) {
     outcome = (
       <Alert severity="warning">{t('core:auction.incomplete', cap)}</Alert>
     );
@@ -283,6 +323,7 @@ export function AuctionBox({
         primaryForSale={primaryForSale}
         onBuy={onBuy}
         onList={onList}
+        onOtherWinner={otherWinner}
       />
     );
   } else if (winner) {

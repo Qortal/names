@@ -267,6 +267,7 @@
     "declined": "vous avez refusé dans Qortal. Rien n'a été envoyé",
     "ended_sent": "l'enchère pour {{name}} est close",
     "end_failed": "impossible de terminer l'enchère{{reason}}",
+    "has_bids": "quelqu'un a enchéri entre-temps, l'enchère n'a donc pas été terminée",
     "settling": "vérification des dernières offres avant le résultat final…",
     "incomplete": "cette enchère a plus d'offres que Names ne peut en lire, son résultat ne peut donc pas être établi ici. Ouvrez-la dans Q-Shop",
     "steps": {
@@ -289,6 +290,7 @@
       "primary_locked": "{{winner}} a gagné à {{price}} QORT, mais Qortal ne peut pas vendre votre nom principal tant que vous avez d'autres noms. Vendez ou donnez d'abord vos autres noms",
       "signed_sent": "signée et envoyée à {{winner}}, avec un Q-Mail",
       "list_sent": "envoyé. Dès que le prochain bloc le confirme, {{winner}} peut l'acheter",
+      "winner_changed": "l'enchère gagnante a changé entre-temps, rien n'a donc été envoyé",
       "sign_errors": {
         "winner": "compte de {{winner}} introuvable. Réessayez plus tard",
         "own": "l'enchère gagnante vient de votre propre compte",

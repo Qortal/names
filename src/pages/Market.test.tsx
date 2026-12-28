@@ -497,6 +497,7 @@ describe('Auctions', () => {
     );
     // The bid leads here at once, before the search lists it.
     expect(await within(auction).findByText('You')).toBeInTheDocument();
+    expect(await within(card).findByText('20')).toBeInTheDocument();
 
     await userEvent.click(
       within(auction).getByRole('button', { name: 'Open in Q-Shop' })

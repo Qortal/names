@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { useGlobal } from 'qapp-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { resetConfirmCaches } from '../../api/auctionConfirm';
 import { resetAuctionSaleCaches } from '../../api/auctionSale';
@@ -40,7 +40,7 @@ const HOUR = 3_600_000;
 const NOW = Date.now();
 const SEARCH = /^\/arbitrary\/resources\/search$/;
 
-function auction(live = false): NameAuction {
+function auction(endsIn: number): NameAuction {
   return {
     name: 'spare',
     uid: 'AUCxxxx1',
@@ -49,7 +49,7 @@ function auction(live = false): NameAuction {
     terms: {
       v: 1,
       start: NOW - 3 * DAY,
-      end: live ? NOW + DAY : NOW - HOUR,
+      end: NOW + endsIn,
       startingBid: 5,
       extendMinutes: 5,
     },
@@ -66,12 +66,15 @@ const bidRow = (bidder: string, amount: number, uid: string) => ({
 
 /** Core and QDN as the auction's two sides see them. */
 function node({
-  bids = [] as ReturnType<typeof bidRow>[],
+  bids = [] as
+    | ReturnType<typeof bidRow>[]
+    | (() => ReturnType<typeof bidRow>[] | Response),
   saleRows = [] as object[],
 } = {}) {
   mockFetchRoute(SEARCH, (url) => {
     const identifier = url.searchParams.get('identifier') ?? '';
-    if (identifier === 'q-store-namebid-AUCxxxx1-') return bids;
+    if (identifier === 'q-store-namebid-AUCxxxx1-')
+      return typeof bids === 'function' ? bids() : bids;
     if (identifier === 'q-store-namesale-AUCxxxx1') return saleRows;
     return [];
   });
@@ -105,6 +108,7 @@ function renderBox({
   chosen = undefined as string | undefined,
   mine = true,
   live = false,
+  endsIn = undefined as number | undefined,
   onSaleAt = null as number | null,
 } = {}) {
   vi.mocked(useGlobal).mockReturnValue(
@@ -129,7 +133,7 @@ function renderBox({
     <Provider store={store}>
       <HubThemeProvider storageKey={THEME_STORAGE_KEY} config={themeConfig}>
         <AuctionBox
-          auction={auction(live)}
+          auction={auction(endsIn ?? (live ? DAY : -HOUR))}
           mine={mine}
           nameState={{
             name: 'spare',
@@ -337,6 +341,105 @@ describe('the seller', () => {
     expect(
       within(box).queryByRole('button', { name: 'Sign the sale' })
     ).toBeNull();
+  });
+});
+
+describe("bids the node couldn't give", () => {
+  const UNREAD = "Your node couldn't read the bids. Try again";
+  const user = userEvent.setup({ delay: null });
+  /** What the node has; null while it doesn't answer. */
+  let rows: ReturnType<typeof bidRow>[] | null;
+  const serve = () =>
+    node({ bids: () => rows ?? new Response('busy', { status: 500 }) });
+  const buttons = (box: HTMLElement) =>
+    within(box)
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    mockQortalRequest('SIGN_TRANSACTION', (request) =>
+      sign(String(request.unsignedBytes))
+    );
+    serve();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['while it runs', true, 'It has bids, so it runs to its end'],
+    ['once it ended', false, /^Taker won at 12\.5 QORT/],
+  ])("aren't taken for none %s", async (_when, live, then) => {
+    rows = null;
+    const { box } = renderBox({ live });
+    expect(await within(box).findByText(UNREAD)).toBeInTheDocument();
+    expect(within(box).queryByText('It ended without bids')).toBeNull();
+    // Neither "End auction" nor "Close it".
+    expect(buttons(box)).toEqual(['Check again', 'Open in Q-Shop']);
+    rows = [bidRow('Taker', 12.5, 'AAA111')];
+    await user.click(within(box).getByRole('button', { name: 'Check again' }));
+    expect(await within(box).findByText(then)).toBeInTheDocument();
+    expect(within(box).queryByText(UNREAD)).toBeNull();
+  });
+
+  it('keep an auction from ending when one came in meanwhile', async () => {
+    rows = [];
+    const { box, onEnded } = renderBox({ live: true });
+    const end = await within(box).findByRole('button', { name: 'End auction' });
+    rows = [bidRow('Taker', 12.5, 'AAA111')];
+    await user.click(end);
+    expect(
+      await within(box).findByText(
+        "Someone bid meanwhile, so the auction wasn't ended"
+      )
+    ).toBeInTheDocument();
+    expect(
+      await within(box).findByText('It has bids, so it runs to its end')
+    ).toBeInTheDocument();
+    expect(qortalCallsFor('PUBLISH_QDN_RESOURCE')).toEqual([]);
+    expect(onEnded).not.toHaveBeenCalled();
+  });
+
+  it.each(['Sign the sale', 'List publicly at 12.5 QORT'])(
+    'send nothing for somebody who no longer wins: %s',
+    async (button) => {
+      rows = [bidRow('Taker', 12.5, 'AAA111')];
+      const { box, onList } = renderBox();
+      const go = await within(box).findByRole('button', { name: button });
+      rows.push(bidRow('Other', 20, 'BBB222'));
+      await user.click(go);
+      expect(
+        await within(box).findByText(
+          'The winning bid has changed meanwhile, so nothing was sent'
+        )
+      ).toBeInTheDocument();
+      expect(
+        await within(box).findByText(/^Other won at 20 QORT/)
+      ).toBeInTheDocument();
+      expect(qortalCallsFor('SIGN_TRANSACTION')).toEqual([]);
+      expect(onList).not.toHaveBeenCalled();
+    }
+  );
+
+  it('name no winner from what was read before the end', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+    rows = [bidRow('Taker', 12.5, 'AAA111')];
+    const { box } = renderBox({ endsIn: 60_000 });
+    await within(box).findByText('It has bids, so it runs to its end');
+    rows = null;
+    await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+    expect(within(box).queryByText(/won at/)).toBeNull();
+    expect(within(box).getByText(UNREAD)).toBeInTheDocument();
+    // The last bid, which nobody here has seen yet.
+    rows = [
+      bidRow('Taker', 12.5, 'AAA111'),
+      { ...bidRow('Other', 20, 'BBB222'), created: NOW + 30_000 },
+    ];
+    // It moved the end by five minutes, and is final three minutes later.
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+    expect(
+      await within(box).findByText(/^Other won at 20 QORT/)
+    ).toBeInTheDocument();
   });
 });
 

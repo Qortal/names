@@ -267,6 +267,7 @@
     "declined": "you declined in Qortal. Nothing was sent",
     "ended_sent": "the auction of {{name}} is closed",
     "end_failed": "couldn't end the auction{{reason}}",
+    "has_bids": "someone bid meanwhile, so the auction wasn't ended",
     "settling": "checking the last bids before the result is final…",
     "incomplete": "this auction has more bids than Names can read, so its result can't be told here. Open it in Q-Shop",
     "steps": {
@@ -289,6 +290,7 @@
       "primary_locked": "{{winner}} won at {{price}} QORT, but Qortal can't sell your primary name while you own other names. Sell or give away your other names first",
       "signed_sent": "signed and sent to {{winner}}, with a Q-Mail",
       "list_sent": "sent. Once the next block confirms it, {{winner}} can buy it",
+      "winner_changed": "the winning bid has changed meanwhile, so nothing was sent",
       "sign_errors": {
         "winner": "couldn't find {{winner}}'s account. Try again later",
         "own": "the winning bid is from your own account",

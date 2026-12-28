@@ -267,6 +267,7 @@
     "declined": "lo rechazaste en Qortal. No se envió nada",
     "ended_sent": "la subasta de {{name}} está cerrada",
     "end_failed": "no se pudo terminar la subasta{{reason}}",
+    "has_bids": "alguien pujó mientras tanto, así que la subasta no se terminó",
     "settling": "comprobando las últimas pujas antes de que el resultado sea definitivo…",
     "incomplete": "esta subasta tiene más pujas de las que Names puede leer, así que su resultado no se puede saber aquí. Ábrela en Q-Shop",
     "steps": {
@@ -289,6 +290,7 @@
       "primary_locked": "{{winner}} ganó con {{price}} QORT, pero Qortal no puede vender tu nombre principal mientras tengas otros nombres. Vende o regala antes tus otros nombres",
       "signed_sent": "firmada y enviada a {{winner}}, con un Q-Mail",
       "list_sent": "enviado. Cuando el próximo bloque lo confirme, {{winner}} podrá comprarlo",
+      "winner_changed": "la puja ganadora cambió mientras tanto, así que no se envió nada",
       "sign_errors": {
         "winner": "no se encontró la cuenta de {{winner}}. Inténtalo más tarde",
         "own": "la puja ganadora es de tu propia cuenta",

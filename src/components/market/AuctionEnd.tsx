@@ -17,7 +17,7 @@ import {
   type NameSaleNote,
   type SaleStep,
 } from '../../api/auctionSale';
-import type { NameAuction } from '../../api/auctions';
+import { freshStanding, type NameAuction } from '../../api/auctions';
 import type { NameState } from '../../api/names';
 import { useNow } from '../../hooks/useNow';
 import { usePublishName } from '../../hooks/usePublishName';
@@ -87,6 +87,8 @@ interface AuctionEndProps {
   primaryForSale: boolean;
   onBuy: (name: string) => Promise<boolean>;
   onList: (name: string, price: number) => Promise<boolean>;
+  /** By the latest bids somebody else won, or nobody. */
+  onOtherWinner: () => void;
 }
 
 /**
@@ -111,6 +113,7 @@ export function AuctionEnd({
   primaryForSale,
   onBuy,
   onList,
+  onOtherWinner,
 }: AuctionEndProps) {
   const { t } = useTranslation(['core']);
   const cap = { postProcess: 'capitalizeFirstChar' };
@@ -143,10 +146,22 @@ export function AuctionEnd({
     };
   }, []);
 
+  /** Whether they still win by the latest bids; it is said when they don't. */
+  const stillWon = async () => {
+    const standing = await freshStanding(auction);
+    if (standing?.winner?.id === winner.id) return true;
+    if (!mounted.current) return false;
+    setRunning(null);
+    if (standing) onOtherWinner();
+    else setNotice({ severity: 'error', text: t('core:auction.node', cap) });
+    return false;
+  };
+
   const sign = async () => {
     if (busy || !auth?.address || !auth.publicKey) return;
     setRunning('sign');
     setNotice(null);
+    if (!(await stillWon())) return;
     const result = await signSaleFor({
       auction,
       winner,
@@ -189,6 +204,7 @@ export function AuctionEnd({
     if (busy) return;
     setRunning('list');
     setNotice(null);
+    if (!(await stillWon())) return;
     const sent = await onList(auction.name, winner.amount);
     if (!mounted.current) return;
     setRunning(null);
