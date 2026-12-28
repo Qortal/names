@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchNamesPage, NAMES_PAGE, NameInfo } from '../api/names';
+import { fetchNamesPage, type NameInfo } from '../api/names';
 
 export interface PagedNames {
   names: NameInfo[];
@@ -21,21 +21,24 @@ export function usePagedNames(query: string): PagedNames {
   const generation = useRef(0);
   const busy = useRef(false);
   const loaded = useRef<NameInfo[]>([]);
+  /** Where the next page starts. */
+  const next = useRef(0);
 
   const load = useCallback(async (q: string, gen: number) => {
     busy.current = true;
     setStatus('loading');
     try {
-      const page = await fetchNamesPage(q, loaded.current.length);
+      const page = await fetchNamesPage(q, next.current);
       if (gen !== generation.current) return;
+      next.current = page.next ?? next.current;
       // A name registered meanwhile can shift a page; keep each name once.
       const seen = new Set(loaded.current.map((item) => item.name));
       loaded.current = [
         ...loaded.current,
-        ...page.filter((item) => !seen.has(item.name)),
+        ...page.names.filter((item) => !seen.has(item.name)),
       ];
       setNames(loaded.current);
-      setDone(page.length < NAMES_PAGE);
+      setDone(page.next === null);
       setStatus('ready');
     } catch (error) {
       if (gen !== generation.current) return;
@@ -49,6 +52,7 @@ export function usePagedNames(query: string): PagedNames {
   useEffect(() => {
     const gen = ++generation.current;
     loaded.current = [];
+    next.current = 0;
     setNames([]);
     setDone(false);
     load(query, gen);

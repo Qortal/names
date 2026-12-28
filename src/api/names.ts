@@ -224,25 +224,58 @@ function isNameInfo(row: unknown): row is NameInfo {
 }
 
 export const NAMES_PAGE = 50;
+/** Rows a search reads at once when few of them may be what was typed. */
+const NAMES_SCAN_PAGE = 1_000;
 
-/**
- * One page of every registered name, or of the names containing `query`.
- * Core sorts both by name and matches the query without regard to case.
- */
-export async function fetchNamesPage(
+export interface NamesPage {
+  names: NameInfo[];
+  /** Where the next page starts, or null when there are no more names. */
+  next: number | null;
+}
+
+async function fetchNameRows(
   query: string,
   offset: number,
-  limit = NAMES_PAGE
-): Promise<NameInfo[]> {
-  const q = query.trim();
-  const path = q
-    ? `/names/search?query=${encodeURIComponent(q)}&prefix=false&limit=${limit}&offset=${offset}`
+  limit: number
+): Promise<unknown[]> {
+  const path = query
+    ? `/names/search?query=${encodeURIComponent(query)}&prefix=false&limit=${limit}&offset=${offset}`
     : `/names?limit=${limit}&offset=${offset}&reverse=false`;
   const res = await fetch(path);
   if (!res.ok) throw new Error(`names failed: ${res.status}`);
   const rows: unknown = await res.json();
   if (!Array.isArray(rows)) throw new Error('names: unexpected response');
-  return rows.filter(isNameInfo);
+  return rows;
+}
+
+/**
+ * A page of every registered name, or of the names containing `query`.
+ * Core sorts both by name and matches the query without regard to case. It
+ * reads `_` and `%` as "any character" and "anything", so with one of them
+ * its rows are read on until a page of them has what was typed.
+ */
+export async function fetchNamesPage(
+  query: string,
+  offset: number
+): Promise<NamesPage> {
+  const typed = query.trim();
+  const loose = /[_%]/.test(typed);
+  const limit = loose ? NAMES_SCAN_PAGE : NAMES_PAGE;
+  const names: NameInfo[] = [];
+  for (let from = offset; ; from += limit) {
+    const rows = await fetchNameRows(typed, from, limit);
+    names.push(
+      ...rows
+        .filter(isNameInfo)
+        .filter(
+          (row) =>
+            !loose || row.name.toLowerCase().includes(typed.toLowerCase())
+        )
+    );
+    if (rows.length < limit) return { names, next: null };
+    if (!loose || names.length >= NAMES_PAGE)
+      return { names, next: from + limit };
+  }
 }
 
 /** A QDN resource published under a name. */
