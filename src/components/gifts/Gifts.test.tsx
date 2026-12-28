@@ -777,6 +777,17 @@ describe('Accepting a gift', () => {
     expect(buy).not.toBeInTheDocument();
   });
 
+  it('can be scrolled with the keyboard while there is nothing to press', async () => {
+    mockNode();
+    renderCard(fresh(), 'open');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Accept: spare' }));
+    const text = within(screen.getByRole('dialog'))
+      .getByText('How you get it')
+      .closest('.MuiDialogContent-root');
+    expect(text).toHaveAttribute('tabindex', '0');
+  });
+
   it('buys one on sale for the account only at its price', async () => {
     // On sale at the gift's price when the gifts were read, then for more.
     mockNode(() => ({ ...onSale, salePrice: '500' }));
