@@ -103,6 +103,7 @@ function mockNode({
     if (url.pathname.endsWith(OTHER)) return { name: 'Somebody' };
     return {};
   });
+  mockFetchRoute('/transactions/unconfirmed', []);
   mockFetchRoute('/transactions/search', (url) => {
     const types = url.searchParams.getAll('txType');
     const address = url.searchParams.get('address');
@@ -112,6 +113,7 @@ function mockNode({
           type: 'PAYMENT',
           signature: 'payback',
           timestamp: NOW + 120_000,
+          blockHeight: 12,
           creatorAddress: GIVER,
           recipient: TAKER,
           amount: '2.50000000',
@@ -167,7 +169,7 @@ describe('Name history', () => {
       await screen.findByText('Offer of spare to Taker')
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/^.+ · Theirs now: you sent the 2\.5 QORT back$/)
+      screen.getByText(/^.+ · Accepted: you sent the 2\.5 QORT back$/)
     ).toBeInTheDocument();
     expect(screen.getByText(/^.+ · 1 QORT$/)).toBeInTheDocument();
     const shown = lines();

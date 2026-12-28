@@ -3,7 +3,7 @@
  * sends it to the node.
  */
 import { unansweredSignature, type NameTx } from '../state/global/names';
-import { hubMessage, isHubDecline } from '../utils/hubErrors';
+import { hubMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
 import { fetchNameState } from './names';
 
 export type NameAction =
@@ -31,9 +31,6 @@ const ANSWER_MS = 5 * 60_000;
 
 /** The node's clock may run behind this device's. */
 const CLOCK_MARGIN_MS = 60_000;
-
-/** The node's q-apps.js rejects with this string once the time is up. */
-const isTimeout = (error: unknown) => /timed out/i.test(hubMessage(error));
 
 /** What an action's transaction will carry, for looking it up. */
 function expectedTx(action: NameAction, creatorAddress: string): NameTx {
@@ -132,7 +129,7 @@ export async function sendNameAction(
       return { kind: 'sent', tx: { ...tx, type: action.action } };
   } catch (error) {
     if (isHubDecline(error)) return { kind: 'declined' };
-    if (!isTimeout(error))
+    if (!isHubTimeout(error))
       return { kind: 'failed', message: hubMessage(error) };
   }
   const found = await findSentTx(wanted).catch(() => null);

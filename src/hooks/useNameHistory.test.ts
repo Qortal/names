@@ -33,7 +33,6 @@ const event = (
 const view = (name: string, created: number): GiftView => ({
   gift: makeGift(name, 2.5, { createdAt: created }),
   status: 'given',
-  purchase: null,
   payback: null,
 });
 

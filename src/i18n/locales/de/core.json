@@ -27,6 +27,7 @@
     "buy": "kaufen",
     "choose_image": "Bild auswählen",
     "retry": "erneut versuchen",
+    "check_again": "erneut prüfen",
     "confirm_buy": "für {{price}} QORT kaufen"
   },
   "new_name": {
@@ -434,7 +435,9 @@
     "pay_back": "{{price}} QORT zurücksenden",
     "paying": "Preis wird zurückgesendet…",
     "paid": "Zahlung gesendet",
+    "paid_already": "das wurde schon zurückgesendet, daher wurde jetzt nichts gesendet",
     "pay_failed": "die Zahlung konnte nicht gesendet werden",
+    "pay_unchecked": "dein Knoten konnte nicht sagen, ob es schon zurückgesendet wurde, daher wurde nichts gesendet. Versuche es noch einmal",
     "in": {
       "open": "{{price}} QORT · bis {{until}}",
       "listed": "für dich zum Verkauf für {{price}} QORT: jetzt kaufen",
@@ -449,8 +452,9 @@
       "open": "wartet auf Annahme · {{price}} QORT · bis {{until}}",
       "listed": "steht für {{price}} QORT zum Kauf bereit",
       "given": "gehört jetzt dem Empfänger",
-      "given_unpaid": "gehört jetzt dem Empfänger, der dir {{price}} QORT gezahlt hat",
-      "given_paid": "gehört jetzt dem Empfänger: du hast die {{price}} QORT zurückgesendet",
+      "given_unpaid": "angenommen: du hast {{price}} QORT dafür bekommen",
+      "given_paid": "angenommen: du hast die {{price}} QORT zurückgesendet",
+      "unchecked": "die Zahlungen dafür konnten nicht geprüft werden",
       "expired": "nicht rechtzeitig angenommen",
       "taken": "jetzt gehört er jemand anderem",
       "gone": "er wurde umbenannt: diesen Namen hat jetzt niemand mehr",

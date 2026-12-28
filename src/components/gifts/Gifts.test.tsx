@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
-import { showError, useGlobal, useQortBalance } from 'qapp-core';
+import { useGlobal, useQortBalance } from 'qapp-core';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
@@ -99,7 +99,7 @@ const view = (
   gift: Gift,
   status: GiftStatus,
   extra: Partial<GiftView> = {}
-): GiftView => ({ gift, status, purchase: null, payback: null, ...extra });
+): GiftView => ({ gift, status, payback: null, ...extra });
 
 /** A gift of `name` from Giver to Friend, made by the signed-in giver. */
 function outgoing(name: string, amount: number): Gift {
@@ -416,88 +416,35 @@ describe('The gifts card', () => {
     expect(screen.getByText('The name is yours now')).toBeInTheDocument();
   });
 
-  it('sends the price back once, to the account that bought it', async () => {
-    signIn(GIVER, GIVER_KEY, 'Giver');
-    const onChanged = vi.fn();
-    const given = view(makeGift('spare', 2.5), 'given', {
-      purchase: { signature: 'bought', timestamp: 1, confirmed: true },
-    });
-    mockQortalRequest('SEND_COIN', { signature: 'paid' });
-    withStore(
-      <GiftsCard
-        incoming={[]}
-        outgoing={[given]}
-        primaryForSale={false}
-        onChanged={onChanged}
-      />
-    );
-    expect(
-      screen.getByText('Theirs now: they paid you 2.5 QORT')
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Send 2.5 QORT back' })
-    );
-
-    await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
-    expect(qortalCallsFor('SEND_COIN')).toEqual([
-      { action: 'SEND_COIN', coin: 'QORT', recipient: TAKER, amount: 2.5 },
-    ]);
-    // The payment may not show in a search yet: the button stays gone.
-    expect(
-      screen.getByText('Theirs now: you sent the 2.5 QORT back')
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /back/ })).toBeNull();
-  });
-
-  it('keeps the payback button when Hub declines it', async () => {
-    signIn(GIVER, GIVER_KEY, 'Giver');
-    mockQortalRequest('SEND_COIN', () => {
-      throw new Error('User declined request');
-    });
-    withStore(
-      <GiftsCard
-        incoming={[]}
-        outgoing={[
-          view(makeGift('spare', 2.5), 'given', {
-            purchase: { signature: 'bought', timestamp: 1, confirmed: true },
-          }),
-        ]}
-        primaryForSale={false}
-        onChanged={() => {}}
-      />
-    );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Send 2.5 QORT back' })
-    );
-    await waitFor(() =>
-      expect(showError).toHaveBeenCalledWith('User declined request')
-    );
-    expect(
-      screen.getByRole('button', { name: 'Send 2.5 QORT back' })
-    ).toBeEnabled();
-  });
-
-  it('offers no payback before their purchase is found, or after one was sent', () => {
+  it('says where the price of each gift stands', () => {
     signIn(GIVER, GIVER_KEY, 'Giver');
     withStore(
       <GiftsCard
         incoming={[]}
         outgoing={[
-          view(outgoing('spare', 2.5), 'given'),
-          view(outgoing('extra', 1), 'given', {
-            purchase: { signature: 'b', timestamp: 1, confirmed: true },
-            payback: { signature: 'p', timestamp: 2, confirmed: false },
-          }),
+          view(outgoing('first', 2.5), 'given', { payback: 'none' }),
+          view(outgoing('second', 2), 'taken', { payback: 'due' }),
+          view(outgoing('third', 1), 'given', { payback: 'sent' }),
+          view(outgoing('fourth', 1), 'given', { payback: 'unknown' }),
         ]}
         primaryForSale={false}
         onChanged={() => {}}
       />
     );
     expect(screen.getByText('Theirs now')).toBeInTheDocument();
+    // Whoever has the name now, they paid for it.
     expect(
-      screen.getByText('Theirs now: you sent the 1 QORT back')
+      screen.getByText('Accepted: they paid you 2 QORT')
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(
+      screen.getByText('Accepted: you sent the 1 QORT back')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Couldn't check the payments for it")
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent)
+    ).toEqual(['Send 2 QORT back', 'Check again']);
   });
 });
 

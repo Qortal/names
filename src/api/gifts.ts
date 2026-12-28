@@ -352,20 +352,6 @@ export async function giveName(args: {
 /** Gifts made in this session, shown until the search has them. */
 const sentGifts: Gift[] = [];
 
-/**
- * Gifts whose price this session sent back. The payment can take a moment to
- * show in a search, and until then the gift must not offer to pay again.
- */
-const paidBack = new Set<string>();
-
-export function notePaidBack(gift: Gift): void {
-  paidBack.add(gift.pkg.packageIdentifier);
-}
-
-export function isPaidBack(gift: Gift): boolean {
-  return paidBack.has(gift.pkg.packageIdentifier);
-}
-
 // ------------------------------------------------------------ reading
 
 const rowKey = (row: GiftRow) =>
@@ -453,7 +439,6 @@ export function readGift(row: GiftRow): Promise<Gift | null> {
 export function resetGiftCaches(): void {
   openedGifts.clear();
   sentGifts.length = 0;
-  paidBack.clear();
 }
 
 /**
@@ -503,83 +488,6 @@ export async function loadGifts(
     incoming: valid.filter((gift) => gift.pkg.transferee.address === address),
     outgoing: valid.filter((gift) => gift.pkg.transferor.address === address),
   };
-}
-
-export interface ChainTx {
-  signature: string;
-  timestamp: number;
-  confirmed: boolean;
-}
-
-interface SearchedTx {
-  signature?: unknown;
-  timestamp?: unknown;
-  blockHeight?: unknown;
-  creatorAddress?: unknown;
-  recipient?: unknown;
-  seller?: unknown;
-  name?: unknown;
-  amount?: unknown;
-}
-
-async function searchTransactions(
-  txType: string,
-  address: string,
-  confirmationStatus: 'CONFIRMED' | 'BOTH'
-): Promise<SearchedTx[]> {
-  const data: unknown = JSON.parse(
-    await coreText(
-      `/transactions/search?txType=${txType}&address=${encodeURIComponent(address)}&confirmationStatus=${confirmationStatus}&limit=50&reverse=true`
-    )
-  );
-  return Array.isArray(data) ? (data as SearchedTx[]) : [];
-}
-
-const sameAmount = (amount: unknown, atomic: bigint) => {
-  const value = Number(amount);
-  return Number.isFinite(value) && value >= 0 && toAtomic(value) === atomic;
-};
-
-const chainTx = (tx: SearchedTx): ChainTx => ({
-  signature: String(tx.signature ?? ''),
-  timestamp: Number(tx.timestamp) || 0,
-  confirmed: Number(tx.blockHeight) > 0,
-});
-
-/** The recipient's purchase of the name from the giver at the gift's price, once it is in a block. */
-export async function findGiftPurchase(gift: Gift): Promise<ChainTx | null> {
-  const { transferor, transferee, transferName } = gift.pkg;
-  const rows = await searchTransactions(
-    'BUY_NAME',
-    transferee.address,
-    'CONFIRMED'
-  );
-  const match = rows.find(
-    (tx) =>
-      tx.name === transferName &&
-      tx.creatorAddress === transferee.address &&
-      tx.seller === transferor.address &&
-      sameAmount(tx.amount, gift.tx.amount) &&
-      Number(tx.timestamp) >= gift.tx.timestamp
-  );
-  return match ? chainTx(match) : null;
-}
-
-/** A payment of the gift's price from the giver to the recipient since `since`, sent or in a block. */
-export async function findPayback(
-  gift: Gift,
-  since: number
-): Promise<ChainTx | null> {
-  const { transferor, transferee } = gift.pkg;
-  const rows = await searchTransactions('PAYMENT', transferor.address, 'BOTH');
-  const match = rows.find(
-    (tx) =>
-      tx.creatorAddress === transferor.address &&
-      tx.recipient === transferee.address &&
-      sameAmount(tx.amount, gift.tx.amount) &&
-      Number(tx.timestamp) >= since
-  );
-  return match ? chainTx(match) : null;
 }
 
 // ------------------------------------------------------------ the recipient

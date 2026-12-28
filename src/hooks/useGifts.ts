@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  findGiftPurchase,
-  findPayback,
   giftStatus,
   loadGifts,
-  type ChainTx,
   type Gift,
   type GiftStatus,
 } from '../api/gifts';
 import { fetchNameState } from '../api/names';
+import { fetchPaybacks, type Payback } from '../api/paybacks';
 import { useVisiblePolling } from './useVisiblePolling';
 
 /** How often the gifts are read again while the page shows. */
@@ -19,10 +17,8 @@ const UNSETTLED_SHOWN_MS = 30 * 24 * 60 * 60_000;
 export interface GiftView {
   gift: Gift;
   status: GiftStatus;
-  /** The recipient's purchase, for a gift they took (outgoing only). */
-  purchase: ChainTx | null;
-  /** The giver's payment of the price back since then (outgoing only). */
-  payback: ChainTx | null;
+  /** What became of the price they paid; only the giver's gifts have one. */
+  payback: Payback | null;
 }
 
 export interface GiftsState {
@@ -42,29 +38,34 @@ const EMPTY: GiftsState = {
 };
 
 /** Whether nothing more can happen to it from this app. */
-function settled(view: GiftView, incoming: boolean): boolean {
-  if (['expired', 'taken', 'gone'].includes(view.status)) return true;
-  return view.status === 'given' && (incoming || view.payback !== null);
+function settled({ status, payback }: GiftView): boolean {
+  // Once they paid, only the payment back counts, wherever the name is now.
+  if (payback === 'due' || payback === 'unknown') return false;
+  if (payback === 'sent') return true;
+  return ['given', 'taken', 'gone', 'expired'].includes(status);
 }
 
 /** Whether it belongs on My names rather than in the history. */
 function current(view: GiftView, incoming: boolean, now: number): boolean {
-  if (settled(view, incoming)) return false;
+  if (settled(view)) return false;
   return incoming || now - view.gift.pkg.createdAt < UNSETTLED_SHOWN_MS;
 }
 
-async function viewOf(gift: Gift, now: number, outgoing: boolean) {
-  const state = await fetchNameState(gift.pkg.transferName);
-  const status = giftStatus(gift, state, now);
-  let purchase: ChainTx | null = null;
-  let payback: ChainTx | null = null;
-  if (outgoing && status === 'given') {
-    purchase = await findGiftPurchase(gift).catch(() => null);
-    if (purchase) {
-      payback = await findPayback(gift, purchase.timestamp).catch(() => null);
-    }
-  }
-  return { gift, status, purchase, payback };
+/** Where each gift stands; the payments are read after the names they follow. */
+async function viewsOf(
+  gifts: Gift[],
+  now: number,
+  outgoing: boolean
+): Promise<GiftView[]> {
+  const states = await Promise.all(
+    gifts.map((gift) => fetchNameState(gift.pkg.transferName))
+  );
+  const paybacks = outgoing ? await fetchPaybacks(gifts) : null;
+  return gifts.map((gift, i) => ({
+    gift,
+    status: giftStatus(gift, states[i], now),
+    payback: paybacks?.get(gift) ?? null,
+  }));
 }
 
 /**
@@ -90,8 +91,8 @@ export function useGifts(address: string | null) {
       const { incoming, outgoing } = await loadGifts(address);
       const now = Date.now();
       const [inViews, outViews] = await Promise.all([
-        Promise.all(incoming.map((gift) => viewOf(gift, now, false))),
-        Promise.all(outgoing.map((gift) => viewOf(gift, now, true))),
+        viewsOf(incoming, now, false),
+        viewsOf(outgoing, now, true),
       ]);
       if (mine !== generation.current) return;
       setState({

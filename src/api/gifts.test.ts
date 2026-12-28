@@ -9,8 +9,6 @@ import { base58Decode, base58Encode } from '../utils/base58';
 import { decodeSellName, TX_EXPIRY_MS } from '../utils/sellNameTx';
 import {
   abbreviateAddress,
-  findGiftPurchase,
-  findPayback,
   GIFT_MARGIN_MS,
   giftFromPackage,
   giftIdentifier,
@@ -362,68 +360,6 @@ describe("reading an account's gifts", () => {
     expect(fetchCallsFor('/arbitrary/resources/searchsimple')[0]).toBe(
       '/arbitrary/resources/searchsimple?service=DOCUMENT_PRIVATE&identifier=nba-transfer-&prefix=true&limit=100&offset=0&reverse=true'
     );
-  });
-});
-
-describe('purchase and payment back', () => {
-  it('finds the recipient buying it from the giver at the price', async () => {
-    const g = gift();
-    mockFetchRoute('/transactions/search', (url) =>
-      url.searchParams.get('txType') === 'BUY_NAME'
-        ? [
-            {
-              signature: 'other-price',
-              timestamp: NOW + 10,
-              blockHeight: 5,
-              creatorAddress: TAKER,
-              seller: GIVER,
-              name: 'spare',
-              amount: '3.00000000',
-            },
-            {
-              signature: 'bought',
-              timestamp: NOW + 20,
-              blockHeight: 6,
-              creatorAddress: TAKER,
-              seller: GIVER,
-              name: 'spare',
-              amount: '2.50000000',
-            },
-          ]
-        : [
-            {
-              signature: 'old',
-              timestamp: NOW,
-              blockHeight: 1,
-              creatorAddress: GIVER,
-              recipient: TAKER,
-              amount: '2.50000000',
-            },
-            {
-              signature: 'back',
-              timestamp: NOW + 30,
-              creatorAddress: GIVER,
-              recipient: TAKER,
-              amount: '2.50000000',
-            },
-          ]
-    );
-    expect(await findGiftPurchase(g)).toEqual({
-      signature: 'bought',
-      timestamp: NOW + 20,
-      confirmed: true,
-    });
-    expect(await findPayback(g, NOW + 20)).toEqual({
-      signature: 'back',
-      timestamp: NOW + 30,
-      confirmed: false,
-    });
-    expect(await findPayback(g, NOW + 31)).toBeNull();
-    expect(fetchCallsFor('/transactions/search')).toEqual([
-      `/transactions/search?txType=BUY_NAME&address=${TAKER}&confirmationStatus=CONFIRMED&limit=50&reverse=true`,
-      `/transactions/search?txType=PAYMENT&address=${GIVER}&confirmationStatus=BOTH&limit=50&reverse=true`,
-      `/transactions/search?txType=PAYMENT&address=${GIVER}&confirmationStatus=BOTH&limit=50&reverse=true`,
-    ]);
   });
 });
 

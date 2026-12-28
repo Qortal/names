@@ -27,6 +27,7 @@
     "buy": "buy",
     "choose_image": "choose image",
     "retry": "try again",
+    "check_again": "check again",
     "confirm_buy": "buy for {{price}} QORT"
   },
   "new_name": {
@@ -434,7 +435,9 @@
     "pay_back": "send {{price}} QORT back",
     "paying": "sending the price back…",
     "paid": "payment sent",
+    "paid_already": "it was already sent back, so nothing was sent now",
     "pay_failed": "couldn't send the payment",
+    "pay_unchecked": "your node couldn't say whether it was sent back already, so nothing was sent. Try again",
     "in": {
       "open": "{{price}} QORT · until {{until}}",
       "listed": "on sale for you at {{price}} QORT: buy it now",
@@ -449,8 +452,9 @@
       "open": "waiting for them · {{price}} QORT · until {{until}}",
       "listed": "on sale for them at {{price}} QORT",
       "given": "theirs now",
-      "given_unpaid": "theirs now: they paid you {{price}} QORT",
-      "given_paid": "theirs now: you sent the {{price}} QORT back",
+      "given_unpaid": "accepted: they paid you {{price}} QORT",
+      "given_paid": "accepted: you sent the {{price}} QORT back",
+      "unchecked": "couldn't check the payments for it",
       "expired": "not accepted in time",
       "taken": "someone else holds it now",
       "gone": "it was renamed: nobody has this name now",

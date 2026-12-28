@@ -154,7 +154,7 @@ function GiftHistoryLine({
     ...cap,
   });
   const state = t(
-    `core:gift.${incoming ? 'in' : 'out'}.${giftStateKey(view, incoming)}`,
+    `core:gift.${incoming ? 'in' : 'out'}.${giftStateKey(view)}`,
     {
       price: formatQort(fromAtomic(gift.tx.amount)),
       until: formatDateTime(gift.until),
