@@ -18,7 +18,7 @@ import { auctionState } from '../utils/auctionRules';
 import { within } from '../utils/within';
 import type { NameAuction, NameBid, UnreadBid } from './auctions';
 import { limiter } from './names';
-import { fetchPublishTx } from './publishes';
+import { findTx } from './publishes';
 
 export const CONFIRM_GRACE_MS = 10 * 60_000;
 /**
@@ -26,6 +26,12 @@ export const CONFIRM_GRACE_MS = 10 * 60_000;
  * the end, and no longer: nobody can keep an auction from ending for good.
  */
 export const UNREAD_WAIT_MS = 86_400_000;
+/**
+ * Core drops a transaction that no block took in 24 hours, while searches
+ * still list its bid. An hour less here, as its last block is a little behind
+ * its clock.
+ */
+const DROPPED_AFTER_MS = 23 * 3_600_000;
 /** The bids are shown without waiting longer for what the chain says of one. */
 const CHECK_WAIT_MS = 5_000;
 
@@ -68,9 +74,12 @@ async function wasInTime(
   try {
     if (!bid.unlisted) {
       if (!bid.signature) return null;
-      const { blockHeight } = await fetchPublishTx(bid.signature);
-      if (blockHeight !== undefined)
-        return (await blockTime(blockHeight)) <= limit;
+      const tx = await findTx(bid.signature);
+      if (tx?.blockHeight !== undefined)
+        return (await blockTime(tx.blockHeight)) <= limit;
+      // Unknown any sooner, it wasn't dropped: the node can't say.
+      if (!tx && (upTo === null || upTo < bid.created + DROPPED_AFTER_MS))
+        return null;
     }
     // In no block: the next one comes after the node's last.
     return upTo !== null && upTo >= limit ? false : null;
