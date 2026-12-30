@@ -577,7 +577,7 @@ describe('Giving a name', () => {
   const give = (name: string) =>
     within(row(name)).getByRole('button', { name: 'Give' });
 
-  it('offers a secondary name, not the primary, one for sale or one already offered', () => {
+  it('offers a secondary name, not the primary beside it, one for sale or one already offered', () => {
     renderTable({
       names: owned('alice', 'spare', 'sold', 'extra'),
       primaryName: 'alice',
@@ -625,6 +625,46 @@ describe('Giving a name', () => {
       screen.getByRole('dialog', { name: 'Give spare' })
     ).toBeInTheDocument();
   });
+
+  it.each([false, true])(
+    "warns before the account's only name is given (on a phone: %s)",
+    async (phone) => {
+      setPhone(phone);
+      mockFetchRoute('/transactions/unitfee', '1000000');
+      renderTable({ names: owned('alice'), primaryName: 'alice' });
+      const press = async () => {
+        if (phone)
+          await userEvent.click(
+            screen.getByRole('button', { name: 'More actions' })
+          );
+        await userEvent.click(
+          screen.getByRole(phone ? 'menuitem' : 'button', { name: 'Give' })
+        );
+        return screen.findByRole('dialog', { name: 'Warning' });
+      };
+      let warning = await press();
+      expect(
+        within(warning).getByText('Caution when giving away your primary name')
+      ).toBeInTheDocument();
+      expect(
+        within(warning).getByText(
+          /^alice is your only name: once it is accepted, your account has no name\. .+ group keys/
+        )
+      ).toBeInTheDocument();
+      await userEvent.click(
+        within(warning).getByRole('button', { name: 'Cancel' })
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      warning = await press();
+      await userEvent.click(
+        within(warning).getByRole('button', { name: 'Continue' })
+      );
+      expect(
+        await screen.findByRole('dialog', { name: 'Give alice' })
+      ).toBeInTheDocument();
+    }
+  );
 });
 
 describe('Auctions', () => {

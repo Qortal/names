@@ -382,6 +382,24 @@ export async function fetchPrimaryName(address: string): Promise<string> {
   return typeof data?.name === 'string' ? data.name : '';
 }
 
+/**
+ * Whether Core refuses to sell the name for now: it is its owner's primary
+ * name, and they own others too. Throws when the node can't say.
+ */
+export async function isPrimaryLocked(
+  name: string,
+  owner: string
+): Promise<boolean> {
+  if ((await fetchPrimaryName(owner)) !== name) return false;
+  const res = await fetch(
+    `/names/address/${encodeURIComponent(owner)}?limit=2`
+  );
+  const names: unknown = await res.json();
+  if (!res.ok || !Array.isArray(names))
+    throw new Error(`names/address failed: ${res.status}`);
+  return names.length > 1;
+}
+
 const primaryNames = new Map<string, Promise<string | null>>();
 /** Runs at most `max` tasks at once, the rest in turn. */
 export function limiter(max: number) {

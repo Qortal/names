@@ -75,6 +75,7 @@ import {
   RowSkeletons,
   RowTitle,
 } from '../names/ListStates';
+import { PrimaryNameWarning } from '../names/SellDialogs';
 import { SignInButton } from '../SignInButton';
 import { strikeNames } from '../../utils/strikeNames';
 import { NameText } from '../names/NameText';
@@ -179,6 +180,7 @@ export const NameTable = ({
   const primaryForSale = usePrimaryForSale();
   const modalFunctionsUpdateName = useModal<{ name: string }>();
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
+  const modalFunctionsGivePrimary = useModal<{ name: string }>();
   const sale = useNameSale();
 
   const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
@@ -257,6 +259,17 @@ export const NameTable = ({
   const handleSell = (name: string) => sale.sell(name, primaryName, totalNames);
   const handleCancel = (name: string) => sale.cancel(name);
 
+  // Giving the primary name takes the same warning as selling it.
+  const handleGive = async (name: string) => {
+    try {
+      if (name === primaryName) await modalFunctionsGivePrimary.show({ name });
+    } catch {
+      // A cancelled dialog rejects: nothing went wrong.
+      return;
+    }
+    setGiving(name);
+  };
+
   // Closing the dialog rejects; there is nothing to do then.
   const openAvatar = (row: NameRow) =>
     modalFunctionsAvatar
@@ -274,11 +287,12 @@ export const NameTable = ({
   const canSell = (row: NameRow) =>
     !row.isSelling && !primaryLocked(row) && !row.pending && !row.auction;
   const canCancel = (row: NameRow) => row.isSelling && !row.pending;
-  // Only a secondary name can be given: its offer is published under the
-  // primary one. One offer at a time, and none while it is for sale.
+  // Giving a name takes a SELL_NAME too, so the primary one can be given only
+  // when it is the account's only name. The offer is published under the
+  // primary name. One offer at a time, and none while it is for sale.
   const canGive = (row: NameRow) =>
     !!primaryName &&
-    !row.isPrimary &&
+    !primaryLocked(row) &&
     !row.isSelling &&
     !row.pending &&
     !row.auction &&
@@ -428,7 +442,7 @@ export const NameTable = ({
             variant="outlined"
             size="small"
             disabled={!canGive(row)}
-            onClick={() => setGiving(row.name)}
+            onClick={() => void handleGive(row.name)}
             aria-haspopup="dialog"
           >
             {t('core:gift.give_short', cap)}
@@ -581,7 +595,7 @@ export const NameTable = ({
               <MenuItem
                 key="give"
                 disabled={!canGive(menuRow)}
-                onClick={() => setGiving(menuRow.name)}
+                onClick={() => void handleGive(menuRow.name)}
               >
                 <ListItemIcon>
                   <CardGiftcardOutlinedIcon fontSize="small" />
@@ -614,6 +628,9 @@ export const NameTable = ({
           }
           onClose={() => setViewing(null)}
         />
+      ) : null}
+      {modalFunctionsGivePrimary.isShow ? (
+        <PrimaryNameWarning modalFunctions={modalFunctionsGivePrimary} giving />
       ) : null}
       {giving !== null ? (
         <GiveNameDialog

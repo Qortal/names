@@ -15,6 +15,7 @@ import { useNameAction } from '../hooks/useNameAction';
 import { useNameAvailability } from '../hooks/useNameAvailability';
 import { useUnitFee } from '../hooks/useNamesApi';
 import { usePrimaryForSale } from '../hooks/usePrimaryForSale';
+import { OnlyNameOffered } from './gifts/OnlyNameOffered';
 import { NameField } from './names/NameField';
 import { CostSummary } from './names/CostSummary';
 import { useTranslation } from 'react-i18next';
@@ -138,6 +139,7 @@ const RegisterName = ({
               />
             </Box>
             <CostSummary fee={nameFee} balance={balance} />
+            <OnlyNameOffered />
           </DialogContent>
           <DialogActions>
             <Button disabled={isLoadingRegisterName} onClick={close}>

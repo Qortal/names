@@ -713,6 +713,7 @@ describe("the recipient's side", () => {
     mockFetchRoute(`/addresses/balance/${TAKER}`, '2.51');
     mockFetchRoute(`/addresses/balance/${GIVER}`, '0.01');
     mockFetchRoute(`/names/primary/${TAKER}`, { owner: TAKER });
+    mockFetchRoute(`/names/primary/${GIVER}`, { name: 'Giver' });
     mockFetchRoute('/transactions/unconfirmed', []);
     mockFetchRoute('/transactions/process', (_url, init) => {
       processed.push(String(init?.body));
@@ -825,6 +826,42 @@ describe("the recipient's side", () => {
       reason: 'expired',
     });
     expect(processed).toEqual([]);
+  });
+
+  // Core sells a primary name only while its owner has no other.
+  describe("when it is the giver's primary name", () => {
+    const giverOwns = (...names: string[]) =>
+      mockFetchRoute(
+        `/names/address/${GIVER}`,
+        names.map((name) => ({ name, owner: GIVER }))
+      );
+    beforeEach(() =>
+      mockFetchRoute(`/names/primary/${GIVER}`, { name: 'spare' })
+    );
+
+    it('is sold as their only one', async () => {
+      giverOwns('spare');
+      expect((await run()).result).toEqual({ kind: 'listed' });
+      expect(processed).toHaveLength(1);
+    });
+
+    it('waits once they own another', async () => {
+      giverOwns('spare', 'newer');
+      expect((await run()).result).toEqual({
+        kind: 'failed',
+        reason: 'primary_locked',
+      });
+      expect(processed).toEqual([]);
+    });
+
+    it("isn't sent while the node can't say", async () => {
+      mockFetchRoute(
+        `/names/address/${GIVER}`,
+        () => new Response('busy', { status: 503 })
+      );
+      expect((await run()).result).toEqual({ kind: 'failed', reason: 'node' });
+      expect(processed).toEqual([]);
+    });
   });
 
   describe('while something of the buyer waits for a block', () => {

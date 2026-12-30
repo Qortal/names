@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import { useGlobal } from 'qapp-core';
@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n/i18n';
 import { resetGiftCaches } from '../api/gifts';
 import { HISTORY_PAGE } from '../api/history';
-import { resetNamesApiCaches } from '../api/names';
+import { primaryNameOf, resetNamesApiCaches } from '../api/names';
 import { HubThemeProvider } from '../hub-theme';
 import { primaryNameAtom } from '../state/global/names';
 import {
@@ -181,6 +181,25 @@ describe('Name history', () => {
     expect(shown[2]).toMatch(/^Registered alpha/);
     // Taker's purchase of the gift shows only as the gift.
     expect(screen.queryByText(/^Sold spare/)).toBeNull();
+  });
+
+  it("doesn't say a name came from itself, or went to itself", async () => {
+    // Somebody is known only by the name they sold, and Taker by the gift.
+    mockNode();
+    mockFetchRoute('/names/primary', (url) => ({
+      name: url.pathname.endsWith(TAKER) ? 'spare' : 'beta',
+    }));
+    renderHistory();
+    await waitFor(() => expect(lines()).toHaveLength(3));
+    // Their names have been read, so they could show.
+    await act(async () => {
+      await Promise.all([OTHER, TAKER].map(primaryNameOf));
+    });
+    expect(lines()).toEqual([
+      'Bought beta from QSomeon…xxxxxx',
+      'Offer of spare to Taker',
+      expect.stringMatching(/^Registered alpha/),
+    ]);
   });
 
   it('filters gifts, purchases and sales, and registrations', async () => {

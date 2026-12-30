@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n/i18n';
 import { resetGiftCaches, type Gift, type GiftStatus } from '../../api/gifts';
-import { resetNamesApiCaches } from '../../api/names';
+import { primaryNameOf, resetNamesApiCaches } from '../../api/names';
 import type { GiftView } from '../../hooks/useGifts';
 import {
   applyTxAtom,
@@ -149,12 +149,12 @@ describe('Giving a name', () => {
     mockNode();
   });
 
-  function renderGive() {
+  function renderGive(primaryName = 'Giver') {
     const onSent = vi.fn();
     withStore(
       <GiveNameDialog
         name="spare"
-        primaryName="Giver"
+        primaryName={primaryName}
         onClose={() => {}}
         onSent={onSent}
       />
@@ -179,6 +179,8 @@ describe('Giving a name', () => {
     expect(
       screen.getByText(/is on open sale at this price for about a minute/)
     ).toBeInTheDocument();
+    // That's for an account's only name.
+    expect(screen.queryByText(/another name before they accept/)).toBeNull();
     await user.type(priceField(), '2.5');
 
     await user.type(toField(), 'Nobody');
@@ -306,6 +308,40 @@ describe('Giving a name', () => {
       amount: 2.5,
       transferor: { address: GIVER, name: 'Giver', publicKey: GIVER_KEY },
       transferee: { address: TAKER, name: 'Taker', publicKey: TAKER_KEY },
+    });
+  });
+
+  it("publishes the account's only name under that name, and says to get no other", async () => {
+    const onSent = renderGive('spare');
+    const user = userEvent.setup({ delay: null });
+    mockQortalRequest('SIGN_TRANSACTION', (request) =>
+      sign(String(request.unsignedBytes))
+    );
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', { signature: 'published' });
+    expect(
+      screen.getByText(
+        "Don't register or buy another name before they accept: Qortal would then refuse to sell spare"
+      )
+    ).toBeInTheDocument();
+    await user.type(toField(), 'Taker');
+    await lookedUp(`Taker · QRecipi…xxxxxx`);
+    await user.type(priceField(), '2.5');
+    await user.click(send());
+
+    expect(
+      await screen.findByText(/^Offered to Taker until /)
+    ).toBeInTheDocument();
+    expect(onSent).toHaveBeenCalledOnce();
+    const [publish] = qortalCallsFor('PUBLISH_QDN_RESOURCE');
+    expect(publish).toMatchObject({
+      name: 'spare',
+      service: 'DOCUMENT_PRIVATE',
+      encrypt: true,
+      publicKeys: [TAKER_KEY, GIVER_KEY],
+    });
+    expect(fromBase64(String(publish.data64))).toMatchObject({
+      transferName: 'spare',
+      transferor: { address: GIVER, name: 'spare', publicKey: GIVER_KEY },
     });
   });
 
@@ -664,6 +700,59 @@ describe('Accepting a gift', () => {
     ).toBeInTheDocument();
     expect(fetchCallsFor('/transactions/process')).toHaveLength(0);
     expect(qortalCallsFor('BUY_NAME')).toHaveLength(0);
+  });
+
+  describe("when it is the giver's only name", () => {
+    let givers: string[];
+    beforeEach(() => {
+      givers = ['spare'];
+      mockNode();
+      mockFetchRoute(`/names/primary/${GIVER}`, { name: 'spare' });
+      mockFetchRoute(`/names/address/${GIVER}`, () =>
+        givers.map((name) => ({ name, owner: GIVER }))
+      );
+      mockFetchRoute('/transactions/process', 'true');
+    });
+
+    it('shows the giver by address, not by the name they give', async () => {
+      renderCard(fresh(), 'open');
+      // Their name has been read, so it could show.
+      await act(async () => {
+        await primaryNameOf(GIVER);
+      });
+      expect(screen.getByText(/spare · from/)).toHaveTextContent(
+        /^spare · from QGiverA…xxxxxx$/
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Accept: spare' })
+      );
+      const dialog = screen.getByRole('dialog', { name: 'spare' });
+      expect(
+        within(dialog).getByText(/^Offered by QGiverA…xxxxxx · until /)
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(/^The owner, QGiverA…xxxxxx, signed a sale/)
+      ).toBeInTheDocument();
+    });
+
+    it('says why it waits once they own another name, and sends nothing', async () => {
+      givers = ['spare', 'newer'];
+      renderCard(fresh(), 'open');
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Accept: spare' }));
+      const dialog = screen.getByRole('dialog', { name: 'spare' });
+      await clickWhenEnabled(
+        user,
+        within(dialog).getByRole('button', { name: 'Accept for 2.5 QORT' })
+      );
+      expect(
+        await within(dialog).findByText(
+          "spare is the owner's primary name, and they own other names now. Qortal can't sell it until they sell or give away the others"
+        )
+      ).toBeInTheDocument();
+      expect(fetchCallsFor('/transactions/process')).toEqual([]);
+      expect(qortalCallsFor('BUY_NAME')).toEqual([]);
+    });
   });
 
   it('buys a gift already on sale for the account without sending the sale again', async () => {

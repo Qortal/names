@@ -48,8 +48,17 @@ const Lines = styled('ul')({
   flexDirection: 'column',
 });
 
-function Party({ address, name }: { address: string; name?: string | null }) {
-  const known = useSellerName(address) ?? name;
+/** Who gives or gets the name `gift`: by name, else by address. */
+function Party({
+  address,
+  name,
+  gift,
+}: {
+  address: string;
+  name?: string | null;
+  gift: string;
+}) {
+  const known = useSellerName(address, gift) ?? name;
   return known ? <NameText name={known} /> : <>{shortAddress(address)}</>;
 }
 
@@ -135,12 +144,12 @@ function GiftLine({
           {incoming ? (
             <>
               <NameText name={name} /> · {t('core:gift.from')}{' '}
-              <Party address={party.address} />
+              <Party address={party.address} gift={name} />
             </>
           ) : (
             <>
               <NameText name={name} /> · {t('core:gift.to')}{' '}
-              <Party address={party.address} name={partyName} />
+              <Party address={party.address} name={partyName} gift={name} />
             </>
           )}
         </Typography>
