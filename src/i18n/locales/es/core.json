@@ -97,6 +97,8 @@
     "warning": "advertencia",
     "primary_name_sell_caution": "precaución al vender tu nombre principal",
     "primary_name_sell": "{{name}} es tu nombre principal. Si eres administrador de un grupo privado, vender este nombre eliminará tus claves de grupo. Asegúrate de que otro administrador vuelva a cifrar las últimas claves antes de vender. ¡Procede con precaución!",
+    "primary_name_give_caution": "precaución al regalar tu nombre principal",
+    "primary_name_give": "{{name}} es tu único nombre: cuando lo acepten, tu cuenta se quedará sin nombre. Si eres administrador de un grupo privado, regalar este nombre eliminará tus claves de grupo. Asegúrate de que otro administrador vuelva a cifrar las últimas claves antes de regalarlo. ¡Procede con precaución!",
     "update_name1": "si actualizas tu nombre, perderás los recursos asociados con el nombre original. En otras palabras, perderás la propiedad del contenido bajo el nombre original en QDN. ¡Procede con precaución!"
   },
   "avatar": {
@@ -323,6 +325,7 @@
         "other_price": "{{name}} está ahora a la venta por otro precio",
         "hub_cuts": "en el Hub actual nadie puede comprar un nombre por exactamente {{price}} QORT, así que no se compró nada",
         "not_owner": "la venta firmada no es del dueño del nombre",
+        "primary_locked": "{{name}} es el nombre principal de quien lo vende, que ahora tiene otros nombres. Qortal no puede venderlo hasta que venda o regale los demás",
         "short": "no tienes suficiente QORT para el precio y la comisión",
         "giver_fee": "quien vende no tiene ahora los QORT para la comisión de la venta. Inténtalo más tarde",
         "refused": "tu nodo rechazó la venta firmada",
@@ -368,6 +371,7 @@
   },
   "names": {
     "primary": "principal",
+    "primary_locked": "Qortal no puede actualizar, vender ni regalar tu nombre principal mientras tengas otros nombres",
     "for_sale": "en venta",
     "pending": "pendiente",
     "empty_title": "aún no tienes nombres",
@@ -440,6 +444,7 @@
     "give_short": "regalar",
     "accept_short": "aceptar",
     "offered_to": "ofrecido a {{recipient}}",
+    "only_offered": "{{name}} está ofrecido a {{recipient}} hasta el {{until}}. Si consigues otro nombre antes de que lo acepte, Qortal rechazará la venta de {{name}}",
     "from": "de",
     "to": "para",
     "in_title": "te ofrecen",
@@ -489,6 +494,7 @@
       "open_sale": "mientras la otra persona acepta, {{name}} está a la venta libre a este precio durante un minuto aproximadamente. Quien lo compre primero se lo queda, y tú recibes el precio",
       "step_pay": "recibes el precio de {{recipient}} cuando acepta, y Names te ofrece devolvérselo",
       "step_until": "la oferta vale 24 horas y no se puede retirar antes",
+      "step_only": "no registres ni compres otro nombre antes de que acepte: Qortal rechazaría entonces la venta de {{name}}",
       "step_hub": "Qortal te preguntará dos veces: para firmar la venta y para publicarla, cifrada para los dos, con {{primary}}",
       "fees": "comisiones: {{publish}} QORT por publicarla ahora y {{sale}} QORT por la venta cuando acepte",
       "short": "necesitas {{fees}} QORT para las comisiones",
@@ -520,6 +526,7 @@
         "hub_cuts": "en el Hub actual nadie puede comprar un nombre por exactamente {{price}} QORT. {{giver}} tiene que ofrecerlo a otro precio",
         "expired": "la oferta caducó: {{giver}} tiene que hacerla de nuevo",
         "not_owner": "la venta firmada no es del dueño del nombre",
+        "primary_locked": "{{name}} es el nombre principal de su dueño, que ahora tiene otros nombres. Qortal no puede venderlo hasta que venda o regale los demás",
         "short": "no tienes suficiente QORT para el precio y la comisión",
         "giver_fee": "el dueño no tiene ahora los QORT para la comisión de la venta. Inténtalo más tarde",
         "refused": "tu nodo rechazó la venta firmada",

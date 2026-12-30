@@ -26,6 +26,7 @@ import { roundQort } from '../../utils/auctionRules';
 import { formatDate, formatQort } from '../../utils/format';
 import { hubKeepsPrice } from '../../utils/hubPrice';
 import type { MarketItem } from '../../utils/market';
+import { OnlyNameOffered } from '../gifts/OnlyNameOffered';
 import { SignInButton } from '../SignInButton';
 import { NameAvatar } from '../names/NameAvatar';
 import { DialogSection as Section, Facts } from '../names/DialogParts';
@@ -328,6 +329,7 @@ function BuyBox({
           {stopped}
         </Alert>
       ) : null}
+      <OnlyNameOffered />
       {purchase ? (
         <Alert severity="info">
           {purchase.status === 'UNANSWERED'

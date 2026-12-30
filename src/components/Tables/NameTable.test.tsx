@@ -573,11 +573,93 @@ describe('NameTable on a phone', () => {
   });
 });
 
+/** A name the account registers, waiting for its block. */
+const registering = (name: string) =>
+  ({
+    REGISTER_NAME: {
+      sig: {
+        type: 'REGISTER_NAME',
+        name,
+        signature: 'sig',
+        timestamp: 1,
+        status: 'PENDING',
+      },
+    },
+  }) as unknown as PendingTxsState;
+
+describe("The primary name's buttons", () => {
+  const WHY =
+    "Qortal can't update, sell or give away your primary name while you own other names";
+  const button = (name: string, label: string) =>
+    within(row(name)).getByRole('button', { name: label });
+
+  it('say why they are off while the account owns other names', async () => {
+    renderTable({ names: owned('alice', 'spare'), primaryName: 'alice' });
+    const off = within(row('alice')).getAllByLabelText(WHY);
+    expect(off.map((el) => el.textContent)).toEqual(['Update', 'Sell', 'Give']);
+    for (const label of ['Update', 'Sell', 'Give'])
+      expect(button('alice', label)).toBeDisabled();
+    expect(within(row('spare')).queryByLabelText(WHY)).toBeNull();
+    // A quick tap is enough: a touch screen has no hovering.
+    fireEvent.touchStart(off[2]);
+    fireEvent.touchEnd(off[2]);
+    fireEvent.click(off[2]);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(WHY);
+    // The next tap elsewhere closes it.
+    fireEvent.mouseLeave(off[2]);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  });
+
+  it('are on while it is the only one', () => {
+    renderTable({ names: owned('alice'), primaryName: 'alice' });
+    for (const label of ['Update', 'Sell', 'Give'])
+      expect(button('alice', label)).toBeEnabled();
+    expect(screen.queryByLabelText(WHY)).toBeNull();
+  });
+
+  it('are off, with the reason, once a second name is on its way', () => {
+    renderTable({
+      names: owned('alice'),
+      primaryName: 'alice',
+      pending: registering('newname'),
+    });
+    for (const label of ['Update', 'Sell', 'Give'])
+      expect(button('alice', label)).toBeDisabled();
+    expect(within(row('alice')).getAllByLabelText(WHY)).toHaveLength(3);
+  });
+
+  it('have the reason in the menu on a phone', async () => {
+    setPhone(true);
+    renderTable({ names: owned('alice', 'spare'), primaryName: 'alice' });
+    const [alice, spare] = [row('alice'), row('spare')];
+    const openMenu = async (of: HTMLElement) => {
+      await userEvent.click(
+        within(of).getByRole('button', { name: 'More actions' })
+      );
+      return screen.getByRole('menu');
+    };
+    let menu = await openMenu(alice);
+    expect(menu).toHaveAccessibleDescription(WHY);
+    expect(within(menu).getByText(WHY)).toBeInTheDocument();
+    for (const name of ['Update', 'Sell', 'Give'])
+      expect(within(menu).getByRole('menuitem', { name })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    menu = await openMenu(spare);
+    expect(menu).not.toHaveAttribute('aria-describedby');
+    expect(within(menu).queryByText(WHY)).toBeNull();
+  });
+});
+
 describe('Giving a name', () => {
   const give = (name: string) =>
     within(row(name)).getByRole('button', { name: 'Give' });
 
-  it('offers a secondary name, not the primary, one for sale or one already offered', () => {
+  it('offers a secondary name, not the primary beside it, one for sale or one already offered', () => {
     renderTable({
       names: owned('alice', 'spare', 'sold', 'extra'),
       primaryName: 'alice',
@@ -625,6 +707,46 @@ describe('Giving a name', () => {
       screen.getByRole('dialog', { name: 'Give spare' })
     ).toBeInTheDocument();
   });
+
+  it.each([false, true])(
+    "warns before the account's only name is given (on a phone: %s)",
+    async (phone) => {
+      setPhone(phone);
+      mockFetchRoute('/transactions/unitfee', '1000000');
+      renderTable({ names: owned('alice'), primaryName: 'alice' });
+      const press = async () => {
+        if (phone)
+          await userEvent.click(
+            screen.getByRole('button', { name: 'More actions' })
+          );
+        await userEvent.click(
+          screen.getByRole(phone ? 'menuitem' : 'button', { name: 'Give' })
+        );
+        return screen.findByRole('dialog', { name: 'Warning' });
+      };
+      let warning = await press();
+      expect(
+        within(warning).getByText('Caution when giving away your primary name')
+      ).toBeInTheDocument();
+      expect(
+        within(warning).getByText(
+          /^alice is your only name: once it is accepted, your account has no name\. .+ group keys/
+        )
+      ).toBeInTheDocument();
+      await userEvent.click(
+        within(warning).getByRole('button', { name: 'Cancel' })
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      warning = await press();
+      await userEvent.click(
+        within(warning).getByRole('button', { name: 'Continue' })
+      );
+      expect(
+        await screen.findByRole('dialog', { name: 'Give alice' })
+      ).toBeInTheDocument();
+    }
+  );
 });
 
 describe('Auctions', () => {

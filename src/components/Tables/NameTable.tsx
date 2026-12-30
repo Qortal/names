@@ -14,6 +14,7 @@ import {
   Menu,
   MenuItem,
   Tooltip,
+  Typography,
 } from '@mui/material';
 import { useAtom, useAtomValue } from 'jotai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,7 +42,7 @@ import { NameField } from '../names/NameField';
 import { CostSummary } from '../names/CostSummary';
 import { useTranslation } from 'react-i18next';
 import { Virtuoso } from 'react-virtuoso';
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import SellOutlinedIcon from '@mui/icons-material/SellOutlined';
@@ -75,6 +76,7 @@ import {
   RowSkeletons,
   RowTitle,
 } from '../names/ListStates';
+import { PrimaryNameWarning } from '../names/SellDialogs';
 import { SignInButton } from '../SignInButton';
 import { strikeNames } from '../../utils/strikeNames';
 import { NameText } from '../names/NameText';
@@ -102,6 +104,58 @@ const Head = styled('div')(({ theme }) => ({
   zIndex: 2,
   backgroundColor: theme.palette.background.paper,
 }));
+
+/** How long the reason stays after a tap: long enough to read it. */
+const WHY_TOUCH_MS = 6_000;
+
+/** Why the button inside is off, on hover or on a tap. */
+function Reason({
+  reason,
+  children,
+}: {
+  reason: string;
+  children: ReactElement;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip
+      title={reason}
+      arrow
+      open={open}
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+      leaveTouchDelay={WHY_TOUCH_MS}
+    >
+      {/* A button that is off has no events of its own. The tooltip's own
+          touch handling needs a long press; a tap ends in a click. */}
+      <Box
+        component="span"
+        onClick={() => setOpen(true)}
+        sx={{ display: 'inline-flex' }}
+      >
+        {children}
+      </Box>
+    </Tooltip>
+  );
+}
+
+/** A row's button, with the reason while there is one why it is off. */
+function WhyOff({
+  reason,
+  children,
+}: {
+  /** Null when the row itself tells, or the button is on. */
+  reason: string | null;
+  children: ReactElement;
+}) {
+  return reason === null ? (
+    children
+  ) : (
+    <Reason reason={reason}>{children}</Reason>
+  );
+}
+
+const MENU_WHY_ID = 'name-menu-why';
 
 interface NameTableProps {
   names: Names[];
@@ -179,6 +233,7 @@ export const NameTable = ({
   const primaryForSale = usePrimaryForSale();
   const modalFunctionsUpdateName = useModal<{ name: string }>();
   const modalFunctionsAvatar = useModal<{ name: string; hasAvatar: boolean }>();
+  const modalFunctionsGivePrimary = useModal<{ name: string }>();
   const sale = useNameSale();
 
   const nameStrings = useMemo(() => names.map((item) => item.name), [names]);
@@ -257,6 +312,17 @@ export const NameTable = ({
   const handleSell = (name: string) => sale.sell(name, primaryName, totalNames);
   const handleCancel = (name: string) => sale.cancel(name);
 
+  // Giving the primary name takes the same warning as selling it.
+  const handleGive = async (name: string) => {
+    try {
+      if (name === primaryName) await modalFunctionsGivePrimary.show({ name });
+    } catch {
+      // A cancelled dialog rejects: nothing went wrong.
+      return;
+    }
+    setGiving(name);
+  };
+
   // Closing the dialog rejects; there is nothing to do then.
   const openAvatar = (row: NameRow) =>
     modalFunctionsAvatar
@@ -269,16 +335,19 @@ export const NameTable = ({
   // A name in an auction stays as bidders saw it until the auction is ended
   // or closed, or the winner has it.
   const primaryLocked = (row: NameRow) => row.isPrimary && hasOthers;
+  const lockedReason = (row: NameRow) =>
+    primaryLocked(row) ? t('core:names.primary_locked', cap) : null;
   const canUpdate = (row: NameRow) =>
     !primaryLocked(row) && !row.isSelling && !row.pending && !row.auction;
   const canSell = (row: NameRow) =>
     !row.isSelling && !primaryLocked(row) && !row.pending && !row.auction;
   const canCancel = (row: NameRow) => row.isSelling && !row.pending;
-  // Only a secondary name can be given: its offer is published under the
-  // primary one. One offer at a time, and none while it is for sale.
+  // Giving a name takes a SELL_NAME too, so the primary one can be given only
+  // when it is the account's only name. The offer is published under the
+  // primary name. One offer at a time, and none while it is for sale.
   const canGive = (row: NameRow) =>
     !!primaryName &&
-    !row.isPrimary &&
+    !primaryLocked(row) &&
     !row.isSelling &&
     !row.pending &&
     !row.auction &&
@@ -378,14 +447,16 @@ export const NameTable = ({
         </IconButton>
       ) : (
         <RowActions>
-          <Button
-            variant="outlined"
-            size="small"
-            disabled={!canUpdate(row)}
-            onClick={() => handleUpdate(row.name)}
-          >
-            {t('core:actions.update', cap)}
-          </Button>
+          <WhyOff reason={lockedReason(row)}>
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={!canUpdate(row)}
+              onClick={() => handleUpdate(row.name)}
+            >
+              {t('core:actions.update', cap)}
+            </Button>
+          </WhyOff>
           {row.auction ? (
             <Button
               size="small"
@@ -397,14 +468,16 @@ export const NameTable = ({
               {t('core:market.view_auction', cap)}
             </Button>
           ) : !row.isSelling ? (
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => handleSell(row.name)}
-              disabled={!canSell(row)}
-            >
-              {t('core:actions.sell', cap)}
-            </Button>
+            <WhyOff reason={lockedReason(row)}>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => handleSell(row.name)}
+                disabled={!canSell(row)}
+              >
+                {t('core:actions.sell', cap)}
+              </Button>
+            </WhyOff>
           ) : (
             <Button
               color="error"
@@ -424,15 +497,17 @@ export const NameTable = ({
           >
             {avatarLabel(row)}
           </Button>
-          <Button
-            variant="outlined"
-            size="small"
-            disabled={!canGive(row)}
-            onClick={() => setGiving(row.name)}
-            aria-haspopup="dialog"
-          >
-            {t('core:gift.give_short', cap)}
-          </Button>
+          <WhyOff reason={lockedReason(row)}>
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={!canGive(row)}
+              onClick={() => void handleGive(row.name)}
+              aria-haspopup="dialog"
+            >
+              {t('core:gift.give_short', cap)}
+            </Button>
+          </WhyOff>
         </RowActions>
       )}
     </Row>
@@ -506,6 +581,7 @@ export const NameTable = ({
   }
 
   const menuRow = menu?.row;
+  const menuWhy = menuRow ? lockedReason(menuRow) : null;
   return (
     <>
       <ListCard sx={{ overflow: 'clip' }}>{body}</ListCard>
@@ -514,9 +590,25 @@ export const NameTable = ({
         anchorEl={menu?.anchor}
         onClose={() => setMenu(null)}
         onClick={() => setMenu(null)}
+        slotProps={{
+          list: menuWhy === null ? {} : { 'aria-describedby': MENU_WHY_ID },
+        }}
       >
         {menuRow
           ? [
+              menuWhy === null ? null : (
+                <Typography
+                  key="why"
+                  id={MENU_WHY_ID}
+                  component="li"
+                  role="none"
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ px: 2, pb: 1, maxWidth: 280 }}
+                >
+                  {menuWhy}
+                </Typography>
+              ),
               <MenuItem
                 key="update"
                 disabled={!canUpdate(menuRow)}
@@ -581,7 +673,7 @@ export const NameTable = ({
               <MenuItem
                 key="give"
                 disabled={!canGive(menuRow)}
-                onClick={() => setGiving(menuRow.name)}
+                onClick={() => void handleGive(menuRow.name)}
               >
                 <ListItemIcon>
                   <CardGiftcardOutlinedIcon fontSize="small" />
@@ -614,6 +706,9 @@ export const NameTable = ({
           }
           onClose={() => setViewing(null)}
         />
+      ) : null}
+      {modalFunctionsGivePrimary.isShow ? (
+        <PrimaryNameWarning modalFunctions={modalFunctionsGivePrimary} giving />
       ) : null}
       {giving !== null ? (
         <GiveNameDialog

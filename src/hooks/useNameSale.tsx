@@ -9,7 +9,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { startAuction } from '../api/auctions';
 import {
-  PrimarySellWarning,
+  PrimaryNameWarning,
   SellNameModal,
 } from '../components/names/SellDialogs';
 import { auctionsVersionAtom, comingNamesAtom } from '../state/global/names';
@@ -140,7 +140,7 @@ export function useNameSale() {
   const dialogs = (
     <>
       {modalFunctions?.isShow && (
-        <PrimarySellWarning modalFunctions={modalFunctions} />
+        <PrimaryNameWarning modalFunctions={modalFunctions} />
       )}
       {modalFunctionsSellName?.isShow && (
         <SellNameModal modalFunctionsSellName={modalFunctionsSellName} />

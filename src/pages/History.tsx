@@ -72,9 +72,16 @@ const Line = styled('li')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { padding: theme.spacing(1.25, 1.5) },
 }));
 
-/** The other party by their primary name, else as given, else their address. */
-function useParty(address: string | undefined, given?: string | null) {
-  const known = useSellerName(address ?? '');
+/**
+ * The other party by their primary name, else as given, else their address.
+ * Never by `name` itself, the name that went from one to the other.
+ */
+function useParty(
+  name: string,
+  address: string | undefined,
+  given?: string | null
+) {
+  const known = useSellerName(address ?? '', name);
   return known ?? given ?? (address ? shortAddress(address) : '');
 }
 
@@ -113,7 +120,7 @@ function HistoryLine({
 
 function EventLine({ event }: { event: NameEvent }) {
   const { t } = useTranslation(['core']);
-  const party = useParty(event.party || undefined);
+  const party = useParty(event.name, event.party || undefined);
   const title = t(`core:history.${event.kind}`, {
     name: event.name,
     newName: event.newName,
@@ -148,8 +155,8 @@ function GiftHistoryLine({
   const cap = { postProcess: 'capitalizeFirstChar' };
   const { gift } = view;
   const other = incoming ? gift.pkg.transferor : gift.pkg.transferee;
-  const party = useParty(other.address, incoming ? null : other.name);
   const name = gift.pkg.transferName;
+  const party = useParty(name, other.address, incoming ? null : other.name);
   const title = t(`core:history.gift_${incoming ? 'in' : 'out'}`, {
     name,
     party,

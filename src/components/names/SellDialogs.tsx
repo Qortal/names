@@ -38,14 +38,17 @@ import { AuctionFields } from './AuctionFields';
 import { SendsLine } from './DialogParts';
 import { strikeNames } from '../../utils/strikeNames';
 
-interface PrimarySellWarningProps {
+interface PrimaryNameWarningProps {
   modalFunctions: ModalFunctions<{ name: string }>;
+  /** It is given away, not sold. */
+  giving?: boolean;
 }
 
-/** Selling the primary name: what it means for private groups, first. */
-export const PrimarySellWarning = ({
+/** Selling or giving the primary name: what it means for private groups, first. */
+export const PrimaryNameWarning = ({
   modalFunctions,
-}: PrimarySellWarningProps) => {
+  giving = false,
+}: PrimaryNameWarningProps) => {
   const { t } = useTranslation();
   return (
     <Dialog
@@ -60,16 +63,22 @@ export const PrimarySellWarning = ({
       </DialogTitle>
       <DialogContent>
         <DialogContentText id="alert-dialog-description">
-          {t('core:warnings.primary_name_sell_caution', {
-            postProcess: 'capitalizeFirstChar',
-          })}
+          {t(
+            giving
+              ? 'core:warnings.primary_name_give_caution'
+              : 'core:warnings.primary_name_sell_caution',
+            { postProcess: 'capitalizeFirstChar' }
+          )}
         </DialogContentText>
         <Spacer height="20px" />
         <DialogContentText id="alert-dialog-description2">
           {strikeNames(
-            t('core:warnings.primary_name_sell', {
-              name: modalFunctions?.data?.name,
-            }),
+            t(
+              giving
+                ? 'core:warnings.primary_name_give'
+                : 'core:warnings.primary_name_sell',
+              { name: modalFunctions?.data?.name }
+            ),
             [modalFunctions?.data?.name]
           )}
         </DialogContentText>

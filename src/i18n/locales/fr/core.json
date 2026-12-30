@@ -97,6 +97,8 @@
     "warning": "avertissement",
     "primary_name_sell_caution": "prudence lors de la vente de votre nom principal",
     "primary_name_sell": "{{name}} est votre nom principal. Si vous êtes administrateur d’un groupe privé, la vente de ce nom supprimera vos clés de groupe. Assurez-vous qu’un autre administrateur chiffre à nouveau les dernières clés avant de vendre. Procédez avec prudence !",
+    "primary_name_give_caution": "prudence lors du don de votre nom principal",
+    "primary_name_give": "{{name}} est votre seul nom : une fois qu’il est accepté, votre compte n’a plus de nom. Si vous êtes administrateur d’un groupe privé, offrir ce nom supprimera vos clés de groupe. Assurez-vous qu’un autre administrateur chiffre à nouveau les dernières clés avant de l’offrir. Procédez avec prudence !",
     "update_name1": "si vous mettez à jour votre nom, vous perdrez les ressources associées au nom d’origine. En d'autres termes, vous perdrez la propriété du contenu lié à l'ancien nom sur QDN. Procédez avec prudence !"
   },
   "avatar": {
@@ -323,6 +325,7 @@
         "other_price": "{{name}} est maintenant en vente à un autre prix",
         "hub_cuts": "dans le Hub actuel, personne ne peut acheter un nom à exactement {{price}} QORT : rien n'a été acheté",
         "not_owner": "la vente signée ne vient pas du propriétaire du nom",
+        "primary_locked": "{{name}} est le nom principal du vendeur, qui a maintenant d'autres noms. Qortal ne peut pas le vendre tant que les autres ne sont pas vendus ou offerts",
         "short": "vous n'avez pas assez de QORT pour le prix et les frais",
         "giver_fee": "le vendeur n'a pas les QORT pour les frais de la vente pour l'instant. Réessayez plus tard",
         "refused": "votre nœud a refusé la vente signée",
@@ -368,6 +371,7 @@
   },
   "names": {
     "primary": "principal",
+    "primary_locked": "Qortal ne peut pas mettre à jour, vendre ni offrir votre nom principal tant que vous avez d'autres noms",
     "for_sale": "en vente",
     "pending": "en attente",
     "empty_title": "aucun nom pour l’instant",
@@ -440,6 +444,7 @@
     "give_short": "offrir",
     "accept_short": "accepter",
     "offered_to": "offert à {{recipient}}",
+    "only_offered": "{{name}} est offert à {{recipient}} jusqu'au {{until}}. Si vous obtenez un autre nom avant l'acceptation, Qortal refusera de vendre {{name}}",
     "from": "de",
     "to": "pour",
     "in_title": "qu'on vous offre",
@@ -489,6 +494,7 @@
       "open_sale": "pendant que le destinataire accepte, {{name}} est en vente libre à ce prix pendant environ une minute. Le premier qui l'achète l'obtient, et vous recevez le prix",
       "step_pay": "vous recevez le prix de {{recipient}} quand il accepte, et Names vous propose de le lui renvoyer",
       "step_until": "l'offre est valable 24 heures et ne peut pas être retirée avant",
+      "step_only": "n'enregistrez et n'achetez pas d'autre nom avant l'acceptation : Qortal refuserait alors de vendre {{name}}",
       "step_hub": "Qortal vous demandera deux fois : pour signer la vente, puis pour la publier sous {{primary}}, chiffrée pour vous deux",
       "fees": "frais : {{publish}} QORT pour la publier maintenant, {{sale}} QORT pour la vente quand il accepte",
       "short": "il vous faut {{fees}} QORT pour les frais",
@@ -520,6 +526,7 @@
         "hub_cuts": "dans le Hub actuel, personne ne peut acheter un nom à exactement {{price}} QORT. {{giver}} doit le proposer à un autre prix",
         "expired": "l'offre a expiré : {{giver}} doit la refaire",
         "not_owner": "la vente signée ne vient pas du propriétaire du nom",
+        "primary_locked": "{{name}} est le nom principal de son propriétaire, qui a maintenant d'autres noms. Qortal ne peut pas le vendre tant que les autres ne sont pas vendus ou offerts",
         "short": "vous n'avez pas assez de QORT pour le prix et les frais",
         "giver_fee": "le propriétaire n'a pas les QORT pour les frais de la vente pour l'instant. Réessayez plus tard",
         "refused": "votre nœud a refusé la vente signée",

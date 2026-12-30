@@ -97,6 +97,8 @@
     "warning": "Warnung",
     "primary_name_sell_caution": "Vorsicht beim Verkauf deines Primärnamens",
     "primary_name_sell": "{{name}} ist dein Primärname. Wenn du Administrator einer privaten Gruppe bist, wird durch den Verkauf dieses Namens dein Gruppenschlüssel entfernt. Stelle sicher, dass ein anderer Administrator die neuesten Schlüssel neu verschlüsselt, bevor du verkaufst. Bitte mit Vorsicht fortfahren!",
+    "primary_name_give_caution": "Vorsicht beim Verschenken deines Primärnamens",
+    "primary_name_give": "{{name}} ist dein einziger Name: Sobald er angenommen ist, hat dein Konto keinen Namen mehr. Wenn du Administrator einer privaten Gruppe bist, wird durch das Verschenken dieses Namens dein Gruppenschlüssel entfernt. Stelle sicher, dass ein anderer Administrator die neuesten Schlüssel neu verschlüsselt, bevor du ihn verschenkst. Bitte mit Vorsicht fortfahren!",
     "update_name1": "Wenn du deinen Namen aktualisierst, verlierst du die mit dem ursprünglichen Namen verbundenen Ressourcen. Anders gesagt: Du verlierst den Besitz der Inhalte unter dem ursprünglichen Namen im QDN. Bitte mit Vorsicht fortfahren!"
   },
   "avatar": {
@@ -323,6 +325,7 @@
         "other_price": "{{name}} steht jetzt zu einem anderen Preis zum Verkauf",
         "hub_cuts": "im heutigen Hub kann niemand einen Namen für genau {{price}} QORT kaufen, also wurde nichts gekauft",
         "not_owner": "der unterschriebene Verkauf stammt nicht vom Inhaber des Namens",
+        "primary_locked": "{{name}} ist der primäre Name des Verkäufers, der inzwischen weitere Namen hat. Qortal kann {{name}} erst verkaufen, wenn die anderen verkauft oder verschenkt sind",
         "short": "du hast nicht genug QORT für Preis und Gebühr",
         "giver_fee": "der Verkäufer hat gerade nicht genug QORT für die Verkaufsgebühr. Versuche es später noch einmal",
         "refused": "dein Knoten hat den unterschriebenen Verkauf abgelehnt",
@@ -368,6 +371,7 @@
   },
   "names": {
     "primary": "primär",
+    "primary_locked": "Qortal kann deinen primären Namen nicht aktualisieren, verkaufen oder verschenken, solange du andere Namen besitzt",
     "for_sale": "zu verkaufen",
     "pending": "ausstehend",
     "empty_title": "noch keine Namen",
@@ -440,6 +444,7 @@
     "give_short": "verschenken",
     "accept_short": "annehmen",
     "offered_to": "Angebot an {{recipient}}",
+    "only_offered": "dein Angebot an {{recipient}} für {{name}} gilt bis {{until}}. Wenn du einen weiteren Namen bekommst, bevor es angenommen ist, lehnt Qortal den Verkauf von {{name}} ab",
     "from": "von",
     "to": "an",
     "in_title": "dir angeboten",
@@ -489,6 +494,7 @@
       "open_sale": "während der Empfänger annimmt, steht {{name}} etwa eine Minute lang offen zu diesem Preis zum Verkauf. Wer ihn zuerst kauft, bekommt ihn, und du bekommst den Preis",
       "step_pay": "du bekommst den Preis von {{recipient}}, wenn angenommen wird, und Names bietet an, ihn zurückzusenden",
       "step_until": "das Angebot gilt 24 Stunden und kann vorher nicht zurückgenommen werden",
+      "step_only": "registriere oder kaufe keinen weiteren Namen, bevor der Empfänger annimmt: Qortal würde den Verkauf von {{name}} dann ablehnen",
       "step_hub": "Qortal fragt dich zweimal: um den Verkauf zu unterschreiben und um ihn dann, für euch beide verschlüsselt, unter {{primary}} zu veröffentlichen",
       "fees": "Gebühren: {{publish}} QORT für die Veröffentlichung jetzt, {{sale}} QORT für den Verkauf bei der Annahme",
       "short": "du brauchst {{fees}} QORT für die Gebühren",
@@ -520,6 +526,7 @@
         "hub_cuts": "im heutigen Hub kann niemand einen Namen für genau {{price}} QORT kaufen. {{giver}} muss ihn zu einem anderen Preis anbieten",
         "expired": "das Angebot ist abgelaufen: {{giver}} muss es neu machen",
         "not_owner": "der unterschriebene Verkauf stammt nicht vom Besitzer des Namens",
+        "primary_locked": "{{name}} ist der primäre Name des Besitzers, der inzwischen weitere Namen hat. Qortal kann {{name}} erst verkaufen, wenn die anderen verkauft oder verschenkt sind",
         "short": "du hast nicht genug QORT für Preis und Gebühr",
         "giver_fee": "der Besitzer hat gerade nicht genug QORT für die Verkaufsgebühr. Versuche es später noch einmal",
         "refused": "dein Knoten hat den unterschriebenen Verkauf abgelehnt",

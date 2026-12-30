@@ -50,9 +50,9 @@ export interface GiveNameDialogProps {
 }
 
 /**
- * Gives a secondary name: the giver picks the recipient and a price, Hub
- * signs a sale of the name at that price, and the sale is published for the
- * recipient (api/gifts.ts).
+ * Gives a name: the giver picks the recipient and a price, Hub signs a sale
+ * of the name at that price, and the sale is published for the recipient
+ * (api/gifts.ts).
  */
 export function GiveNameDialog({
   name,
@@ -313,6 +313,16 @@ export function GiveNameDialog({
               <Typography component="li" variant="body2">
                 {t('core:gift.give.step_until', cap)}
               </Typography>
+              {name === primaryName ? (
+                // The account's only name: beside another one, Core refuses
+                // the signed sale.
+                <Typography component="li" variant="body2">
+                  {strikeNames(
+                    t('core:gift.give.step_only', { name, ...cap }),
+                    [name]
+                  )}
+                </Typography>
+              ) : null}
               <Typography component="li" variant="body2">
                 {t('core:gift.give.step_hub', {
                   primary: primaryName,

@@ -21,7 +21,12 @@ import {
   toAtomic,
   type SellNameTx,
 } from '../utils/sellNameTx';
-import { fetchNameState, fetchPrimaryName, type NameState } from './names';
+import {
+  fetchNameState,
+  fetchPrimaryName,
+  isPrimaryLocked,
+  type NameState,
+} from './names';
 import { findTx } from './publishes';
 
 /** How often the buyer's app looks whether the sale is in a block yet, and for how long. */
@@ -243,6 +248,7 @@ export type ListFailure =
   | 'hub_cuts'
   | 'expired'
   | 'not_owner'
+  | 'primary_locked'
   | 'primary_for_sale'
   | 'short'
   | 'giver_fee'
@@ -262,13 +268,14 @@ const sleepFor = (ms: number) =>
  * The buyer's side up to the purchase: check that Hub can buy at the price
  * (utils/hubPrice), that the name is still the seller's and not on sale at
  * another price, that the signed sale is the owner's, in time and wasn't used
- * before, that the buyer's primary name isn't for sale (Core refuses their
- * purchase then),
- * and that both can pay (the buyer the price and the purchase's fee, beside
- * what they sent before; the seller the sale's fee), so it isn't put on sale
- * with nobody able to buy it; send the signed sale; wait for it to be in a
- * block. The caller then buys it through Hub, as the Buy button does. A name
- * already on sale at the price needs only the first checks.
+ * before, that Core takes it (not for a primary name whose owner has got
+ * another name since), that the buyer's primary name isn't for sale (Core
+ * refuses their purchase then), and that both can pay (the buyer the price and
+ * the purchase's fee, beside what they sent before; the seller the sale's
+ * fee), so it isn't put on sale with nobody able to buy it; send the signed
+ * sale; wait for it to be in a block. The caller then buys it through Hub, as
+ * the Buy button does. A name already on sale at the price needs only the
+ * first checks.
  */
 export async function listSignedSale(args: {
   name: string;
@@ -314,9 +321,10 @@ export async function listSignedSale(args: {
     if (listed && !atPrice(state)) return fail('other_price');
     if (!listed) {
       if (used || args.until <= now()) return fail('expired');
-      const [account, buyFee, mine, theirs, waiting, primary] =
+      const [account, primaryLocked, buyFee, mine, theirs, waiting, primary] =
         await Promise.all([
           accountOf(seller),
+          isPrimaryLocked(name, seller),
           unitFeeAtomic('BUY_NAME'),
           balanceOf(args.buyer.address),
           balanceOf(seller),
@@ -325,6 +333,7 @@ export async function listSignedSale(args: {
         ]);
       if (account?.publicKey !== base58Encode(tx.ownerPublicKey))
         return fail('not_owner');
+      if (primaryLocked) return fail('primary_locked');
       const primaryState = primary ? await fetchNameState(primary) : null;
       if (primary && !primaryState) return fail('node');
       if (

@@ -35,6 +35,7 @@ import { NameAvatar } from '../names/NameAvatar';
 import { PublishedSummary } from '../names/PublishedSummary';
 import { strikeNames } from '../../utils/strikeNames';
 import { NameText } from '../names/NameText';
+import { OnlyNameOffered } from './OnlyNameOffered';
 
 type Phase =
   | { kind: 'idle' }
@@ -81,7 +82,10 @@ export function AcceptGiftDialog({
   const owned = useAtomValue(namesAtom).some(
     (item) => item.name === gift?.pkg.transferName
   );
-  const giverName = useSellerName(gift?.pkg.transferor.address ?? '');
+  const giverName = useSellerName(
+    gift?.pkg.transferor.address ?? '',
+    gift?.pkg.transferName
+  );
 
   useEffect(() => {
     setPhase({ kind: 'idle' });
@@ -335,6 +339,7 @@ export function AcceptGiftDialog({
                 )}
               </Alert>
             ) : null}
+            {offerOpen ? <OnlyNameOffered /> : null}
             {state}
             {showButton ? (
               <Button
