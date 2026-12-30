@@ -172,6 +172,24 @@ describe('the bids of an auction', () => {
     expect(await result([row])).toBeNull();
   });
 
+  it('are left out once the node has dropped them, as it does after a day in no block', async () => {
+    const dropped = bid('Bo', 20, 50, null);
+    const bids = [bid('Ann', 12, 10), dropped];
+    chain.txs.delete('Bo-Bo');
+    const after = (hours: number) => ({
+      upTo: dropped.created + hours * 60 * MIN,
+    });
+    // Sooner than that, it is odd that the node doesn't know it.
+    expect(await result(bids, after(22))).toBeNull();
+    const ann = { counted: ['Ann'], winner: 'Ann' };
+    expect(await result(bids, after(24))).toEqual(ann);
+    // The same for one that never gave its amount.
+    const { bidder, created, signature } = dropped;
+    const unread = [{ bidder, created, signature }];
+    const upTo = terms.end + UNREAD_WAIT_MS - 1;
+    expect(await result([bids[0]], { unread, upTo })).toEqual(ann);
+  });
+
   describe('one whose amount the node has not got', () => {
     const missing = (at: number, block: number | null = at + 1) => {
       const { bidder, created, signature } = bid('Bo', 1, at, block);
