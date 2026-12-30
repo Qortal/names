@@ -371,6 +371,7 @@
   },
   "names": {
     "primary": "primary",
+    "primary_locked": "Qortal can't update, sell or give away your primary name while you own other names",
     "for_sale": "for sale",
     "pending": "pending",
     "empty_title": "no names yet",

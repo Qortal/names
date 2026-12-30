@@ -371,6 +371,7 @@
   },
   "names": {
     "primary": "principal",
+    "primary_locked": "Qortal no puede actualizar, vender ni regalar tu nombre principal mientras tengas otros nombres",
     "for_sale": "en venta",
     "pending": "pendiente",
     "empty_title": "aún no tienes nombres",

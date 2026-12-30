@@ -371,6 +371,7 @@
   },
   "names": {
     "primary": "principal",
+    "primary_locked": "Qortal ne peut pas mettre à jour, vendre ni offrir votre nom principal tant que vous avez d'autres noms",
     "for_sale": "en vente",
     "pending": "en attente",
     "empty_title": "aucun nom pour l’instant",
