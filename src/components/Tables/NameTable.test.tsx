@@ -743,7 +743,7 @@ describe('Giving a name', () => {
           within(warning).getByRole('region', { name: part })
         ).toHaveTextContent(text);
       expect(within(warning).getByRole('alert')).toHaveTextContent(
-        /^If you are an admin of a private group, giving this name away will remove your group keys/
+        /^If you are an admin of a private group, giving this name away will remove your group keys.+If you are the group's only admin, make another member an admin first/
       );
       await userEvent.click(
         within(warning).getByRole('button', { name: 'Cancel' })

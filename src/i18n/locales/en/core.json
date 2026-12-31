@@ -101,6 +101,7 @@
     "primary_name_give_caution": "caution when giving away your primary name",
     "primary_name_give": "{{name}} is your only name: once it is accepted, your account has no name.",
     "primary_name_give_groups": "if you are an admin of a private group, giving this name away will remove your group keys for the group. Make sure another admin re-encrypts the latest keys before you give it. Proceed with caution!",
+    "only_admin": "if you are the group's only admin, make another member an admin first, so they can re-encrypt the keys.",
     "goes_title": "what goes to the new owner",
     "goes": "{{name}} and everything published under it.",
     "stays_title": "what stays with this account",

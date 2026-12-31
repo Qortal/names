@@ -94,7 +94,12 @@ export const PrimaryNameWarning = ({
               </Typography>
             </DialogSection>
           ))}
-          <Alert severity="warning">{t(`${text}_groups`, cap)}</Alert>
+          <Alert severity="warning">
+            {t(`${text}_groups`, cap)}
+            <Typography variant="inherit" component="p" sx={{ mt: 1 }}>
+              {t('core:warnings.only_admin', cap)}
+            </Typography>
+          </Alert>
         </Stack>
       </DialogContent>
       <DialogActions>

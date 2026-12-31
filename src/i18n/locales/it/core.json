@@ -101,6 +101,7 @@
     "primary_name_give_caution": "attenzione quando regali il nome principale",
     "primary_name_give": "{{name}} è il tuo unico nome: una volta accettato, il tuo account resta senza nome.",
     "primary_name_give_groups": "se sei amministratore di un gruppo privato, regalare questo nome rimuoverà le chiavi del gruppo. Assicurati che un altro amministratore cifri di nuovo le chiavi più recenti prima di regalarlo. Procedi con cautela!",
+    "only_admin": "se sei l'unico amministratore del gruppo, nomina prima amministratore un altro membro, così potrà cifrare di nuovo le chiavi.",
     "goes_title": "cosa va al nuovo proprietario",
     "goes": "{{name}} e tutto ciò che è pubblicato sotto questo nome.",
     "stays_title": "cosa resta in questo account",

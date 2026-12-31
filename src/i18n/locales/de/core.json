@@ -101,6 +101,7 @@
     "primary_name_give_caution": "Vorsicht beim Verschenken deines Primärnamens",
     "primary_name_give": "{{name}} ist dein einziger Name: Sobald er angenommen ist, hat dein Konto keinen Namen mehr.",
     "primary_name_give_groups": "wenn du Administrator einer privaten Gruppe bist, wird durch das Verschenken dieses Namens dein Gruppenschlüssel entfernt. Stelle sicher, dass ein anderer Administrator die neuesten Schlüssel neu verschlüsselt, bevor du ihn verschenkst. Bitte mit Vorsicht fortfahren!",
+    "only_admin": "wenn du der einzige Administrator der Gruppe bist, mach zuerst ein anderes Mitglied zum Administrator, damit es die Schlüssel neu verschlüsseln kann.",
     "goes_title": "was an den neuen Besitzer geht",
     "goes": "{{name}} und alles, was unter diesem Namen veröffentlicht wurde.",
     "stays_title": "was bei diesem Konto bleibt",

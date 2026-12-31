@@ -157,7 +157,7 @@ describe('selling a name', () => {
     });
     expect(stays).toHaveTextContent('Your password, QORT, level and groups.');
     expect(screen.getByRole('alert')).toHaveTextContent(
-      /^If you are an admin of a private group, selling this name will remove your group keys/
+      /^If you are an admin of a private group, selling this name will remove your group keys.+If you are the group's only admin, make another member an admin first/
     );
     // Its text is longer than a small phone: keys can scroll it.
     expect(stays.closest('[tabindex="0"]')).not.toBeNull();

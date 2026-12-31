@@ -101,6 +101,7 @@
     "primary_name_give_caution": "prudence lors du don de votre nom principal",
     "primary_name_give": "{{name}} est votre seul nom : une fois qu’il est accepté, votre compte n’a plus de nom.",
     "primary_name_give_groups": "si vous êtes administrateur d’un groupe privé, offrir ce nom supprimera vos clés de groupe. Assurez-vous qu’un autre administrateur chiffre à nouveau les dernières clés avant de l’offrir. Procédez avec prudence !",
+    "only_admin": "si vous êtes le seul administrateur du groupe, nommez d’abord un autre membre administrateur, pour qu’il puisse chiffrer à nouveau les clés.",
     "goes_title": "ce qui va au nouveau propriétaire",
     "goes": "{{name}} et tout ce qui est publié sous ce nom.",
     "stays_title": "ce qui reste sur ce compte",
