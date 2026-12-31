@@ -96,9 +96,18 @@
   "warnings": {
     "warning": "avviso",
     "primary_name_sell_caution": "attenzione alla vendita del nome principale",
-    "primary_name_sell": "{{name}} è il tuo nome principale. Se sei amministratore di un gruppo privato, la vendita di questo nome rimuoverà le chiavi del gruppo. Assicurati che un altro amministratore re-critti le chiavi più recenti prima di vendere. Procedi con cautela!",
+    "primary_name_sell": "{{name}} è il tuo unico nome: una volta venduto, il tuo account resta senza nome.",
+    "primary_name_sell_groups": "se sei amministratore di un gruppo privato, la vendita di questo nome rimuoverà le chiavi del gruppo. Assicurati che un altro amministratore cifri di nuovo le chiavi più recenti prima di vendere. Procedi con cautela!",
     "primary_name_give_caution": "attenzione quando regali il nome principale",
-    "primary_name_give": "{{name}} è il tuo unico nome: una volta accettato, il tuo account resta senza nome. Se sei amministratore di un gruppo privato, regalare questo nome rimuoverà le chiavi del gruppo. Assicurati che un altro amministratore cifri di nuovo le chiavi più recenti prima di regalarlo. Procedi con cautela!",
+    "primary_name_give": "{{name}} è il tuo unico nome: una volta accettato, il tuo account resta senza nome.",
+    "primary_name_give_groups": "se sei amministratore di un gruppo privato, regalare questo nome rimuoverà le chiavi del gruppo. Assicurati che un altro amministratore cifri di nuovo le chiavi più recenti prima di regalarlo. Procedi con cautela!",
+    "only_admin": "se sei l'unico amministratore del gruppo, nomina prima amministratore un altro membro, così potrà cifrare di nuovo le chiavi.",
+    "goes_title": "cosa va al nuovo proprietario",
+    "goes": "{{name}} e tutto ciò che è pubblicato sotto questo nome.",
+    "stays_title": "cosa resta in questo account",
+    "stays": "la tua password, i tuoi QORT, il tuo livello e i tuoi gruppi. Ma con la password non accederai più come {{name}}.",
+    "lost_title": "cosa non si potrà più aprire",
+    "lost": "le tue Q-Mail e i tuoi file privati di {{name}}, né in questo account né in quello del nuovo proprietario. Salva prima ciò che ti serve.",
     "update_name1": "se aggiorni il tuo nome, perderai le risorse associate al nome originale. In altre parole, perderai la proprietà dei contenuti collegati al nome originale su QDN. Procedi con cautela!"
   },
   "avatar": {

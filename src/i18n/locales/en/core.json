@@ -96,9 +96,18 @@
   "warnings": {
     "warning": "warning",
     "primary_name_sell_caution": "caution when selling your primary name",
-    "primary_name_sell": "{{name}} is your primary name. If you are an admin of a private group, selling this name will remove your group keys for the group. Make sure another admin re-encrypts the latest keys before selling. Proceed with caution!",
+    "primary_name_sell": "{{name}} is your only name: once it is sold, your account has no name.",
+    "primary_name_sell_groups": "if you are an admin of a private group, selling this name will remove your group keys for the group. Make sure another admin re-encrypts the latest keys before selling. Proceed with caution!",
     "primary_name_give_caution": "caution when giving away your primary name",
-    "primary_name_give": "{{name}} is your only name: once it is accepted, your account has no name. If you are an admin of a private group, giving this name away will remove your group keys for the group. Make sure another admin re-encrypts the latest keys before you give it. Proceed with caution!",
+    "primary_name_give": "{{name}} is your only name: once it is accepted, your account has no name.",
+    "primary_name_give_groups": "if you are an admin of a private group, giving this name away will remove your group keys for the group. Make sure another admin re-encrypts the latest keys before you give it. Proceed with caution!",
+    "only_admin": "if you are the group's only admin, make another member an admin first, so they can re-encrypt the keys.",
+    "goes_title": "what goes to the new owner",
+    "goes": "{{name}} and everything published under it.",
+    "stays_title": "what stays with this account",
+    "stays": "your password, QORT, level and groups. But the password no longer logs you in as {{name}}.",
+    "lost_title": "what no longer opens",
+    "lost": "your Q-Mail and private files under {{name}}, in either account. Save what you need first.",
     "update_name1": "if you update your Name, you will forfeit the resources associated with the original Name. In other words, you will lose ownership of the content under the original Name on QDN. Proceed with caution!"
   },
   "avatar": {

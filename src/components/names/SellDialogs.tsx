@@ -7,6 +7,7 @@ import {
   DialogContentText,
   DialogTitle,
   InputAdornment,
+  Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -23,6 +24,7 @@ import { useAmountProblem } from '../../hooks/useAmountProblem';
 import { useUnitFee } from '../../hooks/useNamesApi';
 import { useNow } from '../../hooks/useNow';
 import { useOpenOffer } from '../../hooks/useOpenOffer';
+import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import {
   auctionFromForm,
   defaultAuctionValues,
@@ -35,7 +37,7 @@ import { priceOf, readTypedPrice } from '../../utils/hubPrice';
 import { TX_EXPIRY_MS } from '../../utils/sellNameTx';
 import { amountOf } from '../../utils/typedAmount';
 import { AuctionFields } from './AuctionFields';
-import { SendsLine } from './DialogParts';
+import { DialogSection, SendsLine } from './DialogParts';
 import { strikeNames } from '../../utils/strikeNames';
 
 interface PrimaryNameWarningProps {
@@ -44,44 +46,61 @@ interface PrimaryNameWarningProps {
   giving?: boolean;
 }
 
-/** Selling or giving the primary name: what it means for private groups, first. */
+/**
+ * Selling or giving the primary name, which is then the account's only one:
+ * first, what goes with it, what stays and what no longer opens (a password
+ * opens an account, not a name), and what it means for private groups.
+ */
 export const PrimaryNameWarning = ({
   modalFunctions,
   giving = false,
 }: PrimaryNameWarningProps) => {
   const { t } = useTranslation();
+  const cap = { postProcess: 'capitalizeFirstChar' };
+  const phone = usePhoneLayout();
+  const name = modalFunctions?.data?.name;
+  const text = giving
+    ? 'core:warnings.primary_name_give'
+    : 'core:warnings.primary_name_sell';
   return (
     <Dialog
       open={modalFunctions?.isShow}
+      fullScreen={phone}
       aria-labelledby="alert-dialog-title"
       aria-describedby="alert-dialog-description"
     >
       <DialogTitle id="alert-dialog-title">
-        {t('core:warnings.warning', {
-          postProcess: 'capitalizeFirstChar',
-        })}
+        {t('core:warnings.warning', cap)}
       </DialogTitle>
-      <DialogContent>
-        <DialogContentText id="alert-dialog-description">
-          {t(
-            giving
-              ? 'core:warnings.primary_name_give_caution'
-              : 'core:warnings.primary_name_sell_caution',
-            { postProcess: 'capitalizeFirstChar' }
-          )}
-        </DialogContentText>
-        <Spacer height="20px" />
-        <DialogContentText id="alert-dialog-description2">
-          {strikeNames(
-            t(
-              giving
-                ? 'core:warnings.primary_name_give'
-                : 'core:warnings.primary_name_sell',
-              { name: modalFunctions?.data?.name }
-            ),
-            [modalFunctions?.data?.name]
-          )}
-        </DialogContentText>
+      {/* Nothing in it can be focused: this lets keys scroll it. */}
+      <DialogContent tabIndex={0}>
+        <Stack spacing={2.5}>
+          <DialogContentText id="alert-dialog-description">
+            {t(`${text}_caution`, cap)}
+          </DialogContentText>
+          <DialogContentText color="text.primary">
+            {strikeNames(t(text, { name, ...cap }), [name])}
+          </DialogContentText>
+          {(['goes', 'stays', 'lost'] as const).map((part) => (
+            <DialogSection
+              key={part}
+              id={`primary-name-${part}`}
+              title={t(`core:warnings.${part}_title`, cap)}
+            >
+              <Typography variant="body2" color="text.secondary">
+                {strikeNames(t(`core:warnings.${part}`, { name, ...cap }), [
+                  name,
+                ])}
+              </Typography>
+            </DialogSection>
+          ))}
+          <Alert severity="warning">
+            {t(`${text}_groups`, cap)}
+            <Typography variant="inherit" component="p" sx={{ mt: 1 }}>
+              {t('core:warnings.only_admin', cap)}
+            </Typography>
+          </Alert>
+        </Stack>
       </DialogContent>
       <DialogActions>
         <Button
