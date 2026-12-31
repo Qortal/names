@@ -1,16 +1,23 @@
-export const capitalizeAll = {
+import type { PostProcessorModule } from 'i18next';
+
+export const capitalizeAll: PostProcessorModule = {
   type: 'postProcessor',
   name: 'capitalizeAll',
   process: (value: string) => value.toUpperCase(),
 };
 
-export const capitalizeFirstChar = {
+export const capitalizeFirstChar: PostProcessorModule = {
   type: 'postProcessor',
   name: 'capitalizeFirstChar',
-  process: (value: string) => value.charAt(0).toUpperCase() + value.slice(1),
+  process: (value: string, _key, options) => {
+    // What is put in first is mostly a name, which keeps its own spelling.
+    const { i18nResolved } = options as { i18nResolved?: { res?: unknown } };
+    if (String(i18nResolved?.res).startsWith('{{')) return value;
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  },
 };
 
-export const capitalizeFirstWord = {
+export const capitalizeFirstWord: PostProcessorModule = {
   type: 'postProcessor',
   name: 'capitalizeFirstWord',
   process: (value: string) => {

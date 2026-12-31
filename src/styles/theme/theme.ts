@@ -1,4 +1,6 @@
-import { createTheme } from '@mui/material/styles';
+import type { ThemeOptions } from '@mui/material/styles';
+
+// The app's original look, offered as the Hub 2.0 theme (src/theme/hubThemeConfig.ts).
 
 const commonThemeOptions = {
   typography: {
@@ -70,10 +72,12 @@ const commonThemeOptions = {
   },
 };
 
-const lightTheme = createTheme({
+export const lightThemeOptions: ThemeOptions = {
   ...commonThemeOptions,
   palette: {
     mode: 'light',
+    // Filled buttons take black or white text only when it reads at 4.5:1.
+    contrastThreshold: 4.5,
     primary: {
       main: 'rgb(63, 81, 181)',
       dark: 'rgb(113, 198, 212)',
@@ -91,12 +95,14 @@ const lightTheme = createTheme({
       secondary: 'rgba(0, 0, 0, 0.6)', // 60% black
     },
   },
-});
+};
 
-const darkTheme = createTheme({
+export const darkThemeOptions: ThemeOptions = {
   ...commonThemeOptions,
   palette: {
     mode: 'dark',
+    // White on the red of Cancel sell read at 3.7:1; black reads at 5.7:1.
+    contrastThreshold: 4.5,
     primary: {
       main: 'rgb(100, 155, 240)',
       dark: 'rgb(45, 92, 201)',
@@ -114,6 +120,17 @@ const darkTheme = createTheme({
       secondary: 'rgb(179, 179, 179)',
     },
   },
-});
-
-export { lightTheme, darkTheme };
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        // The primary blue reads at 3.7:1 on the paper as button text; its
+        // light tone reads at 5.1:1.
+        root: ({ ownerState, theme }) =>
+          ownerState.variant !== 'contained' &&
+          (ownerState.color ?? 'primary') === 'primary'
+            ? { color: theme.palette.primary.light }
+            : {},
+      },
+    },
+  },
+};

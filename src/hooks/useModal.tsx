@@ -1,4 +1,5 @@
 import { useRef, useState, useCallback, useMemo } from 'react';
+import type { SaleChoice } from '../utils/auctionForm';
 
 interface State {
   isShow: boolean;
@@ -14,10 +15,10 @@ export type ModalFunctionsAvatar<
   TResult = unknown,
 > = ReturnType<typeof useModal<TData, TResult>>;
 
-export type ModalFunctionsSellName<
-  TData = unknown,
-  TResult = unknown,
-> = ReturnType<typeof useModal<TData, TResult>>;
+/** The Sell dialog: shown with the name, it resolves how to sell it. */
+export type ModalFunctionsSellName = ReturnType<
+  typeof useModal<string, SaleChoice>
+>;
 
 export const useModal = <TData = unknown, TResult = unknown>() => {
   const [state, setState] = useState<State>({ isShow: false });
