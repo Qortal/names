@@ -147,6 +147,20 @@ describe('selling a name', () => {
     expect(
       await screen.findByText('Caution when selling your primary name')
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'alice is your only name: once it is sold, your account has no name.'
+      )
+    ).toBeInTheDocument();
+    const stays = screen.getByRole('region', {
+      name: 'What stays with this account',
+    });
+    expect(stays).toHaveTextContent('Your password, QORT, level and groups.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^If you are an admin of a private group, selling this name will remove your group keys/
+    );
+    // Its text is longer than a small phone: keys can scroll it.
+    expect(stays.closest('[tabindex="0"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await userEvent.type(
       await screen.findByPlaceholderText('Choose selling price'),

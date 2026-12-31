@@ -96,9 +96,17 @@
   "warnings": {
     "warning": "Warnung",
     "primary_name_sell_caution": "Vorsicht beim Verkauf deines Primärnamens",
-    "primary_name_sell": "{{name}} ist dein Primärname. Wenn du Administrator einer privaten Gruppe bist, wird durch den Verkauf dieses Namens dein Gruppenschlüssel entfernt. Stelle sicher, dass ein anderer Administrator die neuesten Schlüssel neu verschlüsselt, bevor du verkaufst. Bitte mit Vorsicht fortfahren!",
+    "primary_name_sell": "{{name}} ist dein einziger Name: Sobald er verkauft ist, hat dein Konto keinen Namen mehr.",
+    "primary_name_sell_groups": "wenn du Administrator einer privaten Gruppe bist, wird durch den Verkauf dieses Namens dein Gruppenschlüssel entfernt. Stelle sicher, dass ein anderer Administrator die neuesten Schlüssel neu verschlüsselt, bevor du verkaufst. Bitte mit Vorsicht fortfahren!",
     "primary_name_give_caution": "Vorsicht beim Verschenken deines Primärnamens",
-    "primary_name_give": "{{name}} ist dein einziger Name: Sobald er angenommen ist, hat dein Konto keinen Namen mehr. Wenn du Administrator einer privaten Gruppe bist, wird durch das Verschenken dieses Namens dein Gruppenschlüssel entfernt. Stelle sicher, dass ein anderer Administrator die neuesten Schlüssel neu verschlüsselt, bevor du ihn verschenkst. Bitte mit Vorsicht fortfahren!",
+    "primary_name_give": "{{name}} ist dein einziger Name: Sobald er angenommen ist, hat dein Konto keinen Namen mehr.",
+    "primary_name_give_groups": "wenn du Administrator einer privaten Gruppe bist, wird durch das Verschenken dieses Namens dein Gruppenschlüssel entfernt. Stelle sicher, dass ein anderer Administrator die neuesten Schlüssel neu verschlüsselt, bevor du ihn verschenkst. Bitte mit Vorsicht fortfahren!",
+    "goes_title": "was an den neuen Besitzer geht",
+    "goes": "{{name}} und alles, was unter diesem Namen veröffentlicht wurde.",
+    "stays_title": "was bei diesem Konto bleibt",
+    "stays": "dein Passwort, deine QORT, dein Level und deine Gruppen. Mit dem Passwort meldest du dich aber nicht mehr als {{name}} an.",
+    "lost_title": "was sich nicht mehr öffnen lässt",
+    "lost": "deine Q-Mails und privaten Dateien unter {{name}}, weder in diesem Konto noch in dem des neuen Besitzers. Sichere vorher, was du brauchst.",
     "update_name1": "Wenn du deinen Namen aktualisierst, verlierst du die mit dem ursprünglichen Namen verbundenen Ressourcen. Anders gesagt: Du verlierst den Besitz der Inhalte unter dem ursprünglichen Namen im QDN. Bitte mit Vorsicht fortfahren!"
   },
   "avatar": {

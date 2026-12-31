@@ -96,9 +96,17 @@
   "warnings": {
     "warning": "advertencia",
     "primary_name_sell_caution": "precaución al vender tu nombre principal",
-    "primary_name_sell": "{{name}} es tu nombre principal. Si eres administrador de un grupo privado, vender este nombre eliminará tus claves de grupo. Asegúrate de que otro administrador vuelva a cifrar las últimas claves antes de vender. ¡Procede con precaución!",
+    "primary_name_sell": "{{name}} es tu único nombre: cuando se venda, tu cuenta se quedará sin nombre.",
+    "primary_name_sell_groups": "si eres administrador de un grupo privado, vender este nombre eliminará tus claves de grupo. Asegúrate de que otro administrador vuelva a cifrar las últimas claves antes de vender. ¡Procede con precaución!",
     "primary_name_give_caution": "precaución al regalar tu nombre principal",
-    "primary_name_give": "{{name}} es tu único nombre: cuando lo acepten, tu cuenta se quedará sin nombre. Si eres administrador de un grupo privado, regalar este nombre eliminará tus claves de grupo. Asegúrate de que otro administrador vuelva a cifrar las últimas claves antes de regalarlo. ¡Procede con precaución!",
+    "primary_name_give": "{{name}} es tu único nombre: cuando lo acepten, tu cuenta se quedará sin nombre.",
+    "primary_name_give_groups": "si eres administrador de un grupo privado, regalar este nombre eliminará tus claves de grupo. Asegúrate de que otro administrador vuelva a cifrar las últimas claves antes de regalarlo. ¡Procede con precaución!",
+    "goes_title": "lo que recibe el nuevo dueño",
+    "goes": "{{name}} y todo lo publicado con ese nombre.",
+    "stays_title": "lo que se queda en esta cuenta",
+    "stays": "tu contraseña, tus QORT, tu nivel y tus grupos. Pero con la contraseña ya no entrarás como {{name}}.",
+    "lost_title": "lo que ya no se podrá abrir",
+    "lost": "tus Q-Mail y archivos privados de {{name}}, ni en esta cuenta ni en la del nuevo dueño. Guarda antes lo que necesites.",
     "update_name1": "si actualizas tu nombre, perderás los recursos asociados con el nombre original. En otras palabras, perderás la propiedad del contenido bajo el nombre original en QDN. ¡Procede con precaución!"
   },
   "avatar": {

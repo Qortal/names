@@ -730,9 +730,21 @@ describe('Giving a name', () => {
       ).toBeInTheDocument();
       expect(
         within(warning).getByText(
-          /^alice is your only name: once it is accepted, your account has no name\. .+ group keys/
+          'alice is your only name: once it is accepted, your account has no name.'
         )
       ).toBeInTheDocument();
+      // A password opens an account, not a name: said before anything is given.
+      for (const [part, text] of [
+        ['What goes to the new owner', 'alice and everything published'],
+        ['What stays with this account', 'no longer logs you in as alice'],
+        ['What no longer opens', 'Q-Mail and private files under alice'],
+      ])
+        expect(
+          within(warning).getByRole('region', { name: part })
+        ).toHaveTextContent(text);
+      expect(within(warning).getByRole('alert')).toHaveTextContent(
+        /^If you are an admin of a private group, giving this name away will remove your group keys/
+      );
       await userEvent.click(
         within(warning).getByRole('button', { name: 'Cancel' })
       );

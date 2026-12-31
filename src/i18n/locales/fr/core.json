@@ -96,9 +96,17 @@
   "warnings": {
     "warning": "avertissement",
     "primary_name_sell_caution": "prudence lors de la vente de votre nom principal",
-    "primary_name_sell": "{{name}} est votre nom principal. Si vous êtes administrateur d’un groupe privé, la vente de ce nom supprimera vos clés de groupe. Assurez-vous qu’un autre administrateur chiffre à nouveau les dernières clés avant de vendre. Procédez avec prudence !",
+    "primary_name_sell": "{{name}} est votre seul nom : une fois qu’il est vendu, votre compte n’a plus de nom.",
+    "primary_name_sell_groups": "si vous êtes administrateur d’un groupe privé, la vente de ce nom supprimera vos clés de groupe. Assurez-vous qu’un autre administrateur chiffre à nouveau les dernières clés avant de vendre. Procédez avec prudence !",
     "primary_name_give_caution": "prudence lors du don de votre nom principal",
-    "primary_name_give": "{{name}} est votre seul nom : une fois qu’il est accepté, votre compte n’a plus de nom. Si vous êtes administrateur d’un groupe privé, offrir ce nom supprimera vos clés de groupe. Assurez-vous qu’un autre administrateur chiffre à nouveau les dernières clés avant de l’offrir. Procédez avec prudence !",
+    "primary_name_give": "{{name}} est votre seul nom : une fois qu’il est accepté, votre compte n’a plus de nom.",
+    "primary_name_give_groups": "si vous êtes administrateur d’un groupe privé, offrir ce nom supprimera vos clés de groupe. Assurez-vous qu’un autre administrateur chiffre à nouveau les dernières clés avant de l’offrir. Procédez avec prudence !",
+    "goes_title": "ce qui va au nouveau propriétaire",
+    "goes": "{{name}} et tout ce qui est publié sous ce nom.",
+    "stays_title": "ce qui reste sur ce compte",
+    "stays": "votre mot de passe, vos QORT, votre niveau et vos groupes. Mais le mot de passe ne vous connecte plus en tant que {{name}}.",
+    "lost_title": "ce qui ne s’ouvrira plus",
+    "lost": "vos Q-Mail et fichiers privés de {{name}}, ni sur ce compte ni sur celui du nouveau propriétaire. Enregistrez d’abord ce dont vous avez besoin.",
     "update_name1": "si vous mettez à jour votre nom, vous perdrez les ressources associées au nom d’origine. En d'autres termes, vous perdrez la propriété du contenu lié à l'ancien nom sur QDN. Procédez avec prudence !"
   },
   "avatar": {

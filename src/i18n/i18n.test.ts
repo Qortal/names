@@ -25,6 +25,9 @@ describe('the first letter of a text', () => {
         'core:new_name.name_available',
         'core:gift.accept.status.gone',
         'core:warnings.primary_name_sell',
+        'core:warnings.primary_name_give',
+        'core:warnings.goes',
+        'core:warnings.lost',
       ])
         expect(i18n.t(key, { name: 'newname', ...cap })).toContain('newname');
     }
